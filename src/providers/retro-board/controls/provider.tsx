@@ -173,7 +173,7 @@ export function RetroBoardControlsProvider({
         voting: {
           ...boardVotingRef.current,
           mode: defaultVotingMode,
-          limit: defaultVotingLimit,
+          limit: clampVotingLimit(defaultVotingLimit),
         },
       })
     }

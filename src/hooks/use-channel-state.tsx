@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { GuidedPhase, VotingMode, VotingState } from '@/enums'
 import { useLiveObjectsRoot } from '@/hooks/use-live-objects-root'
+import { clampVotingLimit } from '@/providers/retro-board/controls/utils'
 import { toWritePromise } from '@/utils/live-object-writes'
 import { createLiveMap } from '@/utils/live-objects'
 import { reportIssue } from '@/utils/telemetry'
@@ -129,7 +130,7 @@ export function useBoardControlsLiveMap({
     voting: {
       ...DEFAULT_BOARD_CONTROLS.voting,
       mode: defaultVotingMode,
-      limit: defaultVotingLimit,
+      limit: clampVotingLimit(defaultVotingLimit),
     },
   })
 

@@ -13,6 +13,7 @@ let mockControls: RetroBoardControls
 let mockSubmissions: VoteSubmissions
 let mockFacilitatorModeEnabled: boolean
 let mockFacilitateSessionEnabled: boolean
+let mockDefaultVotingLimit: number
 const mockUpdateBoardControls = jest.fn()
 const mockUpdateBoardControlsAndResetVotes = jest.fn()
 const mockRemoveVoteSubmission = jest.fn()
@@ -44,7 +45,7 @@ jest.mock('@/providers/retro-board/board-settings', () => ({
       voting: {
         subsettings: {
           votingMode: { choice: 'MULTI' },
-          limit: { value: 3 },
+          limit: { value: mockDefaultVotingLimit },
         },
       },
     },
@@ -139,6 +140,7 @@ describe('providers/retro-board/controls/provider', () => {
     mockSubmissions = { ann: ['card-1'] }
     mockFacilitatorModeEnabled = true
     mockFacilitateSessionEnabled = true
+    mockDefaultVotingLimit = 3
     mockControls = {
       timer: {
         startedAt: undefined,
@@ -309,6 +311,25 @@ describe('providers/retro-board/controls/provider', () => {
       }),
     )
   })
+
+  it.each([
+    [0, 1],
+    [250, 100],
+  ])(
+    'syncs a board-settings default of %i votes per person as %i',
+    (setting, limit) => {
+      const idle = { ...OPEN_VOTING, state: VotingState.IDLE }
+      mockControls = { ...mockControls, voting: idle }
+      const { rerender } = setup()
+
+      mockDefaultVotingLimit = setting
+      rerender()
+
+      expect(mockUpdateBoardControls).toHaveBeenCalledWith({
+        voting: { ...idle, limit },
+      })
+    },
+  )
 
   describe('undoVoteSubmission', () => {
     it('removes only the current user’s submission', () => {

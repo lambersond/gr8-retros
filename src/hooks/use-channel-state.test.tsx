@@ -32,25 +32,24 @@ async function deliver(server: FakeLiveObjectsServer) {
   await act(async () => server.flush())
 }
 
+/** Renders the hook in a "browser" that talks to Ably through `ably`. */
+function renderBoard(ably: unknown, defaultVotingLimit = SEEDED_LIMIT) {
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <MockAblyContext.Provider value={ably}>{children}</MockAblyContext.Provider>
+  )
+  const { result } = renderHook(
+    () => useBoardControlsLiveMap({ channelName: 'board', defaultVotingLimit }),
+    { wrapper },
+  )
+  return result
+}
+
 /** Opens the board in a new "browser"; by default the first one seeds it. */
 async function connect(
   server: FakeLiveObjectsServer,
   seeds = server.clients.length === 0,
 ) {
-  const client = server.connect()
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <MockAblyContext.Provider value={client.ably}>
-      {children}
-    </MockAblyContext.Provider>
-  )
-  const { result } = renderHook(
-    () =>
-      useBoardControlsLiveMap({
-        channelName: 'board',
-        defaultVotingLimit: SEEDED_LIMIT,
-      }),
-    { wrapper },
-  )
+  const result = renderBoard(server.connect().ably)
   if (seeds) {
     await waitFor(() => expect(server.pending).toBe(1))
     await deliver(server)
@@ -93,6 +92,23 @@ describe('hooks/use-channel-state', () => {
     })
     expect(first.current.voteSubmissions).toEqual({})
   })
+
+  it.each([
+    [0, 1],
+    [250, 100],
+  ])(
+    'seeds a board-settings default of %i votes per person as %i',
+    async (setting, seeded) => {
+      const server = new FakeLiveObjectsServer()
+      const board = renderBoard(server.connect().ably, setting)
+      await waitFor(() => expect(server.pending).toBe(1))
+      await deliver(server)
+
+      await waitFor(() =>
+        expect(board.current.boardControls.voting.limit).toBe(seeded),
+      )
+    },
+  )
 
   it('carries over the votes of a board from before the votes map', async () => {
     const server = new FakeLiveObjectsServer()
@@ -208,15 +224,7 @@ describe('hooks/use-channel-state', () => {
           get: () => ({ object: { get: async () => detachedRoot } }),
         },
       }
-      const wrapper = ({ children }: { children: ReactNode }) => (
-        <MockAblyContext.Provider value={ably}>
-          {children}
-        </MockAblyContext.Provider>
-      )
-      const { result } = renderHook(
-        () => useBoardControlsLiveMap({ channelName: 'board' }),
-        { wrapper },
-      )
+      const result = renderBoard(ably)
       // The refused seed is reported and surfaced, never thrown.
       await waitFor(() => expect(result.current.error).toBe(detached))
       expect(reportIssue).toHaveBeenCalledWith('board_controls_init_failed', {
