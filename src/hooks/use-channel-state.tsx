@@ -1,40 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useAbly } from 'ably/react'
 import { GuidedPhase, VotingMode, VotingState } from '@/enums'
+import { useLiveObjectsRoot } from '@/hooks/use-live-objects-root'
+import { createLiveMap } from '@/utils/live-objects'
+import { reportIssue } from '@/utils/telemetry'
+import type {
+  RetroBoardControls,
+  VoteSubmissions,
+} from '@/providers/retro-board/controls/types'
+import type { LivePath } from '@/types/live-objects'
 
 const BOARD_CONTROLS_KEY = 'boardControlsV5'
+// A LiveMap of user id -> card ids. Each person only writes their own key, so
+// concurrent votes never overwrite each other or the board controls.
+const VOTE_SUBMISSIONS_KEY = 'voteSubmissionsV1'
 
-type BoardControls = {
-  timer: {
-    startedAt: number | undefined
-    remaining: number | undefined
-    isPlaying: boolean
-    isCompleted: boolean
-  }
-  music: {
-    shouldPlay: boolean
-    isPlaying: boolean
-    trackId: string | undefined
-  }
-  voting: {
-    state: VotingState
-    mode: VotingMode
-    limit: number
-    collectedVotes: Record<string, string[]>
-    results: Record<string, string[]>
-  }
-  facilitatorMode: {
-    isActive: boolean
-    skippedIds: string[]
-  }
-  guided: {
-    isActive: boolean
-    phase: GuidedPhase
-  }
-  chosenFacilitatorId: string | undefined
-}
-
-const DEFAULT_BOARD_CONTROLS: BoardControls = {
+const DEFAULT_BOARD_CONTROLS: RetroBoardControls = {
   timer: {
     startedAt: undefined,
     remaining: undefined,
@@ -50,7 +30,6 @@ const DEFAULT_BOARD_CONTROLS: BoardControls = {
     state: VotingState.IDLE,
     mode: VotingMode.SINGLE,
     limit: 0,
-    collectedVotes: {},
     results: {},
   },
   facilitatorMode: {
@@ -64,26 +43,52 @@ const DEFAULT_BOARD_CONTROLS: BoardControls = {
   chosenFacilitatorId: undefined,
 }
 
-/**
- * Minimal shape of the LiveObjects PathObject API used by this hook.
- * The full types live in ably/liveobjects but that module's .d.mts export
- * has resolution issues in some IDE TS servers, so we declare just what we need.
- */
-interface PathObject {
-  get(key: string): PathObject
-  set(key: string, value: unknown): Promise<void>
-  compact(): unknown
-  subscribe(listener: (event: { object: PathObject }) => void): {
-    unsubscribe(): void
-  }
+function readBoardControls(root: LivePath): RetroBoardControls {
+  const controls = root.get(BOARD_CONTROLS_KEY).compact()
+  return (controls as RetroBoardControls | undefined) ?? DEFAULT_BOARD_CONTROLS
 }
 
-type UseBoardControlsLiveMapParams = {
-  channelName: string
-  defaultTimerDuration?: number
-  defaultVotingMode?: VotingMode
-  defaultVotingLimit?: number
-  onLoad?: (initialBoardControls: BoardControls) => void
+function readVoteSubmissions(root: LivePath): VoteSubmissions {
+  const submissions = root.get(VOTE_SUBMISSIONS_KEY).compact()
+  return (submissions as VoteSubmissions | undefined) ?? {}
+}
+
+// Creates whichever of the two keys a new (or pre-votes-map) board lacks.
+async function initializeMissingKeys(
+  root: LivePath,
+  initialControls: RetroBoardControls,
+) {
+  const hasControls = root.get(BOARD_CONTROLS_KEY).compact() !== undefined
+  const hasSubmissions = root.get(VOTE_SUBMISSIONS_KEY).compact() !== undefined
+  if (hasControls && hasSubmissions) return
+
+  await root.batch(context => {
+    if (!hasControls) context.set(BOARD_CONTROLS_KEY, initialControls)
+    if (!hasSubmissions) context.set(VOTE_SUBMISSIONS_KEY, createLiveMap())
+  })
+}
+
+function errorCode(error: unknown) {
+  const code = (error as { code?: unknown } | undefined)?.code
+  return typeof code === 'number' ? code : undefined
+}
+
+// Reports a failed board-controls write once, here, and hands the write back
+// so callers that care can await it. The attached handler keeps callers that
+// fire and forget from raising unhandled rejections.
+function reportFailedWrite(
+  write: Promise<void>,
+  updates: Partial<RetroBoardControls>,
+  resetsVotes: boolean,
+) {
+  write.catch((error: unknown) => {
+    reportIssue('board_controls_write_failed', {
+      keys: Object.keys(updates).toSorted().join(','),
+      resetsVotes,
+      code: errorCode(error),
+    })
+  })
+  return write
 }
 
 export function useBoardControlsLiveMap({
@@ -91,101 +96,114 @@ export function useBoardControlsLiveMap({
   defaultTimerDuration = 300,
   defaultVotingMode = VotingMode.MULTI,
   defaultVotingLimit = 3,
-  onLoad,
-}: UseBoardControlsLiveMapParams) {
-  const [root, setRoot] = useState<PathObject>()
-  const [boardControls, setBoardControls] = useState<BoardControls>(
+}: Readonly<{
+  channelName: string
+  defaultTimerDuration?: number
+  defaultVotingMode?: VotingMode
+  defaultVotingLimit?: number
+}>) {
+  const { root, error: rootError } = useLiveObjectsRoot(channelName)
+  const [boardControls, setBoardControls] = useState<RetroBoardControls>(
     DEFAULT_BOARD_CONTROLS,
   )
+  const [voteSubmissions, setVoteSubmissions] = useState<VoteSubmissions>({})
   const [error, setError] = useState<Error>()
-  const ably = useAbly()
-  const isSetup = useRef(false)
+  // Only seeds a board that has no controls yet; later changes to the board
+  // settings reach the controls through the provider instead.
+  const initialControlsRef = useRef<RetroBoardControls>({
+    ...DEFAULT_BOARD_CONTROLS,
+    timer: { ...DEFAULT_BOARD_CONTROLS.timer, remaining: defaultTimerDuration },
+    voting: {
+      ...DEFAULT_BOARD_CONTROLS.voting,
+      mode: defaultVotingMode,
+      limit: defaultVotingLimit,
+    },
+  })
 
   useEffect(() => {
-    const channel = ably.channels.get(channelName)
-    async function setup() {
-      try {
-        // channel.object is added at runtime by the LiveObjects plugin
-        const rootObj = await (
-          channel as unknown as { object: { get(): Promise<PathObject> } }
-        ).object.get()
+    if (!root) return
+    let isCurrent = true
 
-        // Check if the controls already exist
-        const existing = rootObj.get(BOARD_CONTROLS_KEY).compact() as
-          BoardControls | undefined
+    const subscriptions = [
+      root.get(BOARD_CONTROLS_KEY).subscribe(() => {
+        setBoardControls(readBoardControls(root))
+      }),
+      root.get(VOTE_SUBMISSIONS_KEY).subscribe(() => {
+        setVoteSubmissions(readVoteSubmissions(root))
+      }),
+    ]
 
-        // If it doesn't exist yet, initialize it
-        if (!existing) {
-          await rootObj.set(BOARD_CONTROLS_KEY, {
-            timer: {
-              startedAt: undefined,
-              remaining: defaultTimerDuration,
-              isPlaying: false,
-              isCompleted: false,
-            },
-            music: {
-              shouldPlay: false,
-              isPlaying: false,
-              trackId: undefined,
-            },
-            voting: {
-              state: VotingState.IDLE,
-              mode: defaultVotingMode,
-              limit: defaultVotingLimit,
-              collectedVotes: {},
-              results: {},
-            },
-            facilitatorMode: {
-              isActive: false,
-              skippedIds: [],
-            },
-            guided: {
-              isActive: false,
-              phase: GuidedPhase.REFLECT,
-            },
-            chosenFacilitatorId: undefined,
-          })
-        }
+    initializeMissingKeys(root, initialControlsRef.current)
+      .catch((error_: Error) => {
+        reportIssue('board_controls_init_failed', { code: errorCode(error_) })
+        if (isCurrent) setError(error_)
+      })
+      .finally(() => {
+        if (!isCurrent) return
+        setBoardControls(readBoardControls(root))
+        setVoteSubmissions(readVoteSubmissions(root))
+      })
 
-        rootObj.get(BOARD_CONTROLS_KEY).subscribe(({ object }) => {
-          const value = object.compact() as BoardControls | undefined
-          setBoardControls(value ?? DEFAULT_BOARD_CONTROLS)
-        })
-
-        setRoot(rootObj)
-
-        const initialBoardControls =
-          (rootObj.get(BOARD_CONTROLS_KEY).compact() as
-            BoardControls | undefined) ?? DEFAULT_BOARD_CONTROLS
-        setBoardControls(initialBoardControls)
-        onLoad?.(initialBoardControls)
-
-        isSetup.current = true
-      } catch (error_: any) {
-        setError(error_)
-      }
+    return () => {
+      isCurrent = false
+      for (const subscription of subscriptions) subscription.unsubscribe()
     }
-
-    if (isSetup.current === false) {
-      setup()
-    }
-  }, [channelName])
+  }, [root])
 
   const updateBoardControls = useCallback(
-    (updates: Partial<BoardControls>) => {
-      if (!root) return
-
-      const current =
-        (root.get(BOARD_CONTROLS_KEY).compact() as BoardControls | undefined) ??
-        DEFAULT_BOARD_CONTROLS
-      const newControls = {
-        ...current,
-        ...updates,
-      }
-      root.set(BOARD_CONTROLS_KEY, newControls)
+    (updates: Partial<RetroBoardControls>) => {
+      if (!root) return Promise.resolve()
+      const next = { ...readBoardControls(root), ...updates }
+      return reportFailedWrite(
+        root.set(BOARD_CONTROLS_KEY, next),
+        updates,
+        false,
+      )
     },
     [root],
   )
 
-  return { boardControls, error, updateBoardControls }
+  // Writes the board controls and starts an empty set of vote submissions in
+  // ONE message, so everyone sees the round change at once. A vote cast just
+  // before it lands on the replaced map, where nobody reads it any more.
+  const updateBoardControlsAndResetVotes = useCallback(
+    (updates: Partial<RetroBoardControls>) => {
+      if (!root) return Promise.resolve()
+      const next = { ...readBoardControls(root), ...updates }
+      const write = root.batch(context => {
+        context.set(BOARD_CONTROLS_KEY, next)
+        context.set(VOTE_SUBMISSIONS_KEY, createLiveMap())
+      })
+      return reportFailedWrite(write, updates, true)
+    },
+    [root],
+  )
+
+  // A person's vote only ever touches their own key: never the voting state,
+  // results or anything else on the board.
+  const setVoteSubmission = useCallback(
+    async (userId: string, cardIds: string[]) => {
+      if (!root) throw new Error('Board controls have not loaded yet')
+      await root.get(VOTE_SUBMISSIONS_KEY).set(userId, cardIds)
+    },
+    [root],
+  )
+
+  const removeVoteSubmission = useCallback(
+    async (userId: string) => {
+      if (!root) throw new Error('Board controls have not loaded yet')
+      await root.get(VOTE_SUBMISSIONS_KEY).remove(userId)
+    },
+    [root],
+  )
+
+  return {
+    boardControls,
+    voteSubmissions,
+    error: rootError ?? error,
+    updateBoardControls,
+    updateBoardControlsAndResetVotes,
+    setVoteSubmission,
+    removeVoteSubmission,
+  }
 }

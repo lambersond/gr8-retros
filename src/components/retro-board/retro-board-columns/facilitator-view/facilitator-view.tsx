@@ -22,7 +22,6 @@ import { StackPeekLayers } from './stack-peek-layers'
 import { TopCard } from './top-card'
 import { getItemId, isItemDiscussed, sortItems } from './utils'
 import { useColumnMap } from '@/components/column-badge'
-import { VotingState } from '@/enums'
 import { useAuth } from '@/hooks/use-auth'
 import { useBoardId } from '@/hooks/use-board-id'
 import { useModals } from '@/hooks/use-modals'
@@ -53,32 +52,15 @@ export function FacilitatorView() {
     [boardMembers],
   )
   const [exitingItem, setExitingItem] = useState<FacilitatorItem>()
-  const { skippedIdsArray, votingObject } = useBoardControlsState(s => ({
-    skippedIdsArray: s.boardControls.facilitatorMode.skippedIds ?? [],
-    votingObject: s.boardControls.voting,
-  }))
-  const { updateBoardControls, clearMyVotes } = useBoardControlsActions(a => ({
-    updateBoardControls: a.updateBoardControls,
-    clearMyVotes: a.clearMyVotes,
-  }))
-
-  // Atomically end facilitation: a single board-control update prevents the
-  // sequential resetVoting + toggleFacilitatorMode pair from racing inside
-  // Ably (each was reading stale state via compact() and republishing,
-  // tripping the channel rate limit).
-  const handleEndFacilitation = useCallback(() => {
-    clearMyVotes()
-    updateBoardControls({
-      voting: {
-        ...votingObject,
-        state: VotingState.IDLE,
-        results: {},
-        collectedVotes: {},
-      },
-      facilitatorMode: { isActive: false, skippedIds: [] },
-      chosenFacilitatorId: undefined,
-    })
-  }, [clearMyVotes, updateBoardControls, votingObject])
+  const skippedIdsArray = useBoardControlsState(
+    s => s.boardControls.facilitatorMode.skippedIds ?? [],
+  )
+  const { updateBoardControls, endFacilitation } = useBoardControlsActions(
+    a => ({
+      updateBoardControls: a.updateBoardControls,
+      endFacilitation: a.endFacilitation,
+    }),
+  )
   const prevTopIdRef = useRef<string | undefined>(undefined)
 
   const allItems = useMemo<FacilitatorItem[]>(() => {
@@ -338,7 +320,7 @@ export function FacilitatorView() {
               All cards have been discussed
             </p>
             <button
-              onClick={handleEndFacilitation}
+              onClick={endFacilitation}
               className='flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-text-secondary border border-border-light hover:bg-hover transition-colors cursor-pointer'
             >
               <LogOut className='size-3.5' />

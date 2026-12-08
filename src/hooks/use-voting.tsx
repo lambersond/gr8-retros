@@ -1,69 +1,105 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { VotingMode, VotingState } from '@/enums'
+import { reportIssue } from '@/utils/telemetry'
 
-type UseVotingParams = {
+const SUBMIT_ATTEMPTS = 2
+
+// Tries the write once more when it's rejected (e.g. a dropped connection or
+// a rate limit); reports each failed attempt. Resolves whether it got through.
+async function writeWithRetry(write: () => Promise<void>) {
+  for (let attempt = 1; attempt <= SUBMIT_ATTEMPTS; attempt += 1) {
+    try {
+      await write()
+      return true
+    } catch {
+      reportIssue('vote_submit_failed', { attempt })
+    }
+  }
+  return false
+}
+
+/**
+ * The current user's votes. Picks stay local until cast; whether they are
+ * cast comes from the shared submissions (`submitted`), so another tab, a
+ * refresh or a write that never landed are all reflected.
+ */
+export function useVoting({
+  state,
+  mode,
+  limit,
+  submitted,
+  onSubmit,
+}: Readonly<{
   state: VotingState
   mode: VotingMode
   limit: number
-  onSubmit?: (votes: string[]) => Promise<void>
-}
+  /** What the shared state holds for this user; undefined until they cast. */
+  submitted: string[] | undefined
+  onSubmit: (votes: string[]) => Promise<void>
+}>) {
+  const [picks, setPicks] = useState<string[]>([])
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [submitFailed, setSubmitFailed] = useState(false)
+  const [roundState, setRoundState] = useState(state)
 
-export function useVoting({ state, mode, limit, onSubmit }: UseVotingParams) {
-  const [votes, setVotes] = useState<string[]>([])
-  const [hasVoted, setHasVoted] = useState(false)
-
-  useEffect(() => {
+  // Leaving an open vote (closed, reset, the guided phase moved on) ends the
+  // round: drop the picks and any failure from it.
+  if (roundState !== state) {
+    setRoundState(state)
     if (state !== VotingState.OPEN) {
-      setVotes([])
-      setHasVoted(false)
+      setPicks([])
+      setSubmitFailed(false)
     }
-  }, [state])
+  }
+
+  const hasVoted = submitted !== undefined
+  const canVote = state === VotingState.OPEN && !hasVoted && !isSubmitting
 
   const addMyVote = useCallback(
     (itemId: string) => {
-      if (state !== VotingState.OPEN || hasVoted) return
+      if (!canVote) return
 
-      setVotes(prev => {
+      setPicks(prev => {
         if (prev.length >= limit) return prev
         // In SINGLE mode, prevent duplicate card selections.
         if (mode === VotingMode.SINGLE && prev.includes(itemId)) return prev
         return [...prev, itemId]
       })
     },
-    [state, hasVoted, limit, mode],
+    [canVote, limit, mode],
   )
 
   const removeMyVote = useCallback(
     (itemId: string) => {
-      if (state !== VotingState.OPEN || hasVoted) return
-      setVotes(prev => prev.filter(id => id !== itemId))
+      if (!canVote) return
+      setPicks(prev => prev.filter(id => id !== itemId))
     },
-    [state, hasVoted],
+    [canVote],
   )
 
   const clearMyVotes = useCallback(() => {
-    setVotes([])
-    setHasVoted(false)
-  }, [])
-
-  const updateHasVoted = useCallback((newStatus: boolean) => {
-    setHasVoted(newStatus)
+    setPicks([])
+    setSubmitFailed(false)
   }, [])
 
   const submitVotes = useCallback(async () => {
-    if (state !== VotingState.OPEN || hasVoted) return
-    await onSubmit?.(votes)
-    setHasVoted(true)
-  }, [state, hasVoted, votes, onSubmit])
+    if (!canVote) return
+    setIsSubmitting(true)
+    setSubmitFailed(false)
+    const recorded = await writeWithRetry(() => onSubmit(picks))
+    setIsSubmitting(false)
+    setSubmitFailed(!recorded)
+  }, [canVote, picks, onSubmit])
 
   return {
-    votes,
+    votes: submitted ?? picks,
     hasVoted,
-    canVote: state === VotingState.OPEN && !hasVoted,
+    canVote,
+    isSubmitting,
+    submitFailed,
     addMyVote,
     removeMyVote,
     clearMyVotes,
-    updateHasVoted,
     submitVotes,
   }
 }
