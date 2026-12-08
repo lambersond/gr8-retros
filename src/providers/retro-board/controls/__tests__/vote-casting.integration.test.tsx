@@ -1,0 +1,182 @@
+import { act, render, waitFor } from '@testing-library/react'
+import { RetroBoardControlsProvider } from '../provider'
+import { useBoardControlsActions, useBoardControlsState } from '../selectors'
+import { VotingState } from '@/enums'
+import { FakeLiveObjectsServer } from '@/mocks/fake-live-objects'
+import type {
+  RetroBoardControlsActions,
+  RetroBoardControlsState,
+} from '../types'
+import type { Context } from 'react'
+
+// The real provider, useBoardControlsLiveMap and useVoting on top of the fake
+// LiveObjects server; each rendered tab is its own Ably client and user.
+
+jest.mock('@/utils/telemetry', () => ({ reportIssue: jest.fn() }))
+
+jest.mock('@/utils/live-objects', () => ({
+  createLiveMap: (entries?: Record<string, unknown>) =>
+    jest.requireActual('@/mocks/fake-live-objects').fakeCreateLiveMap(entries),
+}))
+
+jest.mock('ably/react', () => {
+  const { createContext, useContext } = jest.requireActual('react')
+  const MockAblyContext = createContext(undefined)
+  return { MockAblyContext, useAbly: () => useContext(MockAblyContext) }
+})
+
+jest.mock('@/hooks/use-auth', () => {
+  const { createContext, useContext } = jest.requireActual('react')
+  const MockUserIdContext = createContext('')
+  return {
+    MockUserIdContext,
+    useAuth: () => ({ user: { id: useContext(MockUserIdContext) } }),
+  }
+})
+
+jest.mock('@/providers/retro-board/board-settings', () => ({
+  isFacilitateSessionAvailable: () => false,
+  useBoardSettings: () => ({
+    settings: {
+      timer: { subsettings: { defaultDuration: { value: 300 } } },
+      voting: {
+        subsettings: { votingMode: { choice: 'MULTI' }, limit: { value: 3 } },
+      },
+    },
+  }),
+}))
+
+jest.mock('@/hooks/use-countdown-timer', () => ({
+  useCountdownTimer: () => ({
+    formatted: '05:00',
+    isRunning: false,
+    start: () => {},
+    pause: () => {},
+    setSeconds: () => {},
+    secondsLeft: 300,
+  }),
+}))
+
+jest.mock('@/hooks/use-music', () => ({
+  useMusic: () => ({
+    musicRef: { current: undefined },
+    dingRef: { current: undefined },
+    tickingRef: { current: undefined },
+    isPlaying: false,
+    startMusic: () => {},
+    pauseMusic: () => {},
+    changeTrackById: () => {},
+    selectedTrackOption: { id: 'track', label: 'Track' },
+    startTicking: () => {},
+    stopTicking: () => {},
+    playDing: () => {},
+  }),
+}))
+
+const { MockAblyContext } = jest.requireMock('ably/react') as {
+  MockAblyContext: Context<unknown>
+}
+const { MockUserIdContext } = jest.requireMock('@/hooks/use-auth') as {
+  MockUserIdContext: Context<string>
+}
+
+type Tab = {
+  state: RetroBoardControlsState
+  actions: RetroBoardControlsActions
+}
+
+function Capture({ tab }: Readonly<{ tab: Partial<Tab> }>) {
+  tab.state = useBoardControlsState(s => s)
+  tab.actions = useBoardControlsActions(a => a)
+  return <></>
+}
+
+async function deliver(server: FakeLiveObjectsServer) {
+  await act(async () => server.flush())
+}
+
+async function openTab(server: FakeLiveObjectsServer, userId: string) {
+  const isFirst = server.clients.length === 0
+  const client = server.connect()
+  const tab: Partial<Tab> = {}
+  render(
+    <MockAblyContext.Provider value={client.ably}>
+      <MockUserIdContext.Provider value={userId}>
+        <RetroBoardControlsProvider boardId='board'>
+          <Capture tab={tab} />
+        </RetroBoardControlsProvider>
+      </MockUserIdContext.Provider>
+    </MockAblyContext.Provider>,
+  )
+  if (isFirst) {
+    await waitFor(() => expect(server.pending).toBe(1))
+    await deliver(server)
+  }
+  await waitFor(() => expect(tab.state?.boardControls.voting.limit).toBe(3))
+  return tab as Tab
+}
+
+async function boardWithOpenVote() {
+  const server = new FakeLiveObjectsServer()
+  const lead = await openTab(server, 'lead')
+  const ann = await openTab(server, 'ann')
+  const annElsewhere = await openTab(server, 'ann')
+  const bob = await openTab(server, 'bob')
+  act(() => lead.actions.openVoting())
+  await deliver(server)
+  return { server, lead, ann, annElsewhere, bob }
+}
+
+async function cast(tab: Tab, ...cardIds: string[]) {
+  for (const id of cardIds) act(() => tab.actions.addMyVote(id))
+  let submitting = Promise.resolve()
+  act(() => {
+    submitting = tab.actions.submitVotes()
+  })
+  return submitting
+}
+
+describe('voting through the board controls provider', () => {
+  it('records votes cast in the same round trip and shows them in every tab', async () => {
+    const { server, lead, ann, annElsewhere, bob } = await boardWithOpenVote()
+
+    const casting = [cast(ann, 'card-1', 'card-2'), cast(bob, 'card-1')]
+    expect(ann.state.isSubmittingVotes).toBe(true)
+    await deliver(server)
+    await act(() => Promise.all(casting))
+
+    expect(annElsewhere.state.hasVoted).toBe(true)
+    expect(annElsewhere.state.votes).toEqual(['card-1', 'card-2'])
+    expect(ann.state.isSubmittingVotes).toBe(false)
+
+    act(() => lead.actions.closeVoting())
+    await deliver(server)
+
+    expect(bob.state.boardControls.voting).toMatchObject({
+      state: VotingState.CLOSED,
+      results: { 'card-1': ['ann', 'bob'], 'card-2': ['ann'] },
+    })
+  })
+
+  it('offers to cast again when the cast fails twice', async () => {
+    const { server, ann } = await boardWithOpenVote()
+    server.failNextWrite()
+    server.failNextWrite()
+
+    const casting = cast(ann, 'card-1')
+    await deliver(server) // first attempt rejected
+    await waitFor(() => expect(server.pending).toBe(1))
+    await deliver(server) // the retry is rejected too
+    await act(() => casting)
+
+    expect(ann.state.voteSubmitFailed).toBe(true)
+    expect(ann.state.hasVoted).toBe(false)
+
+    const again = cast(ann)
+    await deliver(server)
+    await act(() => again)
+
+    expect(ann.state.hasVoted).toBe(true)
+    expect(ann.state.voteSubmitFailed).toBe(false)
+  })
+})
