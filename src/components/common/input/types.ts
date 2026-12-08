@@ -58,4 +58,8 @@ export type NumberIncrementorProps = {
   defaultValue?: number
   value?: number
   onChange?: (value: number) => void
+  /** Lowest allowed value; the - button is disabled there. */
+  min?: number
+  /** Highest allowed value; the + button is disabled there. */
+  max?: number
 }

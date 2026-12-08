@@ -3,6 +3,7 @@
 import { ArrowRight, LogOut } from 'lucide-react'
 import { useGuidedAllVotesInPrompt } from './use-guided-all-votes-in-prompt'
 import { useGuidedPhaseTransition } from './use-guided-phase-transition'
+import { WaitingOnVoters } from '@/components/board-controls/voting'
 import { useVotingProgress } from '@/components/board-controls/voting/use-voting-progress'
 import { GUIDED_PHASE_ORDER, GuidedPhase } from '@/enums'
 import { useAuth } from '@/hooks/use-auth'
@@ -87,6 +88,7 @@ export function GuidedControls() {
 
   return (
     <div className='flex items-center gap-2'>
+      <WaitingOnVoters />
       {showNext && (
         <button
           type='button'

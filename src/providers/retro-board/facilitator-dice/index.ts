@@ -1,26 +1,12 @@
+export { FacilitatorDiceProvider } from './provider'
 export {
-  FacilitatorDiceProvider,
-  useFacilitatorDiceState,
-  useFacilitatorDiceDispatch,
-} from './provider'
-export {
+  useCanManageFacilitator,
   useFacilitatorDiceActions,
-  useFacilitatorDiceMessageHandlers,
-  useRerollSelf,
+  useFacilitatorDiceState,
 } from './hooks'
+export type { DiceSession, ParticipantEntry, ParticipantStatus } from './types'
 export {
-  FacilitatorDiceMessageType,
-  FacilitatorDiceInternalAction,
-} from './enums'
-export type {
-  DiceParticipant,
-  DiceSession,
-  FacilitatorDiceState,
-} from './types'
-export {
-  allParticipantsRolled,
+  canReopenPicker,
   getFacilitatorCandidates,
-  hasParticipantRolled,
-  isParticipantResolved,
-  isSessionComplete,
+  isSessionUnfinished,
 } from './utils'

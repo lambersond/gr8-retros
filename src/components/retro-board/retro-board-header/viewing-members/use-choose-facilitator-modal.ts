@@ -2,16 +2,20 @@ import { use, useCallback, useEffect, useMemo, useRef } from 'react'
 import { ModalStateCtx } from '@/components/modals/modal-provider'
 import { useAuth } from '@/hooks/use-auth'
 import { useModals } from '@/hooks/use-modals'
-import { useBoardMembers } from '@/providers/retro-board/board-settings'
+import {
+  useBoardMembers,
+  useBoardSettings,
+} from '@/providers/retro-board/board-settings'
 import { useBoardControlsActions } from '@/providers/retro-board/controls'
 import {
-  allParticipantsRolled,
+  canReopenPicker,
   getFacilitatorCandidates,
+  isSessionUnfinished,
   useFacilitatorDiceActions,
   useFacilitatorDiceState,
-  useRerollSelf,
 } from '@/providers/retro-board/facilitator-dice'
 import { useViewingMembers } from '@/providers/viewing-members'
+import { reportIssue } from '@/utils/telemetry'
 import type { ModalMap } from '@/types'
 
 type ChooseFacilitatorModalProps = Parameters<
@@ -26,52 +30,59 @@ type ChooseFacilitatorModalProps = Parameters<
 export function useChooseFacilitatorModal() {
   const { viewingMembers } = useViewingMembers()
   const boardMembers = useBoardMembers()
+  const { isClaimed } = useBoardSettings()
   const updateBoardControls = useBoardControlsActions(
     a => a.updateBoardControls,
   )
   const { user } = useAuth()
   const { openModal } = useModals()
-  const { startSession, submitRoll, submitDnr } = useFacilitatorDiceActions()
-  const { activeSession } = useFacilitatorDiceState()
-  const rerollSelf = useRerollSelf()
+  const { startRoll, pickFacilitator, openMyPicker } =
+    useFacilitatorDiceActions()
+  const { session, isStale } = useFacilitatorDiceState()
   const isOpen = use(ModalStateCtx)?.ChooseFacilitatorModal?.open ?? false
 
-  // A roll is "underway" until *everyone* has rolled a value. Anyone still
-  // pending or DNR keeps it underway (a DNR no longer finalizes the roll). While
-  // underway, the Roll action rerolls only the current user (joins the existing
-  // roll) instead of restarting for everyone — use `allParticipantsRolled` here,
-  // not `isSessionComplete`, so a DNR can't make a live roll look "done".
-  const rollInProgress =
-    !!activeSession && !allParticipantsRolled(activeSession)
-  const myParticipant = activeSession?.participants[user.id]
-  const canRoll = rollInProgress
-    ? !!myParticipant && myParticipant.result === undefined
-    : true
-  const rollLabel = rollInProgress ? 'Reroll my die' : 'Roll for Facilitator'
+  // A running roll is restarted only after confirming, since it throws away
+  // everyone's rolls; I can also (re)open my own picker in it.
+  const rollInProgress = !!session && !isStale && isSessionUnfinished(session)
+  const canRollMyDie = rollInProgress && canReopenPicker(session, user.id)
+  const rollLabel = rollInProgress ? 'Restart Roll' : 'Roll for Facilitator'
 
   const candidates = useMemo(
     () =>
-      getFacilitatorCandidates(viewingMembers, boardMembers).map(
+      getFacilitatorCandidates(viewingMembers, boardMembers, isClaimed).map(
         ({ clientId, name, image }) => ({ id: clientId, name, image }),
       ),
-    [viewingMembers, boardMembers],
+    [viewingMembers, boardMembers, isClaimed],
   )
+  const rollDisabled = candidates.length === 0
 
   const props: ChooseFacilitatorModalProps = {
     candidates,
-    rollDisabled: !canRoll,
+    rollDisabled,
     rollLabel,
     onSelect: clientId => {
       updateBoardControls({ chosenFacilitatorId: clientId })
+      // The roll's log shows the pick, and a roll not ended yet (even one
+      // nobody rolled in, or one decided but not written) ends with it, so no
+      // later roll overrules it.
+      if (session) pickFacilitator(clientId)
     },
     onRoll: () => {
-      if (rollInProgress) {
-        rerollSelf()
+      if (!rollInProgress) {
+        startRoll()
         return
       }
-      startSession()
-      openModal('DiceColorPickerModal', { submitRoll, onDnr: submitDnr })
+      openModal('ConfirmModal', {
+        title: 'Restart Roll',
+        message: 'Restart the roll for everyone?',
+        confirmButtonText: 'Restart',
+        onConfirm: () => {
+          reportIssue('dice_restarted')
+          startRoll()
+        },
+      })
     },
+    onRollMyDie: canRollMyDie ? openMyPicker : undefined,
   }
 
   // The modal renders outside the board's providers, so it only sees the props
@@ -85,7 +96,7 @@ export function useChooseFacilitatorModal() {
 
   useEffect(() => {
     if (isOpen) openModal('ChooseFacilitatorModal', latestPropsRef.current)
-  }, [isOpen, candidates, canRoll, rollLabel, openModal])
+  }, [isOpen, candidates, rollDisabled, rollLabel, canRollMyDie, openModal])
 
   return useCallback(
     () => openModal('ChooseFacilitatorModal', latestPropsRef.current),

@@ -1,6 +1,8 @@
 import { Checkbox, NumberIncrementor } from '@/components/common'
 import { VotingMode } from '@/enums'
 import {
+  MAX_VOTING_LIMIT,
+  MIN_VOTING_LIMIT,
   useBoardControlsActions,
   useBoardControlsState,
 } from '@/providers/retro-board/controls'
@@ -28,7 +30,12 @@ export function VotingConfig() {
         <p className='text-sm text-text-secondary tracking-tight italic'>
           Votes Per User
         </p>
-        <NumberIncrementor value={votingLimit} onChange={setVotingLimit} />
+        <NumberIncrementor
+          value={votingLimit}
+          onChange={setVotingLimit}
+          min={MIN_VOTING_LIMIT}
+          max={MAX_VOTING_LIMIT}
+        />
       </div>
       <Checkbox
         label='Multi-mode'

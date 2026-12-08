@@ -18,7 +18,19 @@ export type RetroBoardControls = {
     mode: VotingMode
     limit: number
     results: Record<string, string[]>
-    collectedVotes: Record<string, string[]>
+    /**
+     * New each time the vote submissions start over (opened, reset, guided
+     * phase change), so a late automatic action can tell its round is over.
+     * Unset on boards whose submissions haven't started over since it existed.
+     */
+    roundId?: string
+    /**
+     * Legacy: where tabs still running the code from before the vote
+     * submissions map (open across a deploy) put their votes. Only read to
+     * count those votes alongside the map, and emptied whenever the
+     * submissions start over.
+     */
+    collectedVotes?: VoteSubmissions
   }
   facilitatorMode: {
     isActive: boolean
@@ -31,6 +43,14 @@ export type RetroBoardControls = {
   chosenFacilitatorId: string | undefined
 }
 
+/**
+ * Who has cast their votes in the current round: user id -> the ids of the
+ * cards/groups they voted for (an id repeats when multi-mode allows it).
+ * Kept apart from the board controls, one key per person, so concurrent votes
+ * never overwrite each other or the rest of the board.
+ */
+export type VoteSubmissions = Record<string, string[]>
+
 export type RetroBoardControlsState = {
   boardControls: RetroBoardControls
   formatted: string
@@ -41,9 +61,15 @@ export type RetroBoardControlsState = {
   tickingRef: React.RefObject<HTMLAudioElement | null>
   dingRef: React.RefObject<HTMLAudioElement | null>
   selectedTrackOption: DropdownOption
+  /** The local picks until cast; afterwards what was recorded. */
   votes: string[]
+  voteSubmissions: VoteSubmissions
+  /** The current user's votes are recorded (from shared state). */
   hasVoted: boolean
   canVote: boolean
+  isSubmittingVotes: boolean
+  /** Casting failed even after a retry; the votes were not recorded. */
+  voteSubmitFailed: boolean
 }
 
 export type RetroBoardControlsActions = {
@@ -74,11 +100,13 @@ export type RetroBoardControlsActions = {
   // Facilitator mode
   toggleFacilitatorMode: () => void
   closeVotingAndDiscuss: () => void
+  endFacilitation: () => void
 
   // Guided (Parabol-style) mode
   startGuidedRetro: () => void
   setGuidedPhase: (phase: GuidedPhase) => void
   endGuidedRetro: () => void
 
-  updateBoardControls: (updates: Partial<RetroBoardControls>) => void
+  /** Settles once Ably applied the write; failures are already reported. */
+  updateBoardControls: (updates: Partial<RetroBoardControls>) => Promise<void>
 }

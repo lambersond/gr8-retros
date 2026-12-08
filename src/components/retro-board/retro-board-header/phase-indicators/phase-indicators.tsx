@@ -1,8 +1,10 @@
 'use client'
 
-import { useMemo } from 'react'
 import { Eraser, Play } from 'lucide-react'
+import { PhaseChip } from './phase-chip'
 import { useChosenFacilitatorPrompts } from './use-chosen-facilitator-prompts'
+import { formatVoteCount, getVotesPerPerson } from './utils'
+import { WaitingOnVoters } from '@/components/board-controls/voting'
 import { Tooltip } from '@/components/common'
 import { VotingState } from '@/enums'
 import { useAuth } from '@/hooks/use-auth'
@@ -12,18 +14,28 @@ import {
   useBoardSettings,
 } from '@/providers/retro-board/board-settings'
 import {
+  getVoteSubmission,
+  isSessionLead,
   useBoardControlsActions,
   useBoardControlsState,
 } from '@/providers/retro-board/controls'
 
 export function PhaseIndicators() {
-  const { votingState, isFacilitatorMode, chosenFacilitatorId, hasVoted } =
-    useBoardControlsState(s => ({
-      votingState: s.boardControls.voting.state,
-      isFacilitatorMode: s.boardControls.facilitatorMode.isActive,
-      chosenFacilitatorId: s.boardControls.chosenFacilitatorId,
-      hasVoted: s.hasVoted,
-    }))
+  const { user } = useAuth()
+  const {
+    votingState,
+    votesPerPerson,
+    isFacilitatorMode,
+    chosenFacilitatorId,
+    mySubmission,
+  } = useBoardControlsState(s => ({
+    votingState: s.boardControls.voting.state,
+    votesPerPerson: getVotesPerPerson(s.boardControls.voting.limit),
+    isFacilitatorMode: s.boardControls.facilitatorMode.isActive,
+    chosenFacilitatorId: s.boardControls.chosenFacilitatorId,
+    // Shared state, so it shows once the votes are recorded, from any tab.
+    mySubmission: getVoteSubmission(s.voteSubmissions, user.id),
+  }))
   const { toggleFacilitatorMode, undoVoteSubmission } = useBoardControlsActions(
     a => ({
       toggleFacilitatorMode: a.toggleFacilitatorMode,
@@ -32,7 +44,6 @@ export function PhaseIndicators() {
   )
   const { settings } = useBoardSettings()
   const { user: roleUser } = useBoardPermissions()
-  const { user } = useAuth()
   // Rendered for everyone in a normal session, so it carries the chosen
   // facilitator's "All votes are in" / "Start Discussions" prompts.
   useChosenFacilitatorPrompts()
@@ -40,23 +51,15 @@ export function PhaseIndicators() {
   const isVotingActive = votingState === VotingState.OPEN
   const isVotingClosed = votingState === VotingState.CLOSED
   const canDiscuss = isFacilitateSessionAvailable(settings)
-  const isChosenFacilitator =
-    !!chosenFacilitatorId && chosenFacilitatorId === user.id
-
-  const canStartDiscussions = useMemo(() => {
-    if (!isVotingClosed || !canDiscuss || isFacilitatorMode) {
-      return false
-    }
-    if (chosenFacilitatorId) return isChosenFacilitator
-    return roleUser.hasFacilitator
-  }, [
-    isVotingClosed,
-    canDiscuss,
-    isFacilitatorMode,
-    chosenFacilitatorId,
-    isChosenFacilitator,
-    roleUser.hasFacilitator,
-  ])
+  const canStartDiscussions =
+    isVotingClosed &&
+    canDiscuss &&
+    !isFacilitatorMode &&
+    isSessionLead({
+      chosenFacilitatorId,
+      userId: user.id,
+      hasFacilitator: roleUser.hasFacilitator,
+    })
 
   if (!isVotingActive && !isVotingClosed && !isFacilitatorMode) return
 
@@ -67,14 +70,23 @@ export function PhaseIndicators() {
           label='Voting is Active'
           tooltip='Make sure to submit your vote when you are finished by pressing the Cast My Votes button'
           className='bg-primary/10 text-primary border-primary/30'
+          count={{
+            value: votesPerPerson,
+            phrase: `${formatVoteCount(votesPerPerson)} per person`,
+          }}
         />
       )}
-      {isVotingActive && hasVoted && (
+      {isVotingActive && <WaitingOnVoters />}
+      {isVotingActive && mySubmission && (
         <>
           <PhaseChip
             label='Votes Submitted'
             tooltip='Your votes have been submitted for this round.'
             className='bg-success/10 text-success border-success/30'
+            count={{
+              value: mySubmission.length,
+              phrase: `${formatVoteCount(mySubmission.length)} cast`,
+            }}
           />
           <Tooltip
             title='Undo your submission and edit your votes'
@@ -125,22 +137,5 @@ export function PhaseIndicators() {
         />
       )}
     </div>
-  )
-}
-
-function PhaseChip({
-  label,
-  tooltip,
-  className,
-}: Readonly<{ label: string; tooltip: string; className: string }>) {
-  return (
-    <Tooltip title={tooltip} placement='bottom' asChild>
-      <button
-        type='button'
-        className={`px-2 py-0.5 text-xs font-medium rounded-full border cursor-default ${className}`}
-      >
-        {label}
-      </button>
-    </Tooltip>
   )
 }
