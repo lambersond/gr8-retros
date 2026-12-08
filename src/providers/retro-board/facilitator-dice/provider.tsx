@@ -22,6 +22,7 @@ export function FacilitatorDiceProvider({
   const [undelivered, setUndelivered] = useState<UndeliveredWrite>()
   const openPickerRef = useRef<OpenPicker>(undefined)
   const myWriteCountRef = useRef(0)
+  const endingSessionRef = useRef<string>(undefined)
 
   const value = useMemo(
     () => ({
@@ -31,6 +32,7 @@ export function FacilitatorDiceProvider({
       setUndelivered,
       openPickerRef,
       myWriteCountRef,
+      endingSessionRef,
     }),
     [sessionState, root, undelivered],
   )

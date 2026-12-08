@@ -20,11 +20,11 @@ describe('providers/retro-board/facilitator-dice/dice-game-log/utils', () => {
     ],
     [{ kind: 'roll-off', names: ['Ann', 'Bob'] }, 'Roll-off: Ann vs Bob'],
     [
-      { kind: 'no-winner', isEnded: true },
+      { kind: 'no-winner', nobodyRolled: false },
       'Roll ended without a winner. Choose a facilitator.',
     ],
     [
-      { kind: 'no-winner', isEnded: false },
+      { kind: 'no-winner', nobodyRolled: true },
       'Nobody rolled. Choose a facilitator.',
     ],
   ])('getSummaryText(%o) => %s', (summary, expected) => {

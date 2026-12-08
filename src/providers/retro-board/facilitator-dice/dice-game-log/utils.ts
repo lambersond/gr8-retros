@@ -22,9 +22,9 @@ export function getSummaryText(summary: RollSummary): string | undefined {
       return `Roll-off: ${summary.names.join(' vs ')}`
     }
     case 'no-winner': {
-      return summary.isEnded
-        ? 'Roll ended without a winner. Choose a facilitator.'
-        : 'Nobody rolled. Choose a facilitator.'
+      return summary.nobodyRolled
+        ? 'Nobody rolled. Choose a facilitator.'
+        : 'Roll ended without a winner. Choose a facilitator.'
     }
     default: {
       return

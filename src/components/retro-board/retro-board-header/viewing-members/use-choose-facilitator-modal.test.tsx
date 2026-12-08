@@ -164,4 +164,20 @@ describe('useChooseFacilitatorModal', () => {
       expect(mockEndRoll).toHaveBeenCalledWith('me')
     })
   })
+
+  it.each([
+    [
+      'ends a roll everybody skipped, not ended yet',
+      { me: { ...runningRoll.participants.me, status: 'dnr' as const } },
+      undefined,
+      true,
+    ],
+    ['leaves an ended roll alone', runningRoll.participants, 5, false],
+  ])('a pick by hand %s', (_, participants, endedAt, ends) => {
+    mockSession = { ...runningRoll, participants, endedAt }
+
+    openChooser().onSelect('me')
+
+    expect(mockEndRoll).toHaveBeenCalledTimes(ends ? 1 : 0)
+  })
 })

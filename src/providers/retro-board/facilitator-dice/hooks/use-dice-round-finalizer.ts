@@ -19,9 +19,18 @@ import type { DiceSession, FinalizerDuty } from '../types'
 import type { LivePath } from '@/types/live-objects'
 
 function writeDuty(root: LivePath, session: DiceSession, duty: FinalizerDuty) {
-  return duty.kind === 'winner'
-    ? writeSessionEnd(root, { endedAt: Date.now(), winnerId: duty.winnerId })
-    : writeRollOff(root, buildRollOff(session, duty.tiedIds, Date.now()))
+  switch (duty.kind) {
+    case 'winner': {
+      const { winnerId } = duty
+      return writeSessionEnd(root, { endedAt: Date.now(), winnerId })
+    }
+    case 'no-winner': {
+      return writeSessionEnd(root, { endedAt: Date.now() })
+    }
+    default: {
+      return writeRollOff(root, buildRollOff(session, duty.tiedIds, Date.now()))
+    }
+  }
 }
 
 /**
@@ -43,12 +52,13 @@ async function writeRoundOutcome(
 
 /**
  * Writes each decided round exactly once, from one client: a unique winner
- * ends the roll and becomes the chosen facilitator; a tie at the top starts a
- * roll-off between the tied. Nothing is written once a roll has ended, so a
- * manager's End Roll is final.
+ * ends the roll and becomes the chosen facilitator; a round nobody rolled in
+ * ends without one (managers choose by hand); a tie at the top starts a
+ * roll-off between the tied. Nothing is written once a roll has ended, or
+ * while this client is ending it, so a manager's End Roll is final.
  */
 export function useDiceRoundFinalizer() {
-  const { root, session, isStale } = useFacilitatorDice()
+  const { root, session, isStale, endingSessionRef } = useFacilitatorDice()
   const { user } = useAuth()
   const { viewingMembers } = useViewingMembers()
   const updateBoardControls = useBoardControlsActions(
@@ -67,13 +77,17 @@ export function useDiceRoundFinalizer() {
 
   useEffect(() => {
     if (!root || !session || !duty) return
-    const roundKey = `${session.sessionId}:${session.round}`
-    if (finalizedRoundRef.current === roundKey) return
+    const { sessionId } = session
+    const isBeingEnded = () => endingSessionRef.current === sessionId
+    const roundKey = `${sessionId}:${session.round}`
+    if (isBeingEnded() || finalizedRoundRef.current === roundKey) return
     finalizedRoundRef.current = roundKey
 
     const finalize = async () => {
-      const result = await writeWithRetry(() =>
-        writeRoundOutcome(root, session, user.id, presentIds),
+      const result = await writeWithRetry(async () =>
+        isBeingEnded()
+          ? undefined
+          : writeRoundOutcome(root, session, user.id, presentIds),
       )
       if (!result.delivered) {
         // Let the next change to the roll (or presence) try again.
@@ -81,10 +95,18 @@ export function useDiceRoundFinalizer() {
         reportIssue('dice_write_failed', { write: duty.kind })
         return
       }
-      if (result.value?.kind === 'winner') {
+      if (result.value?.kind === 'winner' && !isBeingEnded()) {
         updateBoardControls({ chosenFacilitatorId: result.value.winnerId })
       }
     }
     finalize()
-  }, [root, session, duty, user.id, presentIds, updateBoardControls])
+  }, [
+    root,
+    session,
+    duty,
+    user.id,
+    presentIds,
+    endingSessionRef,
+    updateBoardControls,
+  ])
 }

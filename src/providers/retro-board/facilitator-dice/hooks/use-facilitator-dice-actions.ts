@@ -15,7 +15,6 @@ import {
   getFacilitatorCandidates,
   getRoundLeader,
   isResolved,
-  isSessionUnfinished,
   isTargetCurrent,
   toDismissedEntry,
   toPromptedEntry,
@@ -41,8 +40,14 @@ import type { ParticipantEntry, PickerTarget } from '../types'
  * their own participant entry; starting and ending write the session.
  */
 export function useFacilitatorDiceActions() {
-  const { root, undelivered, setUndelivered, openPickerRef, myWriteCountRef } =
-    useFacilitatorDice()
+  const {
+    root,
+    undelivered,
+    setUndelivered,
+    openPickerRef,
+    myWriteCountRef,
+    endingSessionRef,
+  } = useFacilitatorDice()
   const { user } = useAuth()
   const { viewingMembers } = useViewingMembers()
   const boardMembers = useBoardMembers()
@@ -189,15 +194,17 @@ export function useFacilitatorDiceActions() {
   }, [root, userId, viewingMembers, boardMembers, isClaimed])
 
   /**
-   * Ends a running roll for good: later rolls show as late and never change
-   * the winner. The winner is the current leader (if any), or `chosenId` when
-   * a manager picks the facilitator by hand mid-roll.
+   * Ends a roll that hasn't ended for good: later rolls show as late and never
+   * change the winner. The winner is the current leader (if any), or
+   * `chosenId` when a manager picks the facilitator by hand.
    */
   const endRoll = useCallback(
     async (chosenId?: string) => {
       if (!root) return
       const session = readDiceSession(root)
-      if (!session || !isSessionUnfinished(session)) return
+      if (!session || session.endedAt !== undefined) return
+      // Don't let this client finalize the roll while the end is on its way.
+      endingSessionRef.current = session.sessionId
 
       const chosenParticipant =
         chosenId !== undefined && chosenId in session.participants
@@ -225,7 +232,7 @@ export function useFacilitatorDiceActions() {
       const pending = countUnresolved(session)
       if (pending > 0) reportIssue('dice_ended_early', { pending })
     },
-    [root, updateBoardControls],
+    [root, endingSessionRef, updateBoardControls],
   )
 
   return { startRoll, endRoll, openMyPicker, retryUndelivered }

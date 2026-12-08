@@ -163,7 +163,11 @@ export function getFinalizerId(
     .toSorted(byId)[0]
 }
 
-/** The outcome I must write, when I'm the finalizer of a decided round. */
+/**
+ * The outcome I must write, when I'm the finalizer of a decided round. A round
+ * nobody rolled in is ended too, so a later roll can't pick over a facilitator
+ * chosen by hand.
+ */
 export function getFinalizerDuty(
   session: DiceSession,
   userId: string,
@@ -172,9 +176,7 @@ export function getFinalizerDuty(
   if (session.endedAt !== undefined) return
   if (getFinalizerId(session, presentIds) !== userId) return
   const outcome = getRoundOutcome(session)
-  return outcome.kind === 'winner' || outcome.kind === 'tie'
-    ? outcome
-    : undefined
+  return outcome.kind === 'open' ? undefined : outcome
 }
 
 /**
@@ -304,10 +306,17 @@ export function shouldAutoPrompt(session: DiceSession, userId: string) {
   return status === 'pending' || status === 'prompted'
 }
 
-/** I can (re)open my picker: in the running round and not rolled yet. */
+/**
+ * I can (re)open my picker: in the running round, not rolled yet, and the
+ * round is still waiting on someone (a decided round is never reopened).
+ */
 export function canReopenPicker(session: DiceSession, userId: string) {
   const entry = getOpenRoundEntry(session, userId)
-  return !!entry && entry.status !== 'rolled'
+  return (
+    !!entry &&
+    entry.status !== 'rolled' &&
+    getRoundOutcome(session).kind === 'open'
+  )
 }
 
 /**
@@ -434,13 +443,13 @@ export function getRollSummary(session: DiceSession): RollSummary {
   const nameOf = (clientId: string) =>
     session.participants[clientId]?.name ?? 'Someone'
 
+  const outcome = getRoundOutcome(session)
   if (session.endedAt !== undefined) {
     return session.winnerId
       ? { kind: 'winner', name: nameOf(session.winnerId) }
-      : { kind: 'no-winner', isEnded: true }
+      : { kind: 'no-winner', nobodyRolled: outcome.kind === 'no-winner' }
   }
 
-  const outcome = getRoundOutcome(session)
   switch (outcome.kind) {
     case 'winner': {
       return { kind: 'winner', name: nameOf(outcome.winnerId) }
@@ -449,7 +458,7 @@ export function getRollSummary(session: DiceSession): RollSummary {
       return { kind: 'tie', names: outcome.tiedIds.map(id => nameOf(id)) }
     }
     case 'no-winner': {
-      return { kind: 'no-winner', isEnded: false }
+      return { kind: 'no-winner', nobodyRolled: true }
     }
     default: {
       return session.round > 1

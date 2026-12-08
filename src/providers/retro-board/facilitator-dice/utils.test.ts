@@ -296,6 +296,12 @@ describe('providers/retro-board/facilitator-dice/utils', () => {
         'ann',
         undefined,
       ],
+      [
+        'ending a round nobody rolled in',
+        session({ bob: entry('dnr') }),
+        'ann',
+        { kind: 'no-winner' },
+      ],
     ])('is %s', (_, value, userId, expected) => {
       expect(getFinalizerDuty(value, userId, present)).toEqual(expected)
     })
@@ -372,18 +378,24 @@ describe('providers/retro-board/facilitator-dice/utils', () => {
       ['pending', entry('pending'), {}, true, true],
       ['choosing (after a refresh)', entry('prompted'), {}, true, true],
       ['dismissed', entry('dismissed'), {}, false, true],
-      ['skipped', entry('dnr'), {}, false, true],
+      ['skipped while others choose', entry('dnr'), {}, false, true],
       ['rolled', rolled(4), {}, false, false],
       ['in an ended roll', entry('pending'), { endedAt: 5 }, false, false],
       ['out of the roll-off', entry('pending'), { round: 2 }, false, false],
     ])(
       'when %s: auto-prompt %s, reopen %s',
       (_, mine, overrides, autoPrompt, reopen) => {
-        const value = session({ me: mine }, overrides)
+        const value = session({ me: mine, ann: entry('prompted') }, overrides)
         expect(shouldAutoPrompt(value, 'me')).toBe(autoPrompt)
         expect(canReopenPicker(value, 'me')).toBe(reopen)
       },
     )
+
+    it('never reopens a decided round, such as one everybody skipped', () => {
+      const allSkipped = session({ me: entry('dnr'), ann: entry('dnr') })
+
+      expect(canReopenPicker(allSkipped, 'me')).toBe(false)
+    })
 
     it('never prompts someone who is not a participant', () => {
       expect(shouldAutoPrompt(session({}), 'me')).toBe(false)
@@ -592,12 +604,17 @@ describe('providers/retro-board/facilitator-dice/utils', () => {
       [
         'no winner after an early end',
         session({ a: entry('pending') }, { endedAt: 5 }),
-        { kind: 'no-winner', isEnded: true },
+        { kind: 'no-winner', nobodyRolled: false },
       ],
       [
         'no winner when everybody skipped',
         session({ a: entry('dnr') }),
-        { kind: 'no-winner', isEnded: false },
+        { kind: 'no-winner', nobodyRolled: true },
+      ],
+      [
+        'no winner once a round everybody skipped is ended',
+        session({ a: entry('dnr') }, { endedAt: 5 }),
+        { kind: 'no-winner', nobodyRolled: true },
       ],
     ])('%s', (_, value, expected) => {
       expect(getRollSummary(value)).toEqual(expected)

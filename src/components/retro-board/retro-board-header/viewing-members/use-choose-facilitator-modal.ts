@@ -61,8 +61,9 @@ export function useChooseFacilitatorModal() {
     rollLabel,
     onSelect: clientId => {
       updateBoardControls({ chosenFacilitatorId: clientId })
-      // A pick by hand settles a running roll, so it can't overrule the pick.
-      if (rollInProgress) endRoll(clientId)
+      // A pick by hand ends any roll not ended yet (even one nobody rolled in
+      // or one that is decided but not written), so no later roll overrules it.
+      if (session && session.endedAt === undefined) endRoll(clientId)
     },
     onRoll: () => {
       if (!rollInProgress) {

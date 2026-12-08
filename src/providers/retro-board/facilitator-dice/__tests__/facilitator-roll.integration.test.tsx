@@ -407,6 +407,63 @@ describe('facilitator roll across clients', () => {
     expect(logs.ann.queryByText(/not delivered/)).toBeNull()
   })
 
+  it('ends a round everybody skipped, so a later roll never overrules a pick by hand', async () => {
+    const { server, clients, logs } = await setup()
+    await startRoll(server, clients.ann)
+    answer(clients.bob, picker => picker.onSkip())
+    await settle(server)
+    // bob reopens his picker while ann is still choosing...
+    fireEvent.click(logs.bob.getByRole('button', { name: 'Roll my die' }))
+    await settle(server)
+    // ...then ann skips too: nobody rolled, so the roll ends without a winner.
+    answer(clients.ann, picker => picker.onSkip())
+    await settle(server)
+
+    expect(sessionOf(clients.bob).endedAt).toEqual(expect.any(Number))
+    expect(sessionOf(clients.bob).winnerId).toBeUndefined()
+    expect(
+      logs.bob.getByText('Nobody rolled. Choose a facilitator.'),
+    ).toBeInTheDocument()
+    expect(logs.bob.queryByRole('button', { name: 'Roll my die' })).toBeNull()
+
+    // A manager picks ann by hand (what Choose Facilitator does)...
+    act(() => {
+      clients.ann.actions?.endRoll('ann')
+    })
+    await settle(server)
+    // ...then bob rolls in the picker he still has open.
+    mockRolls.push(3)
+    answer(clients.bob, picker => picker.onRoll('#00f'))
+    await settle(server)
+
+    expect(sessionOf(clients.ann).participants.bob).toMatchObject({
+      status: 'rolled',
+      result: 3,
+    })
+    expect(sessionOf(clients.ann).winnerId).toBeUndefined()
+    expect(clients.ann.updateBoardControls).not.toHaveBeenCalled()
+    expect(clients.bob.updateBoardControls).not.toHaveBeenCalled()
+  })
+
+  it('does not finalize a roll this client is ending while a deciding roll is on its way', async () => {
+    const { server, clients, logs } = await setup()
+    await startRoll(server, clients.ann)
+    mockRolls.push(5, 17)
+    answer(clients.ann, picker => picker.onRoll('#f00'))
+    await settle(server)
+
+    // bob's winning roll is on its way when ann ends the roll, leading.
+    answer(clients.bob, picker => picker.onRoll('#00f'))
+    fireEvent.click(logs.ann.getByRole('button', { name: 'End Roll' }))
+    await act(async () => server.flushOne())
+    await settle(server)
+
+    expect(sessionOf(clients.bob).winnerId).toBe('ann')
+    expect(clients.ann.updateBoardControls.mock.calls).toEqual([
+      [{ chosenFacilitatorId: 'ann' }],
+    ])
+  })
+
   it('offers a retry when a suspended channel throws on every write', async () => {
     const { server, clients } = await setup()
     await startRoll(server, clients.ann)

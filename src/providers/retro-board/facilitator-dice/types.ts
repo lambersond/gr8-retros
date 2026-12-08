@@ -61,8 +61,11 @@ export type RoundOutcome =
   | { kind: 'tie'; tiedIds: string[] }
   | { kind: 'no-winner' }
 
-/** A decided round the finalizer still has to write. */
-export type FinalizerDuty = Extract<RoundOutcome, { kind: 'winner' | 'tie' }>
+/**
+ * A decided round the finalizer still has to write: a winner or a round
+ * nobody rolled in ends the roll, a tie starts a roll-off.
+ */
+export type FinalizerDuty = Exclude<RoundOutcome, { kind: 'open' }>
 
 /** The session-level writes that start a roll-off between tied participants. */
 export type RollOff = {
@@ -94,7 +97,7 @@ export type RollSummary =
   | { kind: 'roll-off'; names: string[] }
   | { kind: 'tie'; names: string[] }
   | { kind: 'winner'; name: string }
-  | { kind: 'no-winner'; isEnded: boolean }
+  | { kind: 'no-winner'; nobodyRolled: boolean }
 
 export type ParticipantContext = {
   presentIds: ReadonlySet<string>
@@ -133,4 +136,9 @@ export type FacilitatorDiceContextValue = DiceSessionState & {
   openPickerRef: { current: OpenPicker | undefined }
   /** Counts my own entry writes from this client; a retry yields to a later one. */
   myWriteCountRef: { current: number }
+  /**
+   * A roll this client is ending (End Roll, or a facilitator picked by hand),
+   * so it isn't finalized while that write is on its way.
+   */
+  endingSessionRef: { current: string | undefined }
 }
