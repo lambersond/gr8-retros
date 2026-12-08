@@ -19,6 +19,7 @@ import {
   isSessionStale,
   isSessionUnfinished,
   shouldAutoPrompt,
+  stampLate,
   toRolledEntry,
 } from './utils'
 import { BoardRole } from '@/enums'
@@ -430,6 +431,15 @@ describe('providers/retro-board/facilitator-dice/utils', () => {
     })
   })
 
+  it.each([
+    ['a roll once the roll ended', true, rolled(4), { endedAt: 5 }],
+    ['a skip once the roll ended', true, entry('dnr'), { endedAt: 5 }],
+    ['a roll while it runs', undefined, rolled(4), {}],
+    ['an unanswered entry', undefined, entry('dismissed'), { endedAt: 5 }],
+  ])('stampLate: %s => late %s', (_, late, mine, overrides) => {
+    expect(stampLate(mine, session({ me: mine }, overrides)).late).toBe(late)
+  })
+
   describe('canReplaceEntry', () => {
     const prompted = entry('prompted', { promptedAt: 2 })
     const skipped = entry('dnr', { promptedAt: 2, resolvedAt: 3 })
@@ -526,9 +536,9 @@ describe('providers/retro-board/facilitator-dice/utils', () => {
         { status: 'out', result: 4, elapsedMs: undefined },
       ],
       [
-        'late: rolled after the roll ended',
+        'late: rolled after the roll ended (as its writer saw it)',
         'me',
-        rolled(20, { promptedAt: 1000, resolvedAt: 9000 }),
+        rolled(20, { promptedAt: 1000, resolvedAt: 9000, late: true }),
         { endedAt: 5000 },
         { status: 'rolled', isLate: true, elapsedMs: 8000 },
       ],
@@ -538,6 +548,13 @@ describe('providers/retro-board/facilitator-dice/utils', () => {
         rolled(20, { resolvedAt: 3000 }),
         { endedAt: 5000 },
         { status: 'rolled', isLate: false, elapsedMs: 2000 },
+      ],
+      [
+        'in time though its clock runs ahead of the one that ended the roll',
+        'me',
+        rolled(20, { resolvedAt: 9000 }),
+        { endedAt: 5000 },
+        { status: 'rolled', isLate: false },
       ],
     ])('%s', (_, clientId, mine, overrides, expected) => {
       const value = session({ [clientId]: mine }, overrides)

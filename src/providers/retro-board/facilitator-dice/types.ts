@@ -26,6 +26,11 @@ export type ParticipantEntry = {
   resolvedAt?: number
   /** Results of earlier rounds this participant tied in. */
   history?: number[]
+  /**
+   * Answered once the roll had ended, as the writer saw it (no clocks are
+   * compared); it never changes the winner.
+   */
+  late?: boolean
 }
 
 /** The shared roll, as read from the `facilitatorRollV1` LiveMap. */

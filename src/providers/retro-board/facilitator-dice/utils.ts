@@ -290,6 +290,19 @@ export function canReplaceEntry(
   return isResolved(next) && isSameAttempt(current, base)
 }
 
+/**
+ * My answer as it should be written now: marked late when the roll has ended
+ * by the time it is written, by my own view of the roll.
+ */
+export function stampLate(
+  entry: ParticipantEntry,
+  session: DiceSession,
+): ParticipantEntry {
+  return isResolved(entry) && session.endedAt !== undefined
+    ? { ...entry, late: true }
+    : entry
+}
+
 function getOpenRoundEntry(session: DiceSession, userId: string) {
   if (session.endedAt !== undefined) return
   const entry = session.participants[userId]
@@ -413,10 +426,7 @@ export function describeParticipant(
     result: entry.result,
     color: entry.color,
     history: entry.history ?? [],
-    isLate:
-      isEnded &&
-      isResolved(entry) &&
-      (entry.resolvedAt ?? 0) > (session.endedAt ?? 0),
+    isLate: entry.late === true,
     isLagging: !isEnded && isWaiting && (elapsedMs ?? 0) > LAGGING_AFTER_MS,
     elapsedMs,
   }

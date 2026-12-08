@@ -16,6 +16,7 @@ import {
   getRoundLeader,
   isResolved,
   isTargetCurrent,
+  stampLate,
   toDismissedEntry,
   toPromptedEntry,
   toRolledEntry,
@@ -89,15 +90,16 @@ export function useFacilitatorDiceActions() {
 
       const { delivered } = await writeWithRetry(async () => {
         if (isSuperseded()) return
-        const current = readMyEntry(target)
-        if (!canReplaceEntry(current, base, entry)) return
-        await writeParticipant(root, userId, entry)
+        const session = readDiceSession(root)
+        if (!isTargetCurrent(session, userId, target)) return
+        if (!canReplaceEntry(session.participants[userId], base, entry)) return
+        await writeParticipant(root, userId, stampLate(entry, session))
       })
       if (!delivered) reportIssue('dice_write_failed', { write: entry.status })
       if (!isResolved(entry) || isSuperseded()) return
       setUndelivered(delivered ? undefined : { ...target, base, entry })
     },
-    [root, userId, readMyEntry, setUndelivered, myWriteCountRef],
+    [root, userId, setUndelivered, myWriteCountRef],
   )
 
   const rollMyDie = useCallback(
