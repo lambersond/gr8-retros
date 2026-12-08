@@ -24,6 +24,13 @@ export type RetroBoardControls = {
      * Unset on boards whose submissions haven't started over since it existed.
      */
     roundId?: string
+    /**
+     * Legacy: where tabs still running the code from before the vote
+     * submissions map (open across a deploy) put their votes. Only read to
+     * count those votes alongside the map, and emptied whenever the
+     * submissions start over.
+     */
+    collectedVotes?: VoteSubmissions
   }
   facilitatorMode: {
     isActive: boolean
