@@ -23,6 +23,7 @@ import {
   useBoardSettings,
 } from '@/providers/retro-board/board-settings'
 import {
+  isSessionLead,
   useBoardControlsActions,
   useBoardControlsState,
 } from '@/providers/retro-board/controls'
@@ -90,9 +91,11 @@ export function BoardControls() {
   // the vote opens; once Discuss closes the vote there's nothing to tune. A
   // chosen facilitator takes over exclusively, otherwise it falls back to the
   // Facilitator role (same rule as PhaseIndicators' discussion handoff).
-  const leadsSession = chosenFacilitatorId
-    ? chosenFacilitatorId === userId
-    : user.hasFacilitator
+  const leadsSession = isSessionLead({
+    chosenFacilitatorId,
+    userId,
+    hasFacilitator: user.hasFacilitator,
+  })
   const showGuidedVoteConfig =
     guidedActive && guidedPhase !== GuidedPhase.DISCUSS && leadsSession
   // The normal flow shows voted/voting counts in the popover's ActiveVote,

@@ -4,7 +4,6 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
-  useState,
 } from 'react'
 import {
   isFacilitateSessionAvailable,
@@ -15,13 +14,19 @@ import {
   RetroBoardControlsStateStoreContext,
 } from './context'
 import { createStore } from './store'
-import { elapsedSeconds, tallyVotes } from './utils'
+import {
+  clampVotingLimit,
+  elapsedSeconds,
+  getVoteSubmission,
+  tallyVotes,
+} from './utils'
 import { GuidedPhase, VotingMode, VotingState } from '@/enums'
 import { useAuth } from '@/hooks/use-auth'
 import { useBoardControlsLiveMap } from '@/hooks/use-channel-state'
 import { useCountdownTimer } from '@/hooks/use-countdown-timer'
 import { useMusic } from '@/hooks/use-music'
 import { useVoting } from '@/hooks/use-voting'
+import { reportIssue } from '@/utils/telemetry'
 import type {
   RetroBoardControls,
   RetroBoardControlsActions,
@@ -42,9 +47,6 @@ export function RetroBoardControlsProvider({
     user: { id: userId },
   } = useAuth()
 
-  const [hasLoaded, setHasLoaded] = useState(false)
-  const hasVotedRef = useRef(false)
-  const onlyOnLoadRef = useRef(true)
   // ---------------------------------------------------------------------------
   // Board settings (defaults)
   // ---------------------------------------------------------------------------
@@ -86,73 +88,53 @@ export function RetroBoardControlsProvider({
     playDing,
   } = useMusic()
 
-  const { boardControls, updateBoardControls } = useBoardControlsLiveMap({
+  const {
+    boardControls,
+    voteSubmissions,
+    updateBoardControls,
+    updateBoardControlsAndResetVotes,
+    setVoteSubmission,
+    removeVoteSubmission,
+  } = useBoardControlsLiveMap({
     channelName: boardId,
     defaultTimerDuration: defaultDuration,
     defaultVotingMode,
     defaultVotingLimit,
-    onLoad: initialControls => {
-      const hasVoted = Object.hasOwn(
-        initialControls.voting.collectedVotes,
-        userId,
-      )
-      hasVotedRef.current = hasVoted
-      setHasLoaded(true)
-    },
   })
 
   // The board as of the latest render, for actions that end up as a confirm
   // modal's onConfirm. A modal keeps the callback it was opened with, so one
-  // closing over its render's boardControls would tally the votes as they were
-  // when the modal opened and drop any submitted while it sat on screen.
-  const latestRef = useRef({ boardControls, canDiscuss })
+  // closing over its render's state would tally the votes as they were when
+  // the modal opened and drop any submitted while it sat on screen.
+  const latestRef = useRef({ boardControls, voteSubmissions, canDiscuss })
   useLayoutEffect(() => {
-    latestRef.current = { boardControls, canDiscuss }
-  }, [boardControls, canDiscuss])
+    latestRef.current = { boardControls, voteSubmissions, canDiscuss }
+  }, [boardControls, voteSubmissions, canDiscuss])
 
   const handleVoteSubmit = useCallback(
-    async (localVotes: string[]) => {
-      updateBoardControls({
-        voting: {
-          ...boardControls.voting,
-          collectedVotes: {
-            ...boardControls.voting.collectedVotes,
-            [userId]: localVotes,
-          },
-        },
-      })
-    },
-    [boardControls.voting, userId, updateBoardControls],
+    (picks: string[], roundId: string | undefined) =>
+      setVoteSubmission(userId, picks, roundId),
+    [setVoteSubmission, userId],
   )
 
   const {
     votes,
     hasVoted,
     canVote,
+    isSubmitting: isSubmittingVotes,
+    submitFailed: voteSubmitFailed,
     addMyVote,
     removeMyVote,
     clearMyVotes,
-    updateHasVoted,
     submitVotes,
   } = useVoting({
     state: boardControls.voting.state,
+    roundId: boardControls.voting.roundId,
     mode: boardControls.voting.mode,
     limit: boardControls.voting.limit,
+    submitted: getVoteSubmission(voteSubmissions, userId),
     onSubmit: handleVoteSubmit,
   })
-
-  // ---------------------------------------------------------------------------
-  // Handle initial load + board updates
-  // ---------------------------------------------------------------------------
-
-  useEffect(() => {
-    if (hasLoaded && onlyOnLoadRef.current) {
-      onlyOnLoadRef.current = false
-    } else {
-      return
-    }
-    updateHasVoted(hasVotedRef.current)
-  }, [hasLoaded])
 
   // ---------------------------------------------------------------------------
   // Sync board-settings defaults → LiveMap
@@ -192,7 +174,7 @@ export function RetroBoardControlsProvider({
         voting: {
           ...boardVotingRef.current,
           mode: defaultVotingMode,
-          limit: defaultVotingLimit,
+          limit: clampVotingLimit(defaultVotingLimit),
         },
       })
     }
@@ -455,46 +437,46 @@ export function RetroBoardControlsProvider({
   // ---------------------------------------------------------------------------
   // Voting actions
   // ---------------------------------------------------------------------------
+  // Opening and resetting a vote each start a fresh, empty set of submissions
+  // in the same write as the state change (updateBoardControlsAndResetVotes),
+  // so the round changes for everyone at once.
   const openVoting = useCallback(() => {
-    patchVoting({ state: VotingState.OPEN })
-  }, [patchVoting])
+    updateBoardControlsAndResetVotes({
+      voting: { ...boardControls.voting, state: VotingState.OPEN },
+    })
+  }, [boardControls.voting, updateBoardControlsAndResetVotes])
 
   // Reads the board at call time (see latestRef): "Close Voting Early?" calls
   // this from its onConfirm, and a vote cast while that sat open must count.
   // Does nothing once someone else has already closed or reset the vote.
   const closeVoting = useCallback(() => {
-    const { voting } = latestRef.current.boardControls
-    if (voting.state !== VotingState.OPEN) return
+    const { boardControls: latest, voteSubmissions: submissions } =
+      latestRef.current
+    if (latest.voting.state !== VotingState.OPEN) return
     updateBoardControls({
       voting: {
-        ...voting,
+        ...latest.voting,
         state: VotingState.CLOSED,
-        results: tallyVotes(voting.collectedVotes),
+        results: tallyVotes(submissions),
       },
     })
   }, [updateBoardControls])
 
   const resetVoting = useCallback(() => {
     clearMyVotes()
-    patchVoting({ state: VotingState.IDLE, results: {}, collectedVotes: {} })
-  }, [clearMyVotes, patchVoting])
+    updateBoardControlsAndResetVotes({
+      voting: { ...boardControls.voting, state: VotingState.IDLE, results: {} },
+    })
+  }, [boardControls.voting, clearMyVotes, updateBoardControlsAndResetVotes])
 
+  // Only removes this user's own submission; the rest of the board is untouched.
   const undoVoteSubmission = useCallback(() => {
     if (boardControls.voting.state !== VotingState.OPEN) return
-    const remaining = Object.fromEntries(
-      Object.entries(boardControls.voting.collectedVotes).filter(
-        ([voterId]) => voterId !== userId,
-      ),
-    )
-    patchVoting({ collectedVotes: remaining })
     clearMyVotes()
-  }, [
-    boardControls.voting.state,
-    boardControls.voting.collectedVotes,
-    userId,
-    patchVoting,
-    clearMyVotes,
-  ])
+    removeVoteSubmission(userId).catch(() => {
+      reportIssue('vote_undo_failed')
+    })
+  }, [boardControls.voting.state, userId, removeVoteSubmission, clearMyVotes])
 
   // Adjustable even while a vote is open: the guided Vote phase opens voting
   // automatically, so the facilitator sets the allowance/mode during the open
@@ -510,7 +492,7 @@ export function RetroBoardControlsProvider({
 
   const setVotingLimit = useCallback(
     (limit: number) => {
-      patchVoting({ limit })
+      patchVoting({ limit: clampVotingLimit(limit) })
     },
     [patchVoting],
   )
@@ -540,7 +522,11 @@ export function RetroBoardControlsProvider({
   // the board at call time and does nothing once the vote has been closed or
   // a guided session (which owns voting) has started.
   const closeVotingAndDiscuss = useCallback(() => {
-    const { boardControls: latest, canDiscuss } = latestRef.current
+    const {
+      boardControls: latest,
+      voteSubmissions: submissions,
+      canDiscuss,
+    } = latestRef.current
     if (latest.voting.state !== VotingState.OPEN || latest.guided?.isActive) {
       return
     }
@@ -548,13 +534,25 @@ export function RetroBoardControlsProvider({
       voting: {
         ...latest.voting,
         state: VotingState.CLOSED,
-        results: tallyVotes(latest.voting.collectedVotes),
+        results: tallyVotes(submissions),
       },
       ...(canDiscuss
         ? { facilitatorMode: { isActive: true, skippedIds: [] } }
         : {}),
     })
   }, [updateBoardControls])
+
+  // Ends a facilitated discussion and the vote it was discussing in one write
+  // (sequential resetVoting + toggleFacilitatorMode writes raced on stale
+  // reads), releasing the chosen facilitator.
+  const endFacilitation = useCallback(() => {
+    clearMyVotes()
+    updateBoardControlsAndResetVotes({
+      voting: { ...boardControls.voting, state: VotingState.IDLE, results: {} },
+      facilitatorMode: { isActive: false, skippedIds: [] },
+      chosenFacilitatorId: undefined,
+    })
+  }, [boardControls.voting, clearMyVotes, updateBoardControlsAndResetVotes])
 
   // ---------------------------------------------------------------------------
   // Guided (Parabol-style) mode actions
@@ -573,48 +571,39 @@ export function RetroBoardControlsProvider({
 
       if (phase === GuidedPhase.VOTE) {
         // Fresh voting session each time Vote is entered.
-        updateBoardControls({
+        updateBoardControlsAndResetVotes({
           guided: { isActive, phase },
-          voting: {
-            ...base.voting,
-            state: VotingState.OPEN,
-            results: {},
-            collectedVotes: {},
-          },
+          voting: { ...base.voting, state: VotingState.OPEN, results: {} },
           facilitatorMode: { isActive: false, skippedIds: [] },
         })
       } else if (phase === GuidedPhase.DISCUSS) {
-        // Tally submitted votes into results, then hand off to the facilitator
-        // stack view (mirrors closeVoting + starting facilitator mode).
+        // Tally the submissions as they are now (latestRef), then hand off to
+        // the facilitator stack view (mirrors closeVoting + starting
+        // facilitator mode).
         updateBoardControls({
           guided: { isActive, phase },
           voting: {
             ...base.voting,
             state: VotingState.CLOSED,
-            results: tallyVotes(base.voting.collectedVotes),
+            results: tallyVotes(latestRef.current.voteSubmissions),
           },
           facilitatorMode: { isActive: true, skippedIds: [] },
         })
       } else {
         // Reflect / Group: no voting, no facilitation.
-        updateBoardControls({
+        updateBoardControlsAndResetVotes({
           guided: { isActive, phase },
-          voting: {
-            ...base.voting,
-            state: VotingState.IDLE,
-            results: {},
-            collectedVotes: {},
-          },
+          voting: { ...base.voting, state: VotingState.IDLE, results: {} },
           facilitatorMode: { isActive: false, skippedIds: [] },
         })
       }
 
-      // Local votes/hasVoted are cleared by useVoting's own effect when the
-      // voting state leaves OPEN. Clearing them eagerly here reset hasVoted a
-      // frame before the synced state caught up, briefly flashing the "I'm
-      // done" button when stepping back out of the Vote phase.
+      // Local picks are dropped by useVoting when the voting state leaves
+      // OPEN, and hasVoted follows the shared submissions, so nothing is
+      // cleared eagerly here: doing so flashed the "I'm done" button a frame
+      // before the synced state caught up when stepping out of the Vote phase.
     },
-    [boardControls, updateBoardControls],
+    [boardControls, updateBoardControls, updateBoardControlsAndResetVotes],
   )
 
   const startGuidedRetro = useCallback(() => {
@@ -629,18 +618,13 @@ export function RetroBoardControlsProvider({
   )
 
   const endGuidedRetro = useCallback(() => {
-    updateBoardControls({
+    updateBoardControlsAndResetVotes({
       guided: { isActive: false, phase: GuidedPhase.REFLECT },
-      voting: {
-        ...boardControls.voting,
-        state: VotingState.IDLE,
-        results: {},
-        collectedVotes: {},
-      },
+      voting: { ...boardControls.voting, state: VotingState.IDLE, results: {} },
       facilitatorMode: { isActive: false, skippedIds: [] },
       chosenFacilitatorId: undefined,
     })
-  }, [boardControls.voting, updateBoardControls])
+  }, [boardControls.voting, updateBoardControlsAndResetVotes])
 
   // ---------------------------------------------------------------------------
   // Stores
@@ -657,8 +641,11 @@ export function RetroBoardControlsProvider({
       dingRef,
       selectedTrackOption,
       votes,
+      voteSubmissions,
       hasVoted,
       canVote,
+      isSubmittingVotes,
+      voteSubmitFailed,
     }),
   )
 
@@ -683,6 +670,7 @@ export function RetroBoardControlsProvider({
       setVotingLimit,
       toggleFacilitatorMode,
       closeVotingAndDiscuss,
+      endFacilitation,
       startGuidedRetro,
       setGuidedPhase,
       endGuidedRetro,
@@ -701,8 +689,11 @@ export function RetroBoardControlsProvider({
       dingRef,
       selectedTrackOption,
       votes,
+      voteSubmissions,
       hasVoted,
       canVote,
+      isSubmittingVotes,
+      voteSubmitFailed,
     })
   }, [
     boardControls,
@@ -715,8 +706,11 @@ export function RetroBoardControlsProvider({
     dingRef,
     selectedTrackOption,
     votes,
+    voteSubmissions,
     hasVoted,
     canVote,
+    isSubmittingVotes,
+    voteSubmitFailed,
   ])
 
   useLayoutEffect(() => {
@@ -740,6 +734,7 @@ export function RetroBoardControlsProvider({
       setVotingLimit,
       toggleFacilitatorMode,
       closeVotingAndDiscuss,
+      endFacilitation,
       startGuidedRetro,
       setGuidedPhase,
       endGuidedRetro,
@@ -764,6 +759,7 @@ export function RetroBoardControlsProvider({
     setVotingLimit,
     toggleFacilitatorMode,
     closeVotingAndDiscuss,
+    endFacilitation,
     startGuidedRetro,
     setGuidedPhase,
     endGuidedRetro,

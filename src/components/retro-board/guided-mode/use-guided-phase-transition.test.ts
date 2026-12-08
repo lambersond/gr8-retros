@@ -33,8 +33,8 @@ describe('components/retro-board/guided-mode/use-guided-phase-transition', () =>
     const captured = result.current
     const stale = mockSetGuidedPhase
 
-    // A vote lands: the provider hands out a new setGuidedPhase closing over
-    // the updated collectedVotes.
+    // The board changes: the provider hands out a new setGuidedPhase closing
+    // over the updated board controls.
     mockSetGuidedPhase = jest.fn()
     rerender()
     captured(GuidedPhase.VOTE, GuidedPhase.DISCUSS)

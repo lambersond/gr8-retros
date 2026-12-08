@@ -12,11 +12,9 @@ export function ClosedVote() {
   const { resetVoting } = useBoardControlsActions(a => ({
     resetVoting: a.resetVoting,
   }))
-  const { membersVoted } = useBoardControlsState(s => ({
-    membersVoted: s.boardControls.voting.collectedVotes,
-  }))
-
-  const voted = Object.keys(membersVoted).length
+  const voted = useBoardControlsState(
+    s => Object.keys(s.voteSubmissions).length,
+  )
 
   return (
     <div className='flex justify-between items-center'>

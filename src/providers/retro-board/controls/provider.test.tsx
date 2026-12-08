@@ -2,17 +2,30 @@ import { render } from '@testing-library/react'
 import { RetroBoardControlsProvider } from './provider'
 import { useBoardControlsActions } from './selectors'
 import { GuidedPhase, VotingMode, VotingState } from '@/enums'
-import type { RetroBoardControls, RetroBoardControlsActions } from './types'
+import { reportIssue } from '@/utils/telemetry'
+import type {
+  RetroBoardControls,
+  RetroBoardControlsActions,
+  VoteSubmissions,
+} from './types'
 
 let mockControls: RetroBoardControls
+let mockSubmissions: VoteSubmissions
 let mockFacilitatorModeEnabled: boolean
 let mockFacilitateSessionEnabled: boolean
+let mockDefaultVotingLimit: number
 const mockUpdateBoardControls = jest.fn()
+const mockUpdateBoardControlsAndResetVotes = jest.fn()
+const mockRemoveVoteSubmission = jest.fn()
 
 jest.mock('@/hooks/use-channel-state', () => ({
   useBoardControlsLiveMap: () => ({
     boardControls: mockControls,
+    voteSubmissions: mockSubmissions,
     updateBoardControls: mockUpdateBoardControls,
+    updateBoardControlsAndResetVotes: mockUpdateBoardControlsAndResetVotes,
+    setVoteSubmission: jest.fn(),
+    removeVoteSubmission: mockRemoveVoteSubmission,
   }),
 }))
 
@@ -32,12 +45,14 @@ jest.mock('@/providers/retro-board/board-settings', () => ({
       voting: {
         subsettings: {
           votingMode: { choice: 'MULTI' },
-          limit: { value: 3 },
+          limit: { value: mockDefaultVotingLimit },
         },
       },
     },
   }),
 }))
+
+jest.mock('@/utils/telemetry', () => ({ reportIssue: jest.fn() }))
 
 jest.mock('@/hooks/use-auth', () => ({
   useAuth: () => ({ user: { id: 'me' } }),
@@ -77,10 +92,11 @@ jest.mock('@/hooks/use-voting', () => ({
     votes: [],
     hasVoted: false,
     canVote: true,
+    isSubmitting: false,
+    submitFailed: false,
     addMyVote: mockNoop,
     removeMyVote: mockNoop,
     clearMyVotes: mockNoop,
-    updateHasVoted: mockNoop,
     submitVotes: async () => {},
   }),
 }))
@@ -92,15 +108,12 @@ function Actions() {
   return <></>
 }
 
-const openVoting = (
-  collectedVotes: Record<string, string[]>,
-): RetroBoardControls['voting'] => ({
+const OPEN_VOTING: RetroBoardControls['voting'] = {
   state: VotingState.OPEN,
   mode: VotingMode.MULTI,
   limit: 3,
   results: {},
-  collectedVotes,
-})
+}
 
 // A fresh element each time, so a rerender re-runs the provider (and its
 // board read) rather than bailing out on identical props.
@@ -115,14 +128,19 @@ function setup() {
   // Every write the provider makes on mount (default syncing etc.) is noise
   // for these tests; only the action under test should be recorded.
   mockUpdateBoardControls.mockClear()
+  mockUpdateBoardControlsAndResetVotes.mockClear()
   return { rerender: () => view.rerender(tree()) }
 }
 
 describe('providers/retro-board/controls/provider', () => {
   beforeEach(() => {
     mockUpdateBoardControls.mockReset()
+    mockUpdateBoardControlsAndResetVotes.mockReset()
+    mockRemoveVoteSubmission.mockReset().mockImplementation(async () => {})
+    mockSubmissions = { ann: ['card-1'] }
     mockFacilitatorModeEnabled = true
     mockFacilitateSessionEnabled = true
+    mockDefaultVotingLimit = 3
     mockControls = {
       timer: {
         startedAt: undefined,
@@ -131,7 +149,7 @@ describe('providers/retro-board/controls/provider', () => {
         isCompleted: false,
       },
       music: { shouldPlay: false, isPlaying: false, trackId: undefined },
-      voting: openVoting({ ann: ['card-1'] }),
+      voting: OPEN_VOTING,
       facilitatorMode: { isActive: false, skippedIds: [] },
       guided: { isActive: false, phase: GuidedPhase.REFLECT },
       chosenFacilitatorId: 'me',
@@ -143,10 +161,7 @@ describe('providers/retro-board/controls/provider', () => {
       const { rerender } = setup()
       // Captured the way a confirm modal's onConfirm is, then a vote lands.
       const captured = actions.closeVotingAndDiscuss
-      mockControls = {
-        ...mockControls,
-        voting: openVoting({ ann: ['card-1'], bob: ['card-1', 'card-2'] }),
-      }
+      mockSubmissions = { ann: ['card-1'], bob: ['card-1', 'card-2'] }
       rerender()
 
       captured()
@@ -215,10 +230,7 @@ describe('providers/retro-board/controls/provider', () => {
     it('tallies the latest votes from a callback captured earlier', () => {
       const { rerender } = setup()
       const captured = actions.closeVoting
-      mockControls = {
-        ...mockControls,
-        voting: openVoting({ ann: ['card-1'], bob: ['card-2'] }),
-      }
+      mockSubmissions = { ann: ['card-1'], bob: ['card-2'] }
       rerender()
 
       captured()
@@ -245,6 +257,99 @@ describe('providers/retro-board/controls/provider', () => {
       captured()
 
       expect(mockUpdateBoardControls).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('starting a new round of votes', () => {
+    it.each([
+      ['openVoting', () => actions.openVoting(), VotingState.OPEN],
+      ['resetVoting', () => actions.resetVoting(), VotingState.IDLE],
+      [
+        'entering the guided Vote phase',
+        () => actions.setGuidedPhase(GuidedPhase.VOTE),
+        VotingState.OPEN,
+      ],
+      [
+        'entering the guided Group phase',
+        () => actions.setGuidedPhase(GuidedPhase.GROUP),
+        VotingState.IDLE,
+      ],
+      ['startGuidedRetro', () => actions.startGuidedRetro(), VotingState.IDLE],
+      ['endGuidedRetro', () => actions.endGuidedRetro(), VotingState.IDLE],
+      ['endFacilitation', () => actions.endFacilitation(), VotingState.IDLE],
+    ])(
+      '%s replaces the submissions in the same write',
+      (_, trigger, votingState) => {
+        setup()
+
+        trigger()
+
+        expect(mockUpdateBoardControls).not.toHaveBeenCalled()
+        expect(mockUpdateBoardControlsAndResetVotes).toHaveBeenCalledTimes(1)
+        expect(
+          mockUpdateBoardControlsAndResetVotes.mock.calls[0][0].voting.state,
+        ).toBe(votingState)
+      },
+    )
+  })
+
+  it('tallies the latest submissions when the guided session moves to Discuss', () => {
+    const { rerender } = setup()
+    const captured = actions.setGuidedPhase
+    mockSubmissions = { ann: ['card-1'], bob: ['card-2', 'card-2'] }
+    rerender()
+
+    captured(GuidedPhase.DISCUSS)
+
+    expect(mockUpdateBoardControlsAndResetVotes).not.toHaveBeenCalled()
+    expect(mockUpdateBoardControls).toHaveBeenCalledWith(
+      expect.objectContaining({
+        voting: expect.objectContaining({
+          state: VotingState.CLOSED,
+          results: { 'card-1': ['ann'], 'card-2': ['bob', 'bob'] },
+        }),
+      }),
+    )
+  })
+
+  it.each([
+    [0, 1],
+    [250, 100],
+  ])(
+    'syncs a board-settings default of %i votes per person as %i',
+    (setting, limit) => {
+      const idle = { ...OPEN_VOTING, state: VotingState.IDLE }
+      mockControls = { ...mockControls, voting: idle }
+      const { rerender } = setup()
+
+      mockDefaultVotingLimit = setting
+      rerender()
+
+      expect(mockUpdateBoardControls).toHaveBeenCalledWith({
+        voting: { ...idle, limit },
+      })
+    },
+  )
+
+  describe('undoVoteSubmission', () => {
+    it('removes only the current user’s submission', () => {
+      setup()
+
+      actions.undoVoteSubmission()
+
+      expect(mockRemoveVoteSubmission).toHaveBeenCalledWith('me')
+      expect(mockUpdateBoardControls).not.toHaveBeenCalled()
+      expect(mockUpdateBoardControlsAndResetVotes).not.toHaveBeenCalled()
+    })
+
+    it('reports a removal that did not get through', async () => {
+      mockRemoveVoteSubmission.mockRejectedValue(new Error('offline'))
+      setup()
+
+      actions.undoVoteSubmission()
+
+      await new Promise(process.nextTick)
+      expect(reportIssue).toHaveBeenCalledWith('vote_undo_failed')
     })
   })
 })
