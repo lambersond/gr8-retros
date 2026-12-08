@@ -15,6 +15,9 @@ import type {
   RollOff,
   RollSummary,
   RoundOutcome,
+  UndeliveredWrite,
+  WinnerEnd,
+  WinnerEndState,
 } from './types'
 import type { ViewingMembers } from '@/providers/viewing-members'
 import type { BoardMember } from '@/types'
@@ -196,6 +199,23 @@ export function getCurrentFinalizerDuty(
   return getFinalizerDuty(current, userId, presentIds)
 }
 
+/**
+ * Where an end this client sent with a winner stands in the shared roll. An
+ * end that shows a different winner may still be overwritten by mine, which
+ * can be on its way, so it is waited on too; a pick by hand never is.
+ */
+export function getWinnerEndState(
+  session: DiceSession | undefined,
+  end: WinnerEnd,
+): WinnerEndState {
+  if (session?.sessionId !== end.sessionId || session.pickedByHand) {
+    return 'superseded'
+  }
+  const hasLanded =
+    session.endedAt !== undefined && session.winnerId === end.winnerId
+  return hasLanded ? 'landed' : 'waiting'
+}
+
 /** The next round, with each tied participant pending again. */
 export function buildRollOff(
   session: DiceSession,
@@ -288,6 +308,21 @@ export function canReplaceEntry(
   if (!current) return false
   if (!isResolved(current)) return true
   return isResolved(next) && isSameAttempt(current, base)
+}
+
+/**
+ * My answer that wasn't delivered is in the shared roll after all: Ably can
+ * apply a write whose promise rejected (the ACK was lost). My entry in that
+ * roll is that very answer, whether or not it was marked late.
+ */
+export function hasWriteLanded(
+  session: DiceSession | undefined,
+  userId: string,
+  write: UndeliveredWrite,
+): boolean {
+  if (session?.sessionId !== write.sessionId) return false
+  const mine = session.participants[userId]
+  return !!mine && isSameAttempt(mine, write.entry)
 }
 
 /**
@@ -465,10 +500,18 @@ function withoutLateAnswers(session: DiceSession): DiceSession {
   return { ...session, participants }
 }
 
-/** The headline under the dice log's participant list. */
+/**
+ * The headline under the dice log's participant list. A facilitator picked by
+ * hand replaces whatever the dice said, as the chosen facilitator is them.
+ */
 export function getRollSummary(session: DiceSession): RollSummary {
   const nameOf = (clientId: string) =>
     session.participants[clientId]?.name ?? 'Someone'
+
+  if (session.pickedByHand && session.winnerId) {
+    const name = session.winnerName ?? nameOf(session.winnerId)
+    return { kind: 'picked', name }
+  }
 
   // A late answer never changes how the roll ended.
   const outcome = getRoundOutcome(withoutLateAnswers(session))

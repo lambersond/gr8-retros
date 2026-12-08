@@ -15,6 +15,8 @@ import {
   getRollSummary,
   getRoundLeader,
   getRoundOutcome,
+  getWinnerEndState,
+  hasWriteLanded,
   isHoldingRound,
   isPickerStillWanted,
   isSessionStale,
@@ -477,6 +479,71 @@ describe('providers/retro-board/facilitator-dice/utils', () => {
     })
   })
 
+  describe('getWinnerEndState', () => {
+    const end = { sessionId: 'session-1', winnerId: 'bob' }
+
+    it.each([
+      ['the end is on its way', session({}), 'waiting'],
+      [
+        'the roll ended with that winner',
+        session({}, { endedAt: 5, winnerId: 'bob' }),
+        'landed',
+      ],
+      [
+        'it ended otherwise, which mine may still overwrite',
+        session({}, { endedAt: 5 }),
+        'waiting',
+      ],
+      [
+        'the roll was restarted',
+        session({}, { sessionId: 'session-2' }),
+        'superseded',
+      ],
+      [
+        'a facilitator was picked by hand, even that winner',
+        session({}, { endedAt: 5, winnerId: 'bob', pickedByHand: true }),
+        'superseded',
+      ],
+      ['the roll is gone', undefined, 'superseded'],
+    ])('%s => %s', (_, value, expected) => {
+      expect(getWinnerEndState(value, end)).toBe(expected)
+    })
+  })
+
+  describe('hasWriteLanded', () => {
+    const prompted = entry('prompted', { promptedAt: 2 })
+    const myRoll = rolled(7, { promptedAt: 2, resolvedAt: 4 })
+    const write = {
+      sessionId: 'session-1',
+      round: 1,
+      base: prompted,
+      entry: myRoll,
+    }
+
+    it.each([
+      ['my answer is in the roll', session({ me: myRoll }), true],
+      [
+        'it is, marked late',
+        session({ me: { ...myRoll, late: true } }, { endedAt: 3 }),
+        true,
+      ],
+      ['my entry is still the old one', session({ me: prompted }), false],
+      [
+        'another answer is there (another tab)',
+        session({ me: rolled(7, { promptedAt: 2, resolvedAt: 5 }) }),
+        false,
+      ],
+      [
+        'it is in another roll',
+        session({ me: myRoll }, { sessionId: 'session-2' }),
+        false,
+      ],
+      ['there is no roll', undefined, false],
+    ])('%s => %s', (_, value, expected) => {
+      expect(hasWriteLanded(value, 'me', write)).toBe(expected)
+    })
+  })
+
   describe('getNewlyRolled', () => {
     const before = session({
       me: entry('prompted'),
@@ -644,6 +711,27 @@ describe('providers/retro-board/facilitator-dice/utils', () => {
         'no winner once a round everybody skipped is ended',
         session({ a: entry('dnr') }, { endedAt: 5 }),
         { kind: 'no-winner', nobodyRolled: true },
+      ],
+      [
+        'someone who never rolled, picked by hand',
+        session(
+          { a: rolled(9, { name: 'Ann' }) },
+          {
+            endedAt: 5,
+            winnerId: 'c',
+            winnerName: 'Cat',
+            pickedByHand: true,
+          },
+        ),
+        { kind: 'picked', name: 'Cat' },
+      ],
+      [
+        'a participant picked by hand after the roll was won',
+        session(
+          { a: rolled(9, { name: 'Ann' }), b: rolled(3, { name: 'Bob' }) },
+          { endedAt: 5, winnerId: 'b', pickedByHand: true },
+        ),
+        { kind: 'picked', name: 'Bob' },
       ],
       [
         'nobody rolled, still, when a late roll follows a round everybody skipped',

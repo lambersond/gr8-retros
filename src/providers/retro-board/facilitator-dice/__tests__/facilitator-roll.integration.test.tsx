@@ -1,6 +1,10 @@
 import { createContext, use, useSyncExternalStore } from 'react'
 import { act, fireEvent, render, within } from '@testing-library/react'
-import { DICE_SESSION_KEY, STALE_SESSION_MS } from '../constants'
+import {
+  DICE_SESSION_KEY,
+  FACILITATOR_RETRY_MS,
+  STALE_SESSION_MS,
+} from '../constants'
 import { useFacilitatorDiceActions } from '../hooks'
 import { writeNewSession } from '../live-session'
 import { FacilitatorDiceProvider } from '../provider'
@@ -175,10 +179,11 @@ async function setup(
 ) {
   const server = new FakeLiveObjectsServer()
   act(() => setPresence(ids, observers))
+  const connections = Object.fromEntries(ids.map(id => [id, server.connect()]))
   const clients = Object.fromEntries(
     ids.map(id => [
       id,
-      createTestClient(id, server.connect(), managers.includes(id)),
+      createTestClient(id, connections[id], managers.includes(id)),
     ]),
   )
   const views = Object.fromEntries(
@@ -188,7 +193,7 @@ async function setup(
     ids.map(id => [id, within(views[id].container)]),
   )
   await settle(server)
-  return { server, clients, logs, views }
+  return { server, clients, logs, views, connections }
 }
 
 /** Writes a roll straight to the board, as another (unrendered) client. */
@@ -468,23 +473,57 @@ describe('facilitator roll across clients', () => {
     ).toBeInTheDocument()
     expect(logs.bob.queryByRole('button', { name: 'Roll my die' })).toBeNull()
 
-    // A manager picks ann by hand (what Choose Facilitator does)...
+    // A manager picks ann by hand (what Choose Facilitator does): the log
+    // shows the pick in place of "Nobody rolled"...
     act(() => {
-      clients.ann.actions?.endRoll('ann')
+      clients.ann.actions?.pickFacilitator('ann')
     })
     await settle(server)
-    // ...then bob rolls in the picker he still has open.
+    const picked = 'ANN was chosen as facilitator.'
+    expect(logs.bob.getByText(picked)).toBeInTheDocument()
+    // ...and bob rolling in the picker he still has open changes nothing.
     mockRolls.push(3)
     answer(clients.bob, picker => picker.onRoll('#00f'))
     await settle(server)
 
-    expect(sessionOf(clients.ann).participants.bob).toMatchObject({
-      status: 'rolled',
-      result: 3,
+    expect(sessionOf(clients.ann)).toMatchObject({
+      winnerId: 'ann',
+      pickedByHand: true,
+      participants: { bob: { status: 'rolled', result: 3, late: true } },
     })
-    expect(sessionOf(clients.ann).winnerId).toBeUndefined()
+    expect(logs.bob.getByText(picked)).toBeInTheDocument()
     expect(clients.ann.updateBoardControls).not.toHaveBeenCalled()
     expect(clients.bob.updateBoardControls).not.toHaveBeenCalled()
+  })
+
+  it('records a pick by hand of someone who never rolled, and nothing overrules it', async () => {
+    const { server, clients, logs } = await setup()
+    await startRoll(server, clients.ann)
+    mockRolls.push(12, 20)
+    answer(clients.bob, picker => picker.onRoll('#00f'))
+    await settle(server)
+
+    // cat arrives after the start, and a manager picks her by hand.
+    act(() => setPresence(['ann', 'bob', 'cat']))
+    act(() => {
+      clients.ann.actions?.pickFacilitator('cat')
+    })
+    await settle(server)
+    expect(sessionOf(clients.bob)).toMatchObject({
+      endedAt: expect.any(Number),
+      winnerId: 'cat',
+      winnerName: 'CAT',
+    })
+    expect(
+      logs.bob.getByText('CAT was chosen as facilitator.'),
+    ).toBeInTheDocument()
+
+    // ann, the finalizer, rolls the top score late: the pick stands.
+    answer(clients.ann, picker => picker.onRoll('#f00'))
+    await settle(server)
+
+    expect(sessionOf(clients.bob).winnerId).toBe('cat')
+    expect(clients.ann.updateBoardControls).not.toHaveBeenCalled()
   })
 
   it('does not finalize a roll this client is ending while a deciding roll is on its way', async () => {
@@ -534,6 +573,103 @@ describe('facilitator roll across clients', () => {
     ])
   })
 
+  describe('an end Ably applies though its promise rejects (lost ACK)', () => {
+    it("still makes the finalizer's winner the facilitator", async () => {
+      const { server, clients, connections } = await setup()
+      await startRoll(server, clients.ann)
+      mockRolls.push(5, 17)
+      answer(clients.ann, picker => picker.onRoll('#f00'))
+      answer(clients.bob, picker => picker.onRoll('#00f'))
+      // The rolls land and ann, the finalizer, sends bob's win...
+      await act(async () => server.flush())
+      expect(server.pending).toBe(1)
+
+      // ...which is applied, but ann loses the ACK and then her connection.
+      server.applyButRejectNext()
+      await settle(server)
+      expect(reportIssue).toHaveBeenCalledWith('dice_write_failed', {
+        write: 'winner',
+      })
+      expect(sessionOf(clients.bob).winnerId).toBe('bob')
+
+      act(() => server.reconnect(connections.ann))
+      await settle(server)
+
+      expect(clients.ann.updateBoardControls.mock.calls).toEqual([
+        [{ chosenFacilitatorId: 'bob' }],
+      ])
+      expect(clients.bob.updateBoardControls).not.toHaveBeenCalled()
+    })
+
+    it("still makes End Roll's leader the facilitator", async () => {
+      const { server, clients, logs, connections } = await setup()
+      await startRoll(server, clients.ann)
+      mockRolls.push(5)
+      answer(clients.ann, picker => picker.onRoll('#f00'))
+      await settle(server)
+
+      server.applyButRejectNext()
+      fireEvent.click(logs.ann.getByRole('button', { name: 'End Roll' }))
+      await settle(server)
+      expect(sessionOf(clients.bob).winnerId).toBe('ann')
+
+      act(() => server.reconnect(connections.ann))
+      await settle(server)
+
+      expect(clients.ann.updateBoardControls.mock.calls).toEqual([
+        [{ chosenFacilitatorId: 'ann' }],
+      ])
+    })
+
+    it('never overrules a pick by hand made meanwhile', async () => {
+      const { server, clients, connections } = await setup(
+        ['ann', 'bob'],
+        ['ann', 'bob'],
+      )
+      await startRoll(server, clients.ann)
+      mockRolls.push(5, 17)
+      answer(clients.ann, picker => picker.onRoll('#f00'))
+      answer(clients.bob, picker => picker.onRoll('#00f'))
+      await act(async () => server.flush())
+      server.applyButRejectNext()
+      await settle(server)
+
+      // While ann is away, bob, a manager, picks ann by hand.
+      act(() => {
+        clients.bob.actions?.pickFacilitator('ann')
+      })
+      await settle(server)
+      act(() => server.reconnect(connections.ann))
+      await settle(server)
+
+      expect(sessionOf(clients.ann)).toMatchObject({
+        winnerId: 'ann',
+        pickedByHand: true,
+      })
+      expect(clients.ann.updateBoardControls).not.toHaveBeenCalled()
+    })
+  })
+
+  it('retries a refused choice of the winner once, after a short wait', async () => {
+    const { server, clients } = await setup()
+    clients.ann.updateBoardControls.mockRejectedValue(new Error('Refused'))
+    await startRoll(server, clients.ann)
+    mockRolls.push(5, 17)
+    answer(clients.ann, picker => picker.onRoll('#f00'))
+    answer(clients.bob, picker => picker.onRoll('#00f'))
+    await settle(server)
+    expect(clients.ann.updateBoardControls).toHaveBeenCalledTimes(1)
+
+    await act(
+      () => new Promise(resolve => setTimeout(resolve, FACILITATOR_RETRY_MS)),
+    )
+
+    expect(clients.ann.updateBoardControls).toHaveBeenCalledTimes(2)
+    expect(reportIssue).toHaveBeenCalledWith('dice_write_failed', {
+      write: 'facilitator',
+    })
+  })
+
   it('lets a pick by hand end a decided roll before its winner is written', async () => {
     const { server, clients } = await setup()
     await startRoll(server, clients.ann)
@@ -546,7 +682,7 @@ describe('facilitator roll across clients', () => {
 
     // ...as a manager picks ann by hand (what Choose Facilitator does).
     act(() => {
-      clients.ann.actions?.endRoll('ann')
+      clients.ann.actions?.pickFacilitator('ann')
     })
     await settle(server)
 
@@ -658,6 +794,26 @@ describe('facilitator roll across clients', () => {
       log.getByRole('button', { name: 'Roll not delivered — Retry' }),
     ).toBeInTheDocument()
     expect(sessionOf(clients.ann).participants.bob.status).toBe('prompted')
+  })
+
+  it('drops "not delivered" once a roll Ably applied after all shows up', async () => {
+    const { server, clients, logs, connections } = await setup()
+    await startRoll(server, clients.ann)
+
+    // bob's roll is applied, but he loses the ACK and then his connection.
+    server.applyButRejectNext()
+    mockRolls.push(11)
+    answer(clients.bob, picker => picker.onRoll('#0f0'))
+    await settle(server)
+    expect(sessionOf(clients.ann).participants.bob.result).toBe(11)
+    expect(
+      logs.bob.getByRole('button', { name: 'Roll not delivered — Retry' }),
+    ).toBeInTheDocument()
+
+    act(() => server.reconnect(connections.bob))
+    await settle(server)
+
+    expect(logs.bob.queryByText(/not delivered/)).toBeNull()
   })
 
   describe('a retried write never overwrites newer state', () => {

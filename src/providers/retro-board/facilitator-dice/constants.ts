@@ -10,3 +10,6 @@ export const LAGGING_AFTER_MS = 20_000
  * prompts, finalizes, or asks before being restarted.
  */
 export const STALE_SESSION_MS = 2 * 60 * 60 * 1000
+
+/** How long a refused choice of the roll's winner as facilitator waits to retry. */
+export const FACILITATOR_RETRY_MS = 500

@@ -12,10 +12,13 @@ import {
 } from '../utils'
 import { useFacilitatorDice } from './use-facilitator-dice'
 import { useAuth } from '@/hooks/use-auth'
-import { useBoardControlsActions } from '@/providers/retro-board/controls'
 import { useViewingMembers } from '@/providers/viewing-members'
 import { reportIssue } from '@/utils/telemetry'
-import type { DiceSession, FinalizerDuty } from '../types'
+import type {
+  DiceSession,
+  FacilitatorDiceContextValue,
+  FinalizerDuty,
+} from '../types'
 import type { LivePath } from '@/types/live-objects'
 
 function writeDuty(root: LivePath, session: DiceSession, duty: FinalizerDuty) {
@@ -34,36 +37,42 @@ function writeDuty(root: LivePath, session: DiceSession, duty: FinalizerDuty) {
 }
 
 /**
- * Writes the outcome of `round` as the roll is now, and returns it; nothing
- * when the round has moved on since (restarted, rolled off, ended).
+ * Writes the outcome of `round` as the roll is now; nothing when the round has
+ * moved on since (restarted, rolled off, ended). A winner is remembered before
+ * the end is sent, to become the chosen facilitator once the roll shows it.
  */
 async function writeRoundOutcome(
   root: LivePath,
   round: Pick<DiceSession, 'sessionId' | 'round'>,
   userId: string,
   presentIds: ReadonlySet<string>,
-): Promise<FinalizerDuty | undefined> {
+  winnerEndRef: FacilitatorDiceContextValue['winnerEndRef'],
+): Promise<void> {
   const current = readDiceSession(root)
   const duty = getCurrentFinalizerDuty(current, round, userId, presentIds)
   if (!current || !duty) return
+  if (duty.kind === 'winner') {
+    winnerEndRef.current = {
+      sessionId: current.sessionId,
+      winnerId: duty.winnerId,
+    }
+  }
   await writeDuty(root, current, duty)
-  return duty
 }
 
 /**
  * Writes each decided round exactly once, from one client: a unique winner
- * ends the roll and becomes the chosen facilitator; a round nobody rolled in
- * ends without one (managers choose by hand); a tie at the top starts a
- * roll-off between the tied. Nothing is written once a roll has ended, or
- * while this client is ending it, so a manager's End Roll is final.
+ * ends the roll (and becomes the chosen facilitator, see
+ * useWinnerAsFacilitator); a round nobody rolled in ends without one (managers
+ * choose by hand); a tie at the top starts a roll-off between the tied.
+ * Nothing is written once a roll has ended, or while this client is ending
+ * it, so a manager's End Roll is final.
  */
 export function useDiceRoundFinalizer() {
-  const { root, session, isStale, endingSessionRef } = useFacilitatorDice()
+  const { root, session, isStale, endingSessionRef, winnerEndRef } =
+    useFacilitatorDice()
   const { user } = useAuth()
   const { viewingMembers } = useViewingMembers()
-  const updateBoardControls = useBoardControlsActions(
-    a => a.updateBoardControls,
-  )
   const finalizedRoundRef = useRef<string | undefined>(undefined)
 
   const presentIds = useMemo(
@@ -84,29 +93,22 @@ export function useDiceRoundFinalizer() {
     finalizedRoundRef.current = roundKey
 
     const finalize = async () => {
-      const result = await writeWithRetry(async () =>
-        isBeingEnded()
-          ? undefined
-          : writeRoundOutcome(root, session, user.id, presentIds),
-      )
-      if (!result.delivered) {
+      const { delivered } = await writeWithRetry(async () => {
+        if (isBeingEnded()) return
+        await writeRoundOutcome(
+          root,
+          session,
+          user.id,
+          presentIds,
+          winnerEndRef,
+        )
+      })
+      if (!delivered) {
         // Let the next change to the roll (or presence) try again.
         finalizedRoundRef.current = undefined
         reportIssue('dice_write_failed', { write: duty.kind })
-        return
-      }
-      if (result.value?.kind === 'winner' && !isBeingEnded()) {
-        updateBoardControls({ chosenFacilitatorId: result.value.winnerId })
       }
     }
     finalize()
-  }, [
-    root,
-    session,
-    duty,
-    user.id,
-    presentIds,
-    endingSessionRef,
-    updateBoardControls,
-  ])
+  }, [root, session, duty, user.id, presentIds, endingSessionRef, winnerEndRef])
 }

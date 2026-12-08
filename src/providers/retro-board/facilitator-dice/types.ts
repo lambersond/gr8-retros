@@ -43,6 +43,10 @@ export type DiceSession = {
   round: number
   endedAt?: number
   winnerId?: string
+  /** The name of a winner picked by hand, who may not be a participant. */
+  winnerName?: string
+  /** A manager picked the facilitator by hand; nothing finalizes over it. */
+  pickedByHand?: boolean
   participants: Record<string, ParticipantEntry>
 }
 
@@ -102,6 +106,7 @@ export type RollSummary =
   | { kind: 'roll-off'; names: string[] }
   | { kind: 'tie'; names: string[] }
   | { kind: 'winner'; name: string }
+  | { kind: 'picked'; name: string }
   | { kind: 'no-winner'; nobodyRolled: boolean }
 
 export type ParticipantContext = {
@@ -120,6 +125,21 @@ export type UndeliveredWrite = PickerTarget & {
   base: ParticipantEntry
   entry: ParticipantEntry
 }
+
+/**
+ * A roll this client sent an end with a winner for. That winner becomes the
+ * chosen facilitator once the roll shows the end, whatever the write's promise
+ * did: Ably can apply a write and still reject it (the ACK was lost).
+ */
+export type WinnerEnd = { sessionId: string; winnerId: string }
+
+/**
+ * - waiting: the roll doesn't show that end yet (it may be on its way)
+ * - landed: the roll ended with that winner
+ * - superseded: the roll was restarted, or a facilitator was picked by hand;
+ *   nothing is left to do
+ */
+export type WinnerEndState = 'waiting' | 'landed' | 'superseded'
 
 /** How a write sent with retries went, and what the write returned. */
 export type WriteResult<T> =
@@ -146,4 +166,6 @@ export type FacilitatorDiceContextValue = DiceSessionState & {
    * so it isn't finalized while that write is on its way.
    */
   endingSessionRef: { current: string | undefined }
+  /** The end with a winner this client sent last, until the roll shows it. */
+  winnerEndRef: { current: WinnerEnd | undefined }
 }
