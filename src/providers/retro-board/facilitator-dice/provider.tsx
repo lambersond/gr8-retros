@@ -1,40 +1,47 @@
 'use client'
 
-import { createContext, useContext, useReducer, type Dispatch } from 'react'
+import { useMemo, useRef, useState } from 'react'
+import { FacilitatorDiceContext } from './context'
 import { DiceGameLog } from './dice-game-log'
-import { INITIAL_STATE, facilitatorDiceReducer } from './reducer'
-import type { FacilitatorDiceAction, FacilitatorDiceState } from './types'
+import { DiceRollEffects } from './dice-roll-effects'
+import { useDiceSession } from './hooks'
+import { useBoardId } from '@/hooks/use-board-id'
+import { useLiveObjectsRoot } from '@/hooks/use-live-objects-root'
+import type { OpenPicker, UndeliveredWrite } from './types'
 
-const StateContext = createContext<FacilitatorDiceState>(INITIAL_STATE)
-const DispatchContext = createContext<
-  Dispatch<FacilitatorDiceAction> | undefined
->(undefined)
-
+/**
+ * The facilitator roll, shared through the board channel's LiveObjects so
+ * every client (including one that refreshes mid-roll) sees the same roll.
+ */
 export function FacilitatorDiceProvider({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const [state, dispatch] = useReducer(facilitatorDiceReducer, INITIAL_STATE)
+  const boardId = useBoardId()
+  const { root } = useLiveObjectsRoot(boardId)
+  const sessionState = useDiceSession(root)
+  const [undelivered, setUndelivered] = useState<UndeliveredWrite>()
+  const openPickerRef = useRef<OpenPicker>(undefined)
+  const myWriteCountRef = useRef(0)
+  const endingSessionRef = useRef<string>(undefined)
+
+  const value = useMemo(
+    () => ({
+      ...sessionState,
+      root,
+      undelivered,
+      setUndelivered,
+      openPickerRef,
+      myWriteCountRef,
+      endingSessionRef,
+    }),
+    [sessionState, root, undelivered],
+  )
 
   return (
-    <StateContext.Provider value={state}>
-      <DispatchContext.Provider value={dispatch}>
-        {children}
-        <DiceGameLog />
-      </DispatchContext.Provider>
-    </StateContext.Provider>
+    <FacilitatorDiceContext value={value}>
+      {children}
+      <DiceRollEffects />
+      <DiceGameLog />
+    </FacilitatorDiceContext>
   )
-}
-
-export function useFacilitatorDiceState() {
-  return useContext(StateContext)
-}
-
-export function useFacilitatorDiceDispatch() {
-  const dispatch = useContext(DispatchContext)
-  if (!dispatch) {
-    throw new Error(
-      'useFacilitatorDiceDispatch must be used within FacilitatorDiceProvider',
-    )
-  }
-  return dispatch
 }

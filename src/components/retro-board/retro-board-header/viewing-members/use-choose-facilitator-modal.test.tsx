@@ -2,12 +2,21 @@ import { renderHook } from '@test-utils'
 import { useChooseFacilitatorModal } from './use-choose-facilitator-modal'
 import { ModalStateCtx } from '@/components/modals/modal-provider'
 import { BoardRole } from '@/enums'
+import { reportIssue } from '@/utils/telemetry'
+import type { DiceSession } from '@/providers/retro-board/facilitator-dice'
 import type { ModalState } from '@/types'
 import type { ReactNode } from 'react'
 
 const mockOpenModal = jest.fn()
+const mockUpdateBoardControls = jest.fn()
+const mockStartRoll = jest.fn()
+const mockEndRoll = jest.fn()
+const mockOpenMyPicker = jest.fn()
 let mockBoardMembers: unknown[] = []
+let mockIsClaimed = true
+let mockSession: DiceSession | undefined
 
+jest.mock('@/utils/telemetry', () => ({ reportIssue: jest.fn() }))
 jest.mock('@/hooks/use-modals', () => ({
   useModals: () => ({ openModal: mockOpenModal }),
 }))
@@ -17,21 +26,25 @@ jest.mock('@/hooks/use-auth', () => ({
 jest.mock('@/providers/viewing-members', () => ({
   useViewingMembers: () => ({
     viewingMembers: {
-      'user-1': { name: 'Ann', image: 'ann.png', role: 'MEMBER' },
+      'user-1': { name: 'Ann', image: 'ann.png', role: 'VIEWER' },
     },
   }),
 }))
 jest.mock('@/providers/retro-board/board-settings', () => ({
   useBoardMembers: () => mockBoardMembers,
+  useBoardSettings: () => ({ isClaimed: mockIsClaimed }),
 }))
 jest.mock('@/providers/retro-board/controls', () => ({
-  useBoardControlsActions: () => jest.fn(),
+  useBoardControlsActions: () => mockUpdateBoardControls,
 }))
 jest.mock('@/providers/retro-board/facilitator-dice', () => ({
   ...jest.requireActual('@/providers/retro-board/facilitator-dice/utils'),
-  useFacilitatorDiceActions: () => ({}),
-  useFacilitatorDiceState: () => ({ activeSession: undefined }),
-  useRerollSelf: () => jest.fn(),
+  useFacilitatorDiceActions: () => ({
+    startRoll: mockStartRoll,
+    endRoll: mockEndRoll,
+    openMyPicker: mockOpenMyPicker,
+  }),
+  useFacilitatorDiceState: () => ({ session: mockSession, isStale: false }),
 }))
 
 const withModalOpen =
@@ -47,12 +60,31 @@ const withModalOpen =
   )
 
 const ann = { id: 'user-1', name: 'Ann', image: 'ann.png' }
-const lastCandidates = () => mockOpenModal.mock.lastCall?.[1].candidates
+const lastProps = () => mockOpenModal.mock.lastCall?.[1]
+const runningRoll: DiceSession = {
+  sessionId: 'session-1',
+  initiatorId: 'user-1',
+  startedAt: Date.now(),
+  round: 1,
+  participants: {
+    me: { name: 'Me', image: 'me.png', round: 1, status: 'dismissed' },
+  },
+}
+
+function openChooser() {
+  const { result } = renderHook(() => useChooseFacilitatorModal(), {
+    wrapper: withModalOpen(false),
+  })
+  result.current()
+  return lastProps()
+}
 
 describe('useChooseFacilitatorModal', () => {
   beforeEach(() => {
+    mockIsClaimed = true
+    mockSession = undefined
     mockBoardMembers = [
-      { role: BoardRole.MEMBER, user: { id: 'user-1' }, permissionMask: 0 },
+      { role: BoardRole.VIEWER, user: { id: 'user-1' }, permissionMask: 0 },
     ]
   })
 
@@ -60,18 +92,14 @@ describe('useChooseFacilitatorModal', () => {
     const { rerender } = renderHook(() => useChooseFacilitatorModal(), {
       wrapper: withModalOpen(true),
     })
-    expect(lastCandidates()).toEqual([])
+    expect(lastProps().candidates).toEqual([])
 
     mockBoardMembers = [
-      {
-        role: BoardRole.FACILITATOR,
-        user: { id: 'user-1' },
-        permissionMask: 0,
-      },
+      { role: BoardRole.MEMBER, user: { id: 'user-1' }, permissionMask: 0 },
     ]
     rerender()
 
-    expect(lastCandidates()).toEqual([ann])
+    expect(lastProps().candidates).toEqual([ann])
   })
 
   it('does not open the modal on its own while it is closed', () => {
@@ -82,19 +110,74 @@ describe('useChooseFacilitatorModal', () => {
     expect(mockOpenModal).not.toHaveBeenCalled()
   })
 
-  it('opens the modal with the current candidates', () => {
-    mockBoardMembers = [
-      { role: BoardRole.ADMIN, user: { id: 'user-1' }, permissionMask: 0 },
-    ]
-    const { result } = renderHook(() => useChooseFacilitatorModal(), {
-      wrapper: withModalOpen(false),
+  it('offers everyone viewing an unclaimed board', () => {
+    mockIsClaimed = false
+
+    expect(openChooser()).toMatchObject({
+      candidates: [ann],
+      rollDisabled: false,
+    })
+  })
+
+  it('starts a roll straight away when none is running', () => {
+    const props = openChooser()
+    expect(props.onRollMyDie).toBeUndefined()
+
+    props.onRoll()
+
+    expect(mockStartRoll).toHaveBeenCalledTimes(1)
+  })
+
+  describe('while a roll is running', () => {
+    beforeEach(() => {
+      mockSession = runningRoll
     })
 
-    result.current()
+    it('asks before restarting it for everyone', () => {
+      const props = openChooser()
+      expect(props.rollLabel).toBe('Restart Roll')
 
-    expect(mockOpenModal).toHaveBeenCalledWith(
-      'ChooseFacilitatorModal',
-      expect.objectContaining({ candidates: [ann] }),
-    )
+      props.onRoll()
+      expect(mockStartRoll).not.toHaveBeenCalled()
+      expect(mockOpenModal).toHaveBeenLastCalledWith(
+        'ConfirmModal',
+        expect.objectContaining({ message: 'Restart the roll for everyone?' }),
+      )
+
+      lastProps().onConfirm()
+      expect(mockStartRoll).toHaveBeenCalledTimes(1)
+      expect(reportIssue).toHaveBeenCalledWith('dice_restarted')
+    })
+
+    it('lets a participant who dismissed their picker roll their die', () => {
+      openChooser().onRollMyDie()
+
+      expect(mockOpenMyPicker).toHaveBeenCalledTimes(1)
+    })
+
+    it('ends the roll with a facilitator picked by hand', () => {
+      openChooser().onSelect('me')
+
+      expect(mockUpdateBoardControls).toHaveBeenCalledWith({
+        chosenFacilitatorId: 'me',
+      })
+      expect(mockEndRoll).toHaveBeenCalledWith('me')
+    })
+  })
+
+  it.each([
+    [
+      'ends a roll everybody skipped, not ended yet',
+      { me: { ...runningRoll.participants.me, status: 'dnr' as const } },
+      undefined,
+      true,
+    ],
+    ['leaves an ended roll alone', runningRoll.participants, 5, false],
+  ])('a pick by hand %s', (_, participants, endedAt, ends) => {
+    mockSession = { ...runningRoll, participants, endedAt }
+
+    openChooser().onSelect('me')
+
+    expect(mockEndRoll).toHaveBeenCalledTimes(ends ? 1 : 0)
   })
 })

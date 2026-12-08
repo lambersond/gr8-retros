@@ -4,14 +4,12 @@ import { Crown } from 'lucide-react'
 import Image from 'next/image'
 import { useChooseFacilitatorModal } from './use-choose-facilitator-modal'
 import { Popover, Tooltip } from '@/components/common'
-import {
-  useBoardPermissions,
-  useBoardSettings,
-} from '@/providers/retro-board/board-settings'
+import { useBoardSettings } from '@/providers/retro-board/board-settings'
 import {
   useBoardControlsActions,
   useBoardControlsState,
 } from '@/providers/retro-board/controls'
+import { useCanManageFacilitator } from '@/providers/retro-board/facilitator-dice'
 import { useViewingMembers } from '@/providers/viewing-members'
 
 export function ViewingMembers() {
@@ -22,12 +20,11 @@ export function ViewingMembers() {
   const updateBoardControls = useBoardControlsActions(
     a => a.updateBoardControls,
   )
-  const { settings, isClaimed } = useBoardSettings()
-  const { user } = useBoardPermissions()
+  const { settings } = useBoardSettings()
+  const canManageFacilitator = useCanManageFacilitator()
   const handleChooseFacilitator = useChooseFacilitatorModal()
 
   const isFacilitatorModeEnabled = settings.facilitatorMode.enabled
-  const canManageFacilitator = !isClaimed || user.hasFacilitator
 
   const facilitatorEntry =
     chosenFacilitatorId && viewingMembers[chosenFacilitatorId]
