@@ -53,18 +53,30 @@ function readVoteSubmissions(root: LivePath): VoteSubmissions {
   return (submissions as VoteSubmissions | undefined) ?? {}
 }
 
+// Boards from before voteSubmissionsV1 kept the votes in the board controls
+// (voting.collectedVotes); a vote open across the upgrade keeps them.
+function readLegacyVotes(controls: unknown): VoteSubmissions {
+  const voting = (controls as { voting?: { collectedVotes?: unknown } })?.voting
+  return (voting?.collectedVotes as VoteSubmissions | undefined) ?? {}
+}
+
 // Creates whichever of the two keys a new (or pre-votes-map) board lacks.
 async function initializeMissingKeys(
   root: LivePath,
   initialControls: RetroBoardControls,
 ) {
-  const hasControls = root.get(BOARD_CONTROLS_KEY).compact() !== undefined
+  const controls = root.get(BOARD_CONTROLS_KEY).compact()
   const hasSubmissions = root.get(VOTE_SUBMISSIONS_KEY).compact() !== undefined
-  if (hasControls && hasSubmissions) return
+  if (controls !== undefined && hasSubmissions) return
 
   await root.batch(context => {
-    if (!hasControls) context.set(BOARD_CONTROLS_KEY, initialControls)
-    if (!hasSubmissions) context.set(VOTE_SUBMISSIONS_KEY, createLiveMap())
+    if (controls === undefined) {
+      context.set(BOARD_CONTROLS_KEY, initialControls)
+    }
+    if (!hasSubmissions) {
+      const submissions = createLiveMap(readLegacyVotes(controls))
+      context.set(VOTE_SUBMISSIONS_KEY, submissions)
+    }
   })
 }
 

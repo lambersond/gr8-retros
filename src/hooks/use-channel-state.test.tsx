@@ -31,9 +31,11 @@ async function deliver(server: FakeLiveObjectsServer) {
   await act(async () => server.flush())
 }
 
-/** Opens the board in a new "browser"; the first one seeds the board. */
-async function connect(server: FakeLiveObjectsServer) {
-  const isFirst = server.clients.length === 0
+/** Opens the board in a new "browser"; by default the first one seeds it. */
+async function connect(
+  server: FakeLiveObjectsServer,
+  seeds = server.clients.length === 0,
+) {
   const client = server.connect()
   const wrapper = ({ children }: { children: ReactNode }) => (
     <MockAblyContext.Provider value={client.ably}>
@@ -48,7 +50,7 @@ async function connect(server: FakeLiveObjectsServer) {
       }),
     { wrapper },
   )
-  if (isFirst) {
+  if (seeds) {
     await waitFor(() => expect(server.pending).toBe(1))
     await deliver(server)
   }
@@ -89,6 +91,26 @@ describe('hooks/use-channel-state', () => {
       results: {},
     })
     expect(first.current.voteSubmissions).toEqual({})
+  })
+
+  it('carries over the votes of a board from before the votes map', async () => {
+    const server = new FakeLiveObjectsServer()
+    const legacy = server.connect()
+    const seeding = legacy.root.set('boardControlsV5', {
+      voting: {
+        state: VotingState.OPEN,
+        mode: VotingMode.MULTI,
+        limit: SEEDED_LIMIT,
+        results: {},
+        collectedVotes: { ann: ['card-1'] },
+      },
+    })
+    server.flush()
+    await seeding
+
+    const board = await connect(server, true)
+
+    expect(board.current.voteSubmissions).toEqual({ ann: ['card-1'] })
   })
 
   it('keeps votes cast in the same round trip as each other and as a board write', async () => {
