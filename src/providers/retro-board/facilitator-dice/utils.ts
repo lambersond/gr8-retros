@@ -16,6 +16,8 @@ import type {
   RollSummary,
   RoundOutcome,
   UndeliveredWrite,
+  WinnerEnd,
+  WinnerEndState,
 } from './types'
 import type { ViewingMembers } from '@/providers/viewing-members'
 import type { BoardMember } from '@/types'
@@ -195,6 +197,21 @@ export function getCurrentFinalizerDuty(
     return
   }
   return getFinalizerDuty(current, userId, presentIds)
+}
+
+/**
+ * Where an end this client sent with a winner stands in the shared roll. An
+ * end that shows a different winner may still be overwritten by mine, which
+ * can be on its way, so it is waited on too.
+ */
+export function getWinnerEndState(
+  session: DiceSession | undefined,
+  end: WinnerEnd,
+): WinnerEndState {
+  if (session?.sessionId !== end.sessionId) return 'superseded'
+  const hasLanded =
+    session.endedAt !== undefined && session.winnerId === end.winnerId
+  return hasLanded ? 'landed' : 'waiting'
 }
 
 /** The next round, with each tied participant pending again. */

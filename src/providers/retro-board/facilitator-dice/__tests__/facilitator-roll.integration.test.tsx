@@ -1,6 +1,10 @@
 import { createContext, use, useSyncExternalStore } from 'react'
 import { act, fireEvent, render, within } from '@testing-library/react'
-import { DICE_SESSION_KEY, STALE_SESSION_MS } from '../constants'
+import {
+  DICE_SESSION_KEY,
+  FACILITATOR_RETRY_MS,
+  STALE_SESSION_MS,
+} from '../constants'
 import { useFacilitatorDiceActions } from '../hooks'
 import { writeNewSession } from '../live-session'
 import { FacilitatorDiceProvider } from '../provider'
@@ -533,6 +537,75 @@ describe('facilitator roll across clients', () => {
     expect(clients.ann.updateBoardControls.mock.calls).toEqual([
       [{ chosenFacilitatorId: 'bob' }],
     ])
+  })
+
+  describe('an end Ably applies though its promise rejects (lost ACK)', () => {
+    it("still makes the finalizer's winner the facilitator", async () => {
+      const { server, clients, connections } = await setup()
+      await startRoll(server, clients.ann)
+      mockRolls.push(5, 17)
+      answer(clients.ann, picker => picker.onRoll('#f00'))
+      answer(clients.bob, picker => picker.onRoll('#00f'))
+      // The rolls land and ann, the finalizer, sends bob's win...
+      await act(async () => server.flush())
+      expect(server.pending).toBe(1)
+
+      // ...which is applied, but ann loses the ACK and then her connection.
+      server.applyButRejectNext()
+      await settle(server)
+      expect(reportIssue).toHaveBeenCalledWith('dice_write_failed', {
+        write: 'winner',
+      })
+      expect(sessionOf(clients.bob).winnerId).toBe('bob')
+
+      act(() => server.reconnect(connections.ann))
+      await settle(server)
+
+      expect(clients.ann.updateBoardControls.mock.calls).toEqual([
+        [{ chosenFacilitatorId: 'bob' }],
+      ])
+      expect(clients.bob.updateBoardControls).not.toHaveBeenCalled()
+    })
+
+    it("still makes End Roll's leader the facilitator", async () => {
+      const { server, clients, logs, connections } = await setup()
+      await startRoll(server, clients.ann)
+      mockRolls.push(5)
+      answer(clients.ann, picker => picker.onRoll('#f00'))
+      await settle(server)
+
+      server.applyButRejectNext()
+      fireEvent.click(logs.ann.getByRole('button', { name: 'End Roll' }))
+      await settle(server)
+      expect(sessionOf(clients.bob).winnerId).toBe('ann')
+
+      act(() => server.reconnect(connections.ann))
+      await settle(server)
+
+      expect(clients.ann.updateBoardControls.mock.calls).toEqual([
+        [{ chosenFacilitatorId: 'ann' }],
+      ])
+    })
+  })
+
+  it('retries a refused choice of the winner once, after a short wait', async () => {
+    const { server, clients } = await setup()
+    clients.ann.updateBoardControls.mockRejectedValue(new Error('Refused'))
+    await startRoll(server, clients.ann)
+    mockRolls.push(5, 17)
+    answer(clients.ann, picker => picker.onRoll('#f00'))
+    answer(clients.bob, picker => picker.onRoll('#00f'))
+    await settle(server)
+    expect(clients.ann.updateBoardControls).toHaveBeenCalledTimes(1)
+
+    await act(
+      () => new Promise(resolve => setTimeout(resolve, FACILITATOR_RETRY_MS)),
+    )
+
+    expect(clients.ann.updateBoardControls).toHaveBeenCalledTimes(2)
+    expect(reportIssue).toHaveBeenCalledWith('dice_write_failed', {
+      write: 'facilitator',
+    })
   })
 
   it('lets a pick by hand end a decided roll before its winner is written', async () => {

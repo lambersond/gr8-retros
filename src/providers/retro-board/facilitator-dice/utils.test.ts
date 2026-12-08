@@ -15,6 +15,7 @@ import {
   getRollSummary,
   getRoundLeader,
   getRoundOutcome,
+  getWinnerEndState,
   hasWriteLanded,
   isHoldingRound,
   isPickerStillWanted,
@@ -475,6 +476,32 @@ describe('providers/retro-board/facilitator-dice/utils', () => {
       ['a missing entry', undefined, prompted, myRoll, false],
     ])('%s => %s', (_, current, base, next, expected) => {
       expect(canReplaceEntry(current, base, next)).toBe(expected)
+    })
+  })
+
+  describe('getWinnerEndState', () => {
+    const end = { sessionId: 'session-1', winnerId: 'bob' }
+
+    it.each([
+      ['the end is on its way', session({}), 'waiting'],
+      [
+        'the roll ended with that winner',
+        session({}, { endedAt: 5, winnerId: 'bob' }),
+        'landed',
+      ],
+      [
+        'it ended otherwise, which mine may still overwrite',
+        session({}, { endedAt: 5 }),
+        'waiting',
+      ],
+      [
+        'the roll was restarted',
+        session({}, { sessionId: 'session-2' }),
+        'superseded',
+      ],
+      ['the roll is gone', undefined, 'superseded'],
+    ])('%s => %s', (_, value, expected) => {
+      expect(getWinnerEndState(value, end)).toBe(expected)
     })
   })
 

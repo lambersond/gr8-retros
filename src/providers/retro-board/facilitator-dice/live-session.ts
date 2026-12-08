@@ -82,16 +82,24 @@ export function writeRollOff(
   })
 }
 
+const wait = (ms: number) =>
+  new Promise<void>(resolve => {
+    setTimeout(resolve, ms)
+  })
+
 /**
  * Runs a write, retrying once if it fails: Ably refused it, or it threw right
- * away (a suspended or detached channel). Never rejects. Each attempt calls
- * `write` afresh, so it can re-read the roll and skip a write that no longer
- * applies; its return value is passed on.
+ * away (a suspended or detached channel). The retry is immediate unless
+ * `retryAfterMs` is given. Never rejects. Each attempt calls `write` afresh,
+ * so it can re-read the roll and skip a write that no longer applies; its
+ * return value is passed on.
  */
 export async function writeWithRetry<T>(
   write: () => Promise<T>,
+  retryAfterMs = 0,
 ): Promise<WriteResult<T>> {
   for (let attempt = 1; attempt <= 2; attempt += 1) {
+    if (attempt > 1 && retryAfterMs > 0) await wait(retryAfterMs)
     try {
       return { delivered: true, value: await write() }
     } catch {

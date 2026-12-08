@@ -121,6 +121,20 @@ export type UndeliveredWrite = PickerTarget & {
   entry: ParticipantEntry
 }
 
+/**
+ * A roll this client sent an end with a winner for. That winner becomes the
+ * chosen facilitator once the roll shows the end, whatever the write's promise
+ * did: Ably can apply a write and still reject it (the ACK was lost).
+ */
+export type WinnerEnd = { sessionId: string; winnerId: string }
+
+/**
+ * - waiting: the roll doesn't show that end yet (it may be on its way)
+ * - landed: the roll ended with that winner
+ * - superseded: the roll was restarted; nothing is left to do
+ */
+export type WinnerEndState = 'waiting' | 'landed' | 'superseded'
+
 /** How a write sent with retries went, and what the write returned. */
 export type WriteResult<T> =
   { delivered: true; value: T } | { delivered: false }
@@ -146,4 +160,6 @@ export type FacilitatorDiceContextValue = DiceSessionState & {
    * so it isn't finalized while that write is on its way.
    */
   endingSessionRef: { current: string | undefined }
+  /** The end with a winner this client sent last, until the roll shows it. */
+  winnerEndRef: { current: WinnerEnd | undefined }
 }

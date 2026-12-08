@@ -30,7 +30,6 @@ import {
   useBoardMembers,
   useBoardSettings,
 } from '@/providers/retro-board/board-settings'
-import { useBoardControlsActions } from '@/providers/retro-board/controls'
 import { useViewingMembers } from '@/providers/viewing-members'
 import { reportIssue } from '@/utils/telemetry'
 import type {
@@ -65,14 +64,12 @@ export function useFacilitatorDiceActions() {
     openPickerRef,
     myWriteCountRef,
     endingSessionRef,
+    winnerEndRef,
   } = useFacilitatorDice()
   const { user } = useAuth()
   const { viewingMembers } = useViewingMembers()
   const boardMembers = useBoardMembers()
   const { isClaimed } = useBoardSettings()
-  const updateBoardControls = useBoardControlsActions(
-    a => a.updateBoardControls,
-  )
   const { openModal } = useModals()
   const animateRoll = useAnimateRoll()
   const userId = user.id
@@ -214,16 +211,20 @@ export function useFacilitatorDiceActions() {
 
   /**
    * Ends a roll that hasn't ended for good: later rolls show as late and never
-   * change the winner. The winner is the current leader (if any), or
-   * `chosenId` when a manager picks the facilitator by hand.
+   * change the winner. The winner is the current leader (if any), who becomes
+   * the chosen facilitator once the end shows, or `chosenId` when a manager
+   * picks the facilitator by hand (the pick itself chooses them).
    */
   const endRoll = useCallback(
     async (chosenId?: string) => {
       if (!root) return
       const session = readDiceSession(root)
       if (!session || session.endedAt !== undefined) return
+      const { sessionId } = session
       // Don't let this client finalize the roll while the end is on its way.
-      endingSessionRef.current = session.sessionId
+      endingSessionRef.current = sessionId
+      // A pick by hand overrides any end of mine still on its way.
+      if (chosenId !== undefined) winnerEndRef.current = undefined
 
       const chosenParticipant =
         chosenId !== undefined && chosenId in session.participants
@@ -234,25 +235,25 @@ export function useFacilitatorDiceActions() {
       const result = await writeWithRetry(async () => {
         // A retry must not end a roll started since, nor end one twice.
         const current = readDiceSession(root)
-        if (current?.sessionId !== session.sessionId) return false
+        if (current?.sessionId !== sessionId) return false
         if (current.endedAt !== undefined) return false
+        if (chosenId === undefined && winnerId) {
+          winnerEndRef.current = { sessionId, winnerId }
+        }
         await writeSessionEnd(root, { endedAt: Date.now(), winnerId })
         return true
       })
       if (!result.delivered) {
-        stopEnding(endingSessionRef, session.sessionId)
+        stopEnding(endingSessionRef, sessionId)
         reportIssue('dice_write_failed', { write: 'end' })
         return
       }
       if (!result.value) return
 
-      if (chosenId === undefined && winnerId) {
-        updateBoardControls({ chosenFacilitatorId: winnerId })
-      }
       const pending = countUnresolved(session)
       if (pending > 0) reportIssue('dice_ended_early', { pending })
     },
-    [root, endingSessionRef, updateBoardControls],
+    [root, endingSessionRef, winnerEndRef],
   )
 
   return { startRoll, endRoll, openMyPicker, retryUndelivered }
