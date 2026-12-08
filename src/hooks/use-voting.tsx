@@ -4,12 +4,15 @@ import { reportIssue } from '@/utils/telemetry'
 
 // The retry waits 300–800 ms, at random, so that writes rejected together
 // (e.g. by the channel's rate limit) don't all come straight back together.
+// Timers drop a fraction of a millisecond, so the jitter is a whole number
+// of them; otherwise 800 ms could never be reached.
 const RETRY_MIN_DELAY_MS = 300
 const RETRY_JITTER_MS = 500
 
 const waitBeforeRetry = () =>
   new Promise<void>(resolve => {
-    setTimeout(resolve, RETRY_MIN_DELAY_MS + Math.random() * RETRY_JITTER_MS)
+    const jitter = Math.round(Math.random() * RETRY_JITTER_MS)
+    setTimeout(resolve, RETRY_MIN_DELAY_MS + jitter)
   })
 
 // One attempt at the write: 'recorded'; 'skipped' when the write found its

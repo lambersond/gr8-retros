@@ -44,7 +44,10 @@ function setup(overrides: Partial<Props> = {}) {
 
 describe('hooks/use-voting', () => {
   beforeEach(() => jest.useFakeTimers())
-  afterEach(() => jest.useRealTimers())
+  afterEach(() => {
+    jest.useRealTimers()
+    jest.restoreAllMocks()
+  })
 
   it.each([
     ['nothing is recorded', undefined, false, ['card-1']],
@@ -88,27 +91,36 @@ describe('hooks/use-voting', () => {
     expect(onSubmit).toHaveBeenCalledWith(['card-1'], 'round-1')
   })
 
-  it('retries a rejected cast once, 300–800 ms later', async () => {
-    const onSubmit = jest
-      .fn()
-      .mockRejectedValueOnce(new Error('offline'))
-      .mockResolvedValueOnce(true)
-    const { result, pick, startCast } = setup({ onSubmit })
-    pick('card-1', 'card-1')
+  // Math.random() picks the wait; 0 and 0.9999 pin it to either end.
+  it.each([
+    [RETRY_WAIT_MS.min, 0],
+    [RETRY_WAIT_MS.max, 0.9999],
+  ])(
+    'retries a rejected cast once, %i ms later when the jitter draws %p',
+    async (waitMs, random) => {
+      jest.spyOn(Math, 'random').mockReturnValue(random)
+      const onSubmit = jest
+        .fn()
+        .mockRejectedValueOnce(new Error('offline'))
+        .mockResolvedValueOnce(true)
+      const { result, pick, startCast } = setup({ onSubmit })
+      pick('card-1', 'card-1')
 
-    const casting = startCast()
-    await act(() => jest.advanceTimersByTimeAsync(RETRY_WAIT_MS.min - 1))
-    expect(onSubmit).toHaveBeenCalledTimes(1)
-    await casting.finish()
+      const casting = startCast()
+      await act(() => jest.advanceTimersByTimeAsync(waitMs - 1))
+      expect(onSubmit).toHaveBeenCalledTimes(1)
+      await act(() => jest.advanceTimersByTimeAsync(1))
+      expect(onSubmit).toHaveBeenCalledTimes(2)
+      await casting.finish()
 
-    expect(onSubmit).toHaveBeenCalledTimes(2)
-    expect(onSubmit).toHaveBeenLastCalledWith(['card-1', 'card-1'], 'round-1')
-    expect(result.current.submitFailed).toBe(false)
-    expect(reportIssue).toHaveBeenCalledTimes(1)
-    expect(reportIssue).toHaveBeenCalledWith('vote_submit_failed', {
-      attempt: 1,
-    })
-  })
+      expect(onSubmit).toHaveBeenLastCalledWith(['card-1', 'card-1'], 'round-1')
+      expect(result.current.submitFailed).toBe(false)
+      expect(reportIssue).toHaveBeenCalledTimes(1)
+      expect(reportIssue).toHaveBeenCalledWith('vote_submit_failed', {
+        attempt: 1,
+      })
+    },
+  )
 
   it('neither retries nor flags a cast whose round the shared state has left', async () => {
     // The write found the shared round already past 'round-1' (not yet
