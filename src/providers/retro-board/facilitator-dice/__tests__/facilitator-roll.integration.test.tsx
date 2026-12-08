@@ -506,6 +506,57 @@ describe('facilitator roll across clients', () => {
     ])
   })
 
+  it('finalizes the roll after all once its End Roll is refused twice', async () => {
+    const { server, clients, logs } = await setup()
+    await startRoll(server, clients.ann)
+    mockRolls.push(5, 17)
+    answer(clients.ann, picker => picker.onRoll('#f00'))
+    await settle(server)
+
+    server.failNextWrite()
+    server.failNextWrite()
+    fireEvent.click(logs.ann.getByRole('button', { name: 'End Roll' }))
+    await settle(server)
+    expect(reportIssue).toHaveBeenCalledWith('dice_write_failed', {
+      write: 'end',
+    })
+
+    // The roll never ended, so bob's roll decides it as usual.
+    answer(clients.bob, picker => picker.onRoll('#00f'))
+    await settle(server)
+
+    expect(sessionOf(clients.bob)).toMatchObject({
+      winnerId: 'bob',
+      endedAt: expect.any(Number),
+    })
+    expect(clients.ann.updateBoardControls.mock.calls).toEqual([
+      [{ chosenFacilitatorId: 'bob' }],
+    ])
+  })
+
+  it('lets a pick by hand end a decided roll before its winner is written', async () => {
+    const { server, clients } = await setup()
+    await startRoll(server, clients.ann)
+    mockRolls.push(5, 17)
+    answer(clients.ann, picker => picker.onRoll('#f00'))
+    answer(clients.bob, picker => picker.onRoll('#00f'))
+    // The rolls land, and ann (the finalizer) sends bob's win...
+    await act(async () => server.flush())
+    expect(server.pending).toBe(1)
+
+    // ...as a manager picks ann by hand (what Choose Facilitator does).
+    act(() => {
+      clients.ann.actions?.endRoll('ann')
+    })
+    await settle(server)
+
+    expect(sessionOf(clients.bob)).toMatchObject({
+      winnerId: 'ann',
+      endedAt: expect.any(Number),
+    })
+    expect(clients.ann.updateBoardControls).not.toHaveBeenCalled()
+  })
+
   it('leaves a roll that was already stale on arrival alone', async () => {
     const { server, clients } = await setup()
     const longAgo = Date.now() - STALE_SESSION_MS - 1

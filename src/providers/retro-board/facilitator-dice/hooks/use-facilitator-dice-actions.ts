@@ -33,7 +33,24 @@ import {
 import { useBoardControlsActions } from '@/providers/retro-board/controls'
 import { useViewingMembers } from '@/providers/viewing-members'
 import { reportIssue } from '@/utils/telemetry'
-import type { ParticipantEntry, PickerTarget } from '../types'
+import type {
+  FacilitatorDiceContextValue,
+  ParticipantEntry,
+  PickerTarget,
+} from '../types'
+
+/**
+ * This client is no longer ending `sessionId`, so its finalizer may write the
+ * roll's outcome after all (unless it has since gone on to end another roll).
+ */
+function stopEnding(
+  endingSessionRef: FacilitatorDiceContextValue['endingSessionRef'],
+  sessionId: string,
+) {
+  if (endingSessionRef.current === sessionId) {
+    endingSessionRef.current = undefined
+  }
+}
 
 /**
  * Everything this client writes to the shared roll. Writes read the roll as it
@@ -223,6 +240,7 @@ export function useFacilitatorDiceActions() {
         return true
       })
       if (!result.delivered) {
+        stopEnding(endingSessionRef, session.sessionId)
         reportIssue('dice_write_failed', { write: 'end' })
         return
       }
