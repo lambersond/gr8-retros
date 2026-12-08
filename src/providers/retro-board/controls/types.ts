@@ -18,6 +18,12 @@ export type RetroBoardControls = {
     mode: VotingMode
     limit: number
     results: Record<string, string[]>
+    /**
+     * New each time the vote submissions start over (opened, reset, guided
+     * phase change), so a late automatic action can tell its round is over.
+     * Unset on boards whose submissions haven't started over since it existed.
+     */
+    roundId?: string
   }
   facilitatorMode: {
     isActive: boolean

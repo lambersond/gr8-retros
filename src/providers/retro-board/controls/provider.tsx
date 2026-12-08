@@ -128,6 +128,7 @@ export function RetroBoardControlsProvider({
     submitVotes,
   } = useVoting({
     state: boardControls.voting.state,
+    roundId: boardControls.voting.roundId,
     mode: boardControls.voting.mode,
     limit: boardControls.voting.limit,
     submitted: getVoteSubmission(voteSubmissions, userId),

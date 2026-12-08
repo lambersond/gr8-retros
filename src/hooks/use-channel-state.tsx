@@ -179,12 +179,15 @@ export function useBoardControlsLiveMap({
 
   // Writes the board controls and starts an empty set of vote submissions in
   // ONE message, so everyone sees the round change at once. A vote cast just
-  // before it lands on the replaced map, where nobody reads it any more.
+  // before it lands on the replaced map, where nobody reads it any more. The
+  // new voting.roundId names the new map, so a retry still on its way from
+  // the previous round can tell that its round is over.
   const updateBoardControlsAndResetVotes = useCallback(
     (updates: Partial<RetroBoardControls>) => {
       if (!root) return Promise.resolve()
       const write = toWritePromise(() => {
         const next = { ...readBoardControls(root), ...updates }
+        next.voting = { ...next.voting, roundId: crypto.randomUUID() }
         return root.batch(context => {
           context.set(BOARD_CONTROLS_KEY, next)
           context.set(VOTE_SUBMISSIONS_KEY, createLiveMap())

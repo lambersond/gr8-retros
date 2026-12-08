@@ -91,6 +91,9 @@ function Capture({ tab }: Readonly<{ tab: Partial<Tab> }>) {
   return <></>
 }
 
+// The retry of a rejected cast waits 300–800 ms.
+const RETRY_WAIT_MS = 800
+
 async function deliver(server: FakeLiveObjectsServer) {
   await act(async () => server.flush())
 }
@@ -137,6 +140,8 @@ async function cast(tab: Tab, ...cardIds: string[]) {
 }
 
 describe('voting through the board controls provider', () => {
+  afterEach(() => jest.useRealTimers())
+
   it('records votes cast in the same round trip and shows them in every tab', async () => {
     const { server, lead, ann, annElsewhere, bob } = await boardWithOpenVote()
 
@@ -160,12 +165,14 @@ describe('voting through the board controls provider', () => {
 
   it('offers to cast again when the cast fails twice', async () => {
     const { server, ann } = await boardWithOpenVote()
+    jest.useFakeTimers()
     server.failNextWrite()
     server.failNextWrite()
 
     const casting = cast(ann, 'card-1')
     await deliver(server) // first attempt rejected
-    await waitFor(() => expect(server.pending).toBe(1))
+    await act(() => jest.advanceTimersByTimeAsync(RETRY_WAIT_MS))
+    expect(server.pending).toBe(1)
     await deliver(server) // the retry is rejected too
     await act(() => casting)
 
@@ -177,6 +184,27 @@ describe('voting through the board controls provider', () => {
     await act(() => again)
 
     expect(ann.state.hasVoted).toBe(true)
+    expect(ann.state.voteSubmitFailed).toBe(false)
+  })
+
+  it('does not retry a rejected cast into the round that replaced it', async () => {
+    const { server, lead, ann } = await boardWithOpenVote()
+    jest.useFakeTimers()
+    server.failNextWrite()
+
+    const casting = cast(ann, 'card-1')
+    act(() => lead.actions.resetVoting())
+    act(() => lead.actions.openVoting())
+    // Ann's cast is rejected once the vote has been reset and reopened.
+    await deliver(server)
+    await act(() => jest.advanceTimersByTimeAsync(RETRY_WAIT_MS))
+    await deliver(server)
+    await act(() => casting)
+
+    expect(lead.state.boardControls.voting.state).toBe(VotingState.OPEN)
+    expect(lead.state.voteSubmissions).toEqual({})
+    expect(ann.state.hasVoted).toBe(false)
+    expect(ann.state.votes).toEqual([])
     expect(ann.state.voteSubmitFailed).toBe(false)
   })
 })

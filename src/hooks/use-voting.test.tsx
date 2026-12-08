@@ -7,9 +7,13 @@ jest.mock('@/utils/telemetry', () => ({ reportIssue: jest.fn() }))
 
 type Props = Parameters<typeof useVoting>[0]
 
+// The retry waits 300–800 ms.
+const RETRY_WAIT_MS = { min: 300, max: 800 }
+
 function setup(overrides: Partial<Props> = {}) {
   const props: Props = {
     state: VotingState.OPEN,
+    roundId: 'round-1',
     mode: VotingMode.MULTI,
     limit: 3,
     submitted: undefined,
@@ -22,10 +26,26 @@ function setup(overrides: Partial<Props> = {}) {
   const pick = (...ids: string[]) => {
     for (const id of ids) act(() => view.result.current.addMyVote(id))
   }
-  return { ...view, props, pick }
+  /** Starts casting; settle with `finish`, which waits out any retry. */
+  const startCast = () => {
+    let submitting!: Promise<void>
+    act(() => {
+      submitting = view.result.current.submitVotes()
+    })
+    return {
+      finish: async () => {
+        await act(() => jest.advanceTimersByTimeAsync(RETRY_WAIT_MS.max))
+        await act(() => submitting)
+      },
+    }
+  }
+  return { ...view, props, pick, startCast }
 }
 
 describe('hooks/use-voting', () => {
+  beforeEach(() => jest.useFakeTimers())
+  afterEach(() => jest.useRealTimers())
+
   it.each([
     ['nothing is recorded', undefined, false, ['card-1']],
     ['an empty submission is recorded', [], true, []],
@@ -68,15 +88,18 @@ describe('hooks/use-voting', () => {
     expect(onSubmit).toHaveBeenCalledWith(['card-1'])
   })
 
-  it('retries a rejected cast once', async () => {
+  it('retries a rejected cast once, 300–800 ms later', async () => {
     const onSubmit = jest
       .fn()
       .mockRejectedValueOnce(new Error('offline'))
       .mockImplementationOnce(async () => {})
-    const { result, pick } = setup({ onSubmit })
+    const { result, pick, startCast } = setup({ onSubmit })
     pick('card-1', 'card-1')
 
-    await act(() => result.current.submitVotes())
+    const casting = startCast()
+    await act(() => jest.advanceTimersByTimeAsync(RETRY_WAIT_MS.min - 1))
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    await casting.finish()
 
     expect(onSubmit).toHaveBeenCalledTimes(2)
     expect(onSubmit).toHaveBeenLastCalledWith(['card-1', 'card-1'])
@@ -89,10 +112,10 @@ describe('hooks/use-voting', () => {
 
   it('gives up after the retry and lets the user cast again', async () => {
     const onSubmit = jest.fn().mockRejectedValue(new Error('offline'))
-    const { result, pick } = setup({ onSubmit })
+    const { result, pick, startCast } = setup({ onSubmit })
     pick('card-1')
 
-    await act(() => result.current.submitVotes())
+    await startCast().finish()
 
     expect(onSubmit).toHaveBeenCalledTimes(2)
     expect(result.current.submitFailed).toBe(true)
@@ -103,16 +126,52 @@ describe('hooks/use-voting', () => {
     })
   })
 
-  it('drops the picks and a failed cast once the vote stops being open', async () => {
-    const onSubmit = jest.fn().mockRejectedValue(new Error('offline'))
-    const { result, rerender, props, pick } = setup({ onSubmit })
-    pick('card-1')
-    await act(() => result.current.submitVotes())
+  it.each([
+    [
+      'the vote closes and reopens',
+      [{ state: VotingState.CLOSED }, { state: VotingState.OPEN }],
+    ],
+    [
+      'the submissions start over while it stays open',
+      [{ roundId: 'round-2' }],
+    ],
+  ])(
+    'drops the picks and a failed cast once %s',
+    async (_, rounds: Partial<Props>[]) => {
+      const onSubmit = jest.fn().mockRejectedValue(new Error('offline'))
+      const { result, rerender, props, pick, startCast } = setup({ onSubmit })
+      pick('card-1')
+      await startCast().finish()
 
-    rerender({ ...props, onSubmit, state: VotingState.CLOSED })
-    rerender({ ...props, onSubmit, state: VotingState.OPEN })
+      for (const round of rounds) rerender({ ...props, onSubmit, ...round })
 
-    expect(result.current.votes).toEqual([])
-    expect(result.current.submitFailed).toBe(false)
-  })
+      expect(result.current.votes).toEqual([])
+      expect(result.current.submitFailed).toBe(false)
+    },
+  )
+
+  it.each([
+    ['the vote closed', { state: VotingState.CLOSED }],
+    [
+      'it was reset and reopened',
+      { state: VotingState.OPEN, roundId: 'round-2' },
+    ],
+  ])(
+    'does not retry a rejected cast once %s in the meantime',
+    async (_, nextRound: Partial<Props>) => {
+      const onSubmit = jest.fn().mockRejectedValue(new Error('offline'))
+      const { result, rerender, props, pick, startCast } = setup({ onSubmit })
+      pick('card-1')
+
+      const casting = startCast()
+      await act(() => jest.advanceTimersByTimeAsync(0)) // first attempt fails
+      rerender({ ...props, onSubmit, ...nextRound })
+      await casting.finish()
+
+      expect(onSubmit).toHaveBeenCalledTimes(1)
+      expect(reportIssue).toHaveBeenCalledTimes(1)
+      expect(result.current.submitFailed).toBe(false)
+      expect(result.current.isSubmitting).toBe(false)
+    },
+  )
 })
