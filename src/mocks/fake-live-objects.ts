@@ -9,6 +9,8 @@
  *   value that is replaced as a whole (last delivered write wins).
  * - Paths are resolved when an operation is called, so a write through a path
  *   whose map was replaced in the meantime lands on the orphaned old map.
+ * - A write can be applied and still reject for its sender (Ably: the ACK is
+ *   lost and the connection goes suspended): see `applyButRejectNext`.
  *
  * Use with: jest.mock('@/utils/live-objects', () => ({ createLiveMap: fakeCreateLiveMap }))
  */
@@ -32,9 +34,12 @@ type Op =
   | { kind: 'remove'; mapId: string; key: string }
 type Message = {
   ops: Op[]
+  from: FakeLiveObjectsClient
   resolve: () => void
   reject: (error: Error) => void
 }
+/** How the next queued message goes wrong; `applied` still delivers it. */
+type Fault = { error: Error; applied: boolean }
 
 const ROOT_ID = 'root'
 /** Deep-copies a JSON value the way Ably stores it (undefined fields dropped). */
@@ -63,7 +68,9 @@ export class FakeLiveObjectsServer {
   readonly clients: FakeLiveObjectsClient[] = []
   private queue: Message[] = []
   private nextObjectId = 1
-  private failures: Error[] = []
+  private faults: Fault[] = []
+  /** What each disconnected client missed, in order, until it reconnects. */
+  private missed = new Map<FakeLiveObjectsClient, Op[][]>()
 
   /** Connects a client that starts from the server's current state. */
   connect(): FakeLiveObjectsClient {
@@ -79,16 +86,36 @@ export class FakeLiveObjectsServer {
 
   /** The next queued message is rejected instead of delivered. */
   failNextWrite(error = new Error('Fake Ably rejected the write')) {
-    this.failures.push(error)
+    this.faults.push({ error, applied: false })
+  }
+
+  /**
+   * The next queued message is applied, but its sender loses the connection
+   * before the acknowledgement arrives (Ably: lost ACK, then suspended). Every
+   * other client receives it and the sender's promise rejects. Until
+   * `reconnect(sender)` the sender receives nothing and its writes throw.
+   */
+  applyButRejectNext(
+    error = new Error('Fake Ably: connection suspended before the ACK'),
+  ) {
+    this.faults.push({ error, applied: true })
+  }
+
+  /** Catches a disconnected client up on what it missed, in order (a resync). */
+  reconnect(client: FakeLiveObjectsClient) {
+    const missed = this.missed.get(client) ?? []
+    this.missed.delete(client)
+    for (const ops of missed) client.apply(ops)
   }
 
   get pending() {
     return this.queue.length
   }
 
-  send(ops: Op[]): Promise<void> {
+  send(ops: Op[], from: FakeLiveObjectsClient): Promise<void> {
+    if (this.missed.has(from)) throw new Error('Fake Ably: channel suspended')
     return new Promise((resolve, reject) => {
-      this.queue.push({ ops, resolve, reject })
+      this.queue.push({ ops, from, resolve, reject })
     })
   }
 
@@ -100,13 +127,19 @@ export class FakeLiveObjectsServer {
   flushOne() {
     const message = this.queue.shift()
     if (!message) return
-    const failure = this.failures.shift()
-    if (failure) {
-      message.reject(failure)
-      return
+    const fault = this.faults.shift()
+    if (fault?.applied) this.missed.set(message.from, [])
+    if (!fault || fault.applied) this.deliver(message.ops)
+    if (fault) message.reject(fault.error)
+    else message.resolve()
+  }
+
+  private deliver(ops: Op[]) {
+    for (const client of this.clients) {
+      const missed = this.missed.get(client)
+      if (missed) missed.push(ops)
+      else client.apply(ops)
     }
-    for (const client of this.clients) client.apply(message.ops)
-    message.resolve()
   }
 }
 
@@ -229,11 +262,11 @@ export class FakeLiveObjectsClient {
       get: key => this.pathObject([...path, key]),
       set: (key, value) => {
         const mapId = this.requireMapId(path)
-        return this.server.send(this.setOps(mapId, key, value))
+        return this.server.send(this.setOps(mapId, key, value), this)
       },
       remove: key => {
         const mapId = this.requireMapId(path)
-        return this.server.send([{ kind: 'remove', mapId, key }])
+        return this.server.send([{ kind: 'remove', mapId, key }], this)
       },
       compact: () => this.compactAt(path),
       subscribe: (listener): LiveSubscription => {
@@ -247,7 +280,7 @@ export class FakeLiveObjectsClient {
       batch: fn => {
         const ops: Op[] = []
         fn(this.batchContext(path, ops))
-        return this.server.send(ops)
+        return this.server.send(ops, this)
       },
     }
   }

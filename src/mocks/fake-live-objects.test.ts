@@ -80,4 +80,35 @@ describe('mocks/fake-live-objects', () => {
     await expect(write).rejects.toThrow('rejected')
     expect(alice.root.get('votes').compact()).toEqual({})
   })
+
+  it('applies a write whose ACK is lost: the sender is rejected and catches up on reconnect', async () => {
+    const { server, alice, bob } = await setup()
+    server.applyButRejectNext()
+
+    const lost = alice.root.get('votes').set('alice', ['c1'])
+    server.flush()
+
+    await expect(lost).rejects.toThrow('suspended')
+    expect(bob.root.get('votes').compact()).toEqual({ alice: ['c1'] })
+    expect(alice.root.get('votes').compact()).toEqual({})
+    // Disconnected: alice can't write and misses what others write...
+    expect(() => alice.root.get('votes').set('alice', ['c2'])).toThrow(
+      'suspended',
+    )
+    const later = bob.root.get('votes').set('bob', ['c3'])
+    server.flush()
+    await later
+    expect(alice.root.get('votes').compact()).toEqual({})
+
+    // ...until she reconnects and gets it all, her own write included.
+    const listener = jest.fn()
+    alice.root.get('votes').subscribe(listener)
+    server.reconnect(alice)
+
+    expect(alice.root.get('votes').compact()).toEqual({
+      alice: ['c1'],
+      bob: ['c3'],
+    })
+    expect(listener).toHaveBeenCalled()
+  })
 })
