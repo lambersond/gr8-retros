@@ -1,4 +1,4 @@
-import { getVoteSubmission, tallyVotes } from './utils'
+import { clampVotingLimit, getVoteSubmission, tallyVotes } from './utils'
 
 describe('providers/retro-board/controls/utils', () => {
   describe('tallyVotes', () => {
@@ -29,6 +29,22 @@ describe('providers/retro-board/controls/utils', () => {
       ['nothing for an inherited key', 'toString', {}, undefined],
     ])('returns %s', (_, userId, submissions, expected) => {
       expect(getVoteSubmission(submissions, userId)).toEqual(expected)
+    })
+  })
+
+  describe('clampVotingLimit', () => {
+    it.each([
+      [3, 3],
+      [1, 1],
+      [100, 100],
+      [0, 1],
+      [-4, 1],
+      [101, 100],
+      [2.6, 3],
+      [Number.NaN, 1],
+      [Number.POSITIVE_INFINITY, 100],
+    ])('turns %p into %p', (limit, expected) => {
+      expect(clampVotingLimit(limit)).toBe(expected)
     })
   })
 })

@@ -14,7 +14,12 @@ import {
   RetroBoardControlsStateStoreContext,
 } from './context'
 import { createStore } from './store'
-import { elapsedSeconds, getVoteSubmission, tallyVotes } from './utils'
+import {
+  clampVotingLimit,
+  elapsedSeconds,
+  getVoteSubmission,
+  tallyVotes,
+} from './utils'
 import { GuidedPhase, VotingMode, VotingState } from '@/enums'
 import { useAuth } from '@/hooks/use-auth'
 import { useBoardControlsLiveMap } from '@/hooks/use-channel-state'
@@ -485,7 +490,7 @@ export function RetroBoardControlsProvider({
 
   const setVotingLimit = useCallback(
     (limit: number) => {
-      patchVoting({ limit })
+      patchVoting({ limit: clampVotingLimit(limit) })
     },
     [patchVoting],
   )

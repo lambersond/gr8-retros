@@ -1,3 +1,4 @@
+import { MAX_VOTING_LIMIT, MIN_VOTING_LIMIT } from './constants'
 import type { VoteSubmissions } from './types'
 
 export function elapsedSeconds(startedAt?: number) {
@@ -25,4 +26,14 @@ export function getVoteSubmission(
   userId: string,
 ): string[] | undefined {
   return Object.hasOwn(submissions, userId) ? submissions[userId] : undefined
+}
+
+// Keeps the votes-per-person allowance a whole number within the supported
+// range, whatever was typed or stored before the range existed.
+export function clampVotingLimit(limit: number) {
+  if (Number.isNaN(limit)) return MIN_VOTING_LIMIT
+  return Math.min(
+    MAX_VOTING_LIMIT,
+    Math.max(MIN_VOTING_LIMIT, Math.round(limit)),
+  )
 }

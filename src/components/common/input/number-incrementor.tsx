@@ -3,10 +3,15 @@
 import { useState } from 'react'
 import type { NumberIncrementorProps } from './types'
 
+const STEP_BUTTON =
+  'size-8 flex items-center justify-center bg-tertiary border-none cursor-pointer text-text-secondary text-base font-medium transition-all duration-200 select-none hover:bg-paper hover:text-text-primary active:bg-text-secondary active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed disabled:bg-tertiary disabled:text-text-secondary disabled:hover:bg-tertiary disabled:hover:text-text-secondary'
+
 export function NumberIncrementor({
   defaultValue = 0,
   value: controlledValue,
   onChange,
+  min = Number.NEGATIVE_INFINITY,
+  max = Number.POSITIVE_INFINITY,
 }: Readonly<NumberIncrementorProps>) {
   const [internalValue, setInternalValue] = useState(defaultValue)
 
@@ -14,8 +19,9 @@ export function NumberIncrementor({
   const value = isControlled ? controlledValue : internalValue
 
   const updateValue = (next: number) => {
-    if (!isControlled) setInternalValue(next)
-    onChange?.(next)
+    const bounded = Math.min(max, Math.max(min, next))
+    if (!isControlled) setInternalValue(bounded)
+    onChange?.(bounded)
   }
 
   const handleDecrement = () => updateValue(value - 1)
@@ -34,19 +40,19 @@ export function NumberIncrementor({
         focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/10'
     >
       <button
+        type='button'
+        aria-label='Decrease'
         onClick={handleDecrement}
-        className='size-8 flex items-center justify-center bg-tertiary border-none
-          cursor-pointer text-text-secondary text-base font-medium transition-all
-          duration-200 select-none hover:bg-paper hover:text-text-primary
-          active:bg-text-secondary active:scale-95
-          disabled:opacity-40 disabled:cursor-not-allowed disabled:bg-tertiary
-          disabled:text-text-secondary disabled:hover:bg-tertiary disabled:hover:text-text-secondary'
+        disabled={value <= min}
+        className={STEP_BUTTON}
       >
         -
       </button>
       <input
         type='number'
         value={value}
+        min={Number.isFinite(min) ? min : undefined}
+        max={Number.isFinite(max) ? max : undefined}
         className='
           w-8 h-8 border-none text-center text-sm text-text-primary bg-paper
           outline-none font-medium
@@ -57,13 +63,11 @@ export function NumberIncrementor({
         onChange={handleInputChange}
       />
       <button
+        type='button'
+        aria-label='Increase'
         onClick={handleIncrement}
-        className='size-8 flex items-center justify-center bg-tertiary border-none
-          cursor-pointer text-text-secondary text-base font-medium transition-all
-          duration-200 select-none hover:bg-paper hover:text-text-primary
-          active:bg-text-secondary active:scale-95
-          disabled:opacity-40 disabled:cursor-not-allowed disabled:bg-tertiary
-          disabled:text-text-secondary disabled:hover:bg-tertiary disabled:hover:text-text-secondary'
+        disabled={value >= max}
+        className={STEP_BUTTON}
       >
         +
       </button>
