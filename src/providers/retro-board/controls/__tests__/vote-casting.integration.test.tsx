@@ -3,6 +3,7 @@ import { RetroBoardControlsProvider } from '../provider'
 import { useBoardControlsActions, useBoardControlsState } from '../selectors'
 import { VotingState } from '@/enums'
 import { FakeLiveObjectsServer } from '@/mocks/fake-live-objects'
+import { reportIssue } from '@/utils/telemetry'
 import type {
   RetroBoardControlsActions,
   RetroBoardControlsState,
@@ -206,5 +207,32 @@ describe('voting through the board controls provider', () => {
     expect(ann.state.hasVoted).toBe(false)
     expect(ann.state.votes).toEqual([])
     expect(ann.state.voteSubmitFailed).toBe(false)
+  })
+
+  it('does not retry a rejected cast into a new round that has arrived but not rendered yet', async () => {
+    const { server, lead, ann } = await boardWithOpenVote()
+    const castRound = ann.state.boardControls.voting.roundId
+    jest.useFakeTimers()
+    server.failNextWrite()
+
+    const casting = cast(ann, 'card-1')
+    act(() => lead.actions.resetVoting())
+    act(() => lead.actions.openVoting())
+    // Nothing re-renders until this act ends: Ann's cast is rejected and the
+    // reset + reopen reach her board, then the retry fires.
+    await act(async () => {
+      server.flush()
+      await jest.advanceTimersByTimeAsync(RETRY_WAIT_MS)
+      expect(ann.state.boardControls.voting.roundId).toBe(castRound)
+    })
+    await deliver(server)
+    await act(() => casting)
+
+    expect(lead.state.boardControls.voting.roundId).not.toBe(castRound)
+    expect(lead.state.voteSubmissions).toEqual({})
+    expect(ann.state.voteSubmitFailed).toBe(false)
+    expect(reportIssue).not.toHaveBeenCalledWith('vote_submit_failed', {
+      attempt: 2,
+    })
   })
 })

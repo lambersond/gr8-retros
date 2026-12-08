@@ -112,7 +112,8 @@ export function RetroBoardControlsProvider({
   }, [boardControls, voteSubmissions, canDiscuss])
 
   const handleVoteSubmit = useCallback(
-    (picks: string[]) => setVoteSubmission(userId, picks),
+    (picks: string[], roundId: string | undefined) =>
+      setVoteSubmission(userId, picks, roundId),
     [setVoteSubmission, userId],
   )
 

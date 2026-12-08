@@ -17,7 +17,7 @@ function setup(overrides: Partial<Props> = {}) {
     mode: VotingMode.MULTI,
     limit: 3,
     submitted: undefined,
-    onSubmit: jest.fn(async () => {}),
+    onSubmit: jest.fn(async () => true),
     ...overrides,
   }
   const view = renderHook((current: Props) => useVoting(current), {
@@ -65,9 +65,9 @@ describe('hooks/use-voting', () => {
   )
 
   it('blocks picks while the cast is on its way', async () => {
-    const cast: { finish?: () => void } = {}
+    const cast: { finish?: (recorded: boolean) => void } = {}
     const onSubmit = jest.fn(
-      () => new Promise<void>(resolve => (cast.finish = resolve)),
+      () => new Promise<boolean>(resolve => (cast.finish = resolve)),
     )
     const { result, pick } = setup({ onSubmit })
     pick('card-1')
@@ -81,18 +81,18 @@ describe('hooks/use-voting', () => {
     expect(result.current.isSubmitting).toBe(true)
     expect(result.current.votes).toEqual(['card-1'])
     await act(async () => {
-      cast.finish?.()
+      cast.finish?.(true)
       await submitting
     })
     expect(result.current.isSubmitting).toBe(false)
-    expect(onSubmit).toHaveBeenCalledWith(['card-1'])
+    expect(onSubmit).toHaveBeenCalledWith(['card-1'], 'round-1')
   })
 
   it('retries a rejected cast once, 300–800 ms later', async () => {
     const onSubmit = jest
       .fn()
       .mockRejectedValueOnce(new Error('offline'))
-      .mockImplementationOnce(async () => {})
+      .mockResolvedValueOnce(true)
     const { result, pick, startCast } = setup({ onSubmit })
     pick('card-1', 'card-1')
 
@@ -102,12 +102,27 @@ describe('hooks/use-voting', () => {
     await casting.finish()
 
     expect(onSubmit).toHaveBeenCalledTimes(2)
-    expect(onSubmit).toHaveBeenLastCalledWith(['card-1', 'card-1'])
+    expect(onSubmit).toHaveBeenLastCalledWith(['card-1', 'card-1'], 'round-1')
     expect(result.current.submitFailed).toBe(false)
     expect(reportIssue).toHaveBeenCalledTimes(1)
     expect(reportIssue).toHaveBeenCalledWith('vote_submit_failed', {
       attempt: 1,
     })
+  })
+
+  it('neither retries nor flags a cast whose round the shared state has left', async () => {
+    // The write found the shared round already past 'round-1' (not yet
+    // rendered here) and wrote nothing.
+    const onSubmit = jest.fn(async () => false)
+    const { result, pick, startCast } = setup({ onSubmit })
+    pick('card-1')
+
+    await startCast().finish()
+
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    expect(reportIssue).not.toHaveBeenCalled()
+    expect(result.current.submitFailed).toBe(false)
+    expect(result.current.isSubmitting).toBe(false)
   })
 
   it('gives up after the retry and lets the user cast again', async () => {

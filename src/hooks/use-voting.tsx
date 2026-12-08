@@ -12,27 +12,28 @@ const waitBeforeRetry = () =>
     setTimeout(resolve, RETRY_MIN_DELAY_MS + Math.random() * RETRY_JITTER_MS)
   })
 
-// One attempt at the write; reports it when it's rejected.
-async function attemptWrite(write: () => Promise<void>, attempt: number) {
+// One attempt at the write: 'recorded'; 'skipped' when the write found its
+// round already over and wrote nothing; or 'rejected', which is reported.
+async function attemptWrite(write: () => Promise<boolean>, attempt: number) {
   try {
-    await write()
-    return true
+    return (await write()) ? 'recorded' : 'skipped'
   } catch {
     reportIssue('vote_submit_failed', { attempt })
-    return false
+    return 'rejected'
   }
 }
 
-// Tries the write once more when it's rejected (e.g. a dropped connection or
-// a rate limit), after a short wait and only if `isStillCurrent()` holds by
-// then. Resolves whether it got through.
+// Tries a rejected write once more (e.g. after a dropped connection or a rate
+// limit), after a short wait and only if `isStillCurrent()` holds by then.
+// Resolves how the write ended.
 async function writeWithRetry(
-  write: () => Promise<void>,
+  write: () => Promise<boolean>,
   isStillCurrent: () => boolean,
 ) {
-  if (await attemptWrite(write, 1)) return true
+  const outcome = await attemptWrite(write, 1)
+  if (outcome !== 'rejected') return outcome
   await waitBeforeRetry()
-  return isStillCurrent() && attemptWrite(write, 2)
+  return isStillCurrent() ? attemptWrite(write, 2) : 'skipped'
 }
 
 /**
@@ -55,7 +56,12 @@ export function useVoting({
   limit: number
   /** What the shared state holds for this user; undefined until they cast. */
   submitted: string[] | undefined
-  onSubmit: (votes: string[]) => Promise<void>
+  /**
+   * Writes the votes into the submissions of `roundId`, the round they were
+   * cast in. Resolves false, writing nothing, when the shared state has
+   * already moved on to another round.
+   */
+  onSubmit: (votes: string[], roundId: string | undefined) => Promise<boolean>
 }>) {
   const [picks, setPicks] = useState<string[]>([])
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -112,6 +118,8 @@ export function useVoting({
 
   // The cast belongs to the round it was made in: once that round is over,
   // neither the retry nor a "not recorded" notice may land in the next one.
+  // The rendered round can lag behind the shared state, so the write checks
+  // the round as well (see onSubmit).
   const submitVotes = useCallback(async () => {
     if (!canVote) return
     const isCastRound = () =>
@@ -119,9 +127,12 @@ export function useVoting({
       latestRoundRef.current.roundId === roundId
     setIsSubmitting(true)
     setSubmitFailed(false)
-    const recorded = await writeWithRetry(() => onSubmit(picks), isCastRound)
+    const outcome = await writeWithRetry(
+      () => onSubmit(picks, roundId),
+      isCastRound,
+    )
     setIsSubmitting(false)
-    setSubmitFailed(!recorded && isCastRound())
+    setSubmitFailed(outcome === 'rejected' && isCastRound())
   }, [canVote, roundId, picks, onSubmit])
 
   return {

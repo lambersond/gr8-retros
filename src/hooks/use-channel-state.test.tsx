@@ -64,6 +64,9 @@ const voting = (board: { current: Board }, state: VotingState) => ({
   voting: { ...board.current.boardControls.voting, state },
 })
 
+const roundOf = (board: { current: Board }) =>
+  board.current.boardControls.voting.roundId
+
 async function openBoardWithVote() {
   const server = new FakeLiveObjectsServer()
   const facilitator = await connect(server)
@@ -134,8 +137,8 @@ describe('hooks/use-channel-state', () => {
     const { server, facilitator, ann, bob } = await openBoardWithVote()
 
     const writes = [
-      ann.current.setVoteSubmission('ann', ['card-1', 'card-1']),
-      bob.current.setVoteSubmission('bob', []),
+      ann.current.setVoteSubmission('ann', ['card-1', 'card-1'], roundOf(ann)),
+      bob.current.setVoteSubmission('bob', [], roundOf(bob)),
       facilitator.current.updateBoardControls({
         music: { shouldPlay: true, isPlaying: true, trackId: 'lofi' },
       }),
@@ -163,7 +166,11 @@ describe('hooks/use-channel-state', () => {
         results: {},
       },
     })
-    const lateVote = bob.current.setVoteSubmission('bob', ['card-2'])
+    const lateVote = bob.current.setVoteSubmission(
+      'bob',
+      ['card-2'],
+      roundOf(bob),
+    )
     await deliver(server)
     await Promise.all([close, lateVote])
 
@@ -178,12 +185,16 @@ describe('hooks/use-channel-state', () => {
     'starts the next round empty when a vote is sent just %s the reset',
     async (_, voteFirst) => {
       const { server, facilitator, ann, bob } = await openBoardWithVote()
-      const cast = ann.current.setVoteSubmission('ann', ['card-1'])
+      const cast = ann.current.setVoteSubmission(
+        'ann',
+        ['card-1'],
+        roundOf(ann),
+      )
       await deliver(server)
       await cast
 
       const send = [
-        () => bob.current.setVoteSubmission('bob', ['card-2']),
+        () => bob.current.setVoteSubmission('bob', ['card-2'], roundOf(bob)),
         () =>
           facilitator.current.updateBoardControlsAndResetVotes(
             voting(facilitator, VotingState.IDLE),
@@ -201,6 +212,25 @@ describe('hooks/use-channel-state', () => {
       }
     },
   )
+
+  it('writes a vote only while its round is still the shared one', async () => {
+    const { server, facilitator, ann, bob } = await openBoardWithVote()
+    const previousRound = roundOf(ann)
+    const reopening = facilitator.current.updateBoardControlsAndResetVotes(
+      voting(facilitator, VotingState.OPEN),
+    )
+    await deliver(server)
+    await reopening
+
+    const writes = [
+      ann.current.setVoteSubmission('ann', ['card-1'], previousRound),
+      bob.current.setVoteSubmission('bob', ['card-2'], roundOf(bob)),
+    ]
+    await deliver(server)
+
+    await expect(Promise.all(writes)).resolves.toEqual([false, true])
+    expect(facilitator.current.voteSubmissions).toEqual({ bob: ['card-2'] })
+  })
 
   describe('when Ably refuses writes synchronously (channel detached)', () => {
     const detached = Object.assign(new Error('Channel is detached'), {
@@ -273,7 +303,7 @@ describe('hooks/use-channel-state', () => {
     it.each([
       [
         'setVoteSubmission',
-        (board: Board) => board.setVoteSubmission('ann', []),
+        (board: Board) => board.setVoteSubmission('ann', [], undefined),
       ],
       [
         'removeVoteSubmission',
@@ -282,7 +312,7 @@ describe('hooks/use-channel-state', () => {
     ])('%s hands back a rejection instead of throwing', async (_, write) => {
       const board = await openDetachedBoard()
 
-      let written!: Promise<void>
+      let written!: Promise<unknown>
       expect(() => {
         written = write(board.current)
       }).not.toThrow()

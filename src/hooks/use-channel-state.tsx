@@ -200,11 +200,18 @@ export function useBoardControlsLiveMap({
   )
 
   // A person's vote only ever touches their own key: never the voting state,
-  // results or anything else on the board.
+  // results or anything else on the board. It only lands in the round it was
+  // cast in (`roundId`, undefined on boards that never started over): once
+  // the shared voting.roundId has moved on, even if no render has shown it
+  // yet, nothing is written and it resolves false. The round id and the
+  // submissions map are replaced in one batch, so a matching id means the
+  // path below still leads to that round's map.
   const setVoteSubmission = useCallback(
-    async (userId: string, cardIds: string[]) => {
+    async (userId: string, cardIds: string[], roundId: string | undefined) => {
       if (!root) throw new Error('Board controls have not loaded yet')
+      if (readBoardControls(root).voting.roundId !== roundId) return false
       await root.get(VOTE_SUBMISSIONS_KEY).set(userId, cardIds)
+      return true
     },
     [root],
   )
