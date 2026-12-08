@@ -1,13 +1,13 @@
 'use client'
 
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useRef } from 'react'
 import { FacilitatorDiceContext } from './context'
 import { DiceGameLog } from './dice-game-log'
 import { DiceRollEffects } from './dice-roll-effects'
-import { useDiceSession } from './hooks'
+import { useDiceSession, useUndeliveredWrite } from './hooks'
 import { useBoardId } from '@/hooks/use-board-id'
 import { useLiveObjectsRoot } from '@/hooks/use-live-objects-root'
-import type { OpenPicker, UndeliveredWrite } from './types'
+import type { OpenPicker } from './types'
 
 /**
  * The facilitator roll, shared through the board channel's LiveObjects so
@@ -19,7 +19,9 @@ export function FacilitatorDiceProvider({
   const boardId = useBoardId()
   const { root } = useLiveObjectsRoot(boardId)
   const sessionState = useDiceSession(root)
-  const [undelivered, setUndelivered] = useState<UndeliveredWrite>()
+  const [undelivered, setUndelivered] = useUndeliveredWrite(
+    sessionState.session,
+  )
   const openPickerRef = useRef<OpenPicker>(undefined)
   const myWriteCountRef = useRef(0)
   const endingSessionRef = useRef<string>(undefined)

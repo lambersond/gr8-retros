@@ -175,10 +175,11 @@ async function setup(
 ) {
   const server = new FakeLiveObjectsServer()
   act(() => setPresence(ids, observers))
+  const connections = Object.fromEntries(ids.map(id => [id, server.connect()]))
   const clients = Object.fromEntries(
     ids.map(id => [
       id,
-      createTestClient(id, server.connect(), managers.includes(id)),
+      createTestClient(id, connections[id], managers.includes(id)),
     ]),
   )
   const views = Object.fromEntries(
@@ -188,7 +189,7 @@ async function setup(
     ids.map(id => [id, within(views[id].container)]),
   )
   await settle(server)
-  return { server, clients, logs, views }
+  return { server, clients, logs, views, connections }
 }
 
 /** Writes a roll straight to the board, as another (unrendered) client. */
@@ -658,6 +659,26 @@ describe('facilitator roll across clients', () => {
       log.getByRole('button', { name: 'Roll not delivered — Retry' }),
     ).toBeInTheDocument()
     expect(sessionOf(clients.ann).participants.bob.status).toBe('prompted')
+  })
+
+  it('drops "not delivered" once a roll Ably applied after all shows up', async () => {
+    const { server, clients, logs, connections } = await setup()
+    await startRoll(server, clients.ann)
+
+    // bob's roll is applied, but he loses the ACK and then his connection.
+    server.applyButRejectNext()
+    mockRolls.push(11)
+    answer(clients.bob, picker => picker.onRoll('#0f0'))
+    await settle(server)
+    expect(sessionOf(clients.ann).participants.bob.result).toBe(11)
+    expect(
+      logs.bob.getByRole('button', { name: 'Roll not delivered — Retry' }),
+    ).toBeInTheDocument()
+
+    act(() => server.reconnect(connections.bob))
+    await settle(server)
+
+    expect(logs.bob.queryByText(/not delivered/)).toBeNull()
   })
 
   describe('a retried write never overwrites newer state', () => {

@@ -15,6 +15,7 @@ import {
   getRollSummary,
   getRoundLeader,
   getRoundOutcome,
+  hasWriteLanded,
   isHoldingRound,
   isPickerStillWanted,
   isSessionStale,
@@ -474,6 +475,40 @@ describe('providers/retro-board/facilitator-dice/utils', () => {
       ['a missing entry', undefined, prompted, myRoll, false],
     ])('%s => %s', (_, current, base, next, expected) => {
       expect(canReplaceEntry(current, base, next)).toBe(expected)
+    })
+  })
+
+  describe('hasWriteLanded', () => {
+    const prompted = entry('prompted', { promptedAt: 2 })
+    const myRoll = rolled(7, { promptedAt: 2, resolvedAt: 4 })
+    const write = {
+      sessionId: 'session-1',
+      round: 1,
+      base: prompted,
+      entry: myRoll,
+    }
+
+    it.each([
+      ['my answer is in the roll', session({ me: myRoll }), true],
+      [
+        'it is, marked late',
+        session({ me: { ...myRoll, late: true } }, { endedAt: 3 }),
+        true,
+      ],
+      ['my entry is still the old one', session({ me: prompted }), false],
+      [
+        'another answer is there (another tab)',
+        session({ me: rolled(7, { promptedAt: 2, resolvedAt: 5 }) }),
+        false,
+      ],
+      [
+        'it is in another roll',
+        session({ me: myRoll }, { sessionId: 'session-2' }),
+        false,
+      ],
+      ['there is no roll', undefined, false],
+    ])('%s => %s', (_, value, expected) => {
+      expect(hasWriteLanded(value, 'me', write)).toBe(expected)
     })
   })
 
