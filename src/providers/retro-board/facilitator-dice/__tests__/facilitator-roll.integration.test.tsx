@@ -10,6 +10,7 @@ import {
 import { reportIssue } from '@/utils/telemetry'
 import type { DiceSession } from '../types'
 import type { DiceColorPickerModalProps } from '@/components/modals/dice-color-picker-modal/types'
+import type { LivePath } from '@/types/live-objects'
 
 /*
  * Several people on one board, each with their own client of a fake Ably
@@ -71,11 +72,16 @@ function mockUsePresence() {
     () => presence.members,
   )
 }
-function setPresence(ids: string[]) {
+/** Observers are on the board but not eligible to roll (viewers). */
+function setPresence(ids: string[], observers: string[] = []) {
   presence.members = Object.fromEntries(
     ids.map(id => [
       id,
-      { name: id.toUpperCase(), image: `${id}.png`, role: 'MEMBER' },
+      {
+        name: id.toUpperCase(),
+        image: `${id}.png`,
+        role: observers.includes(id) ? 'VIEWER' : 'MEMBER',
+      },
     ]),
   )
   for (const listener of presence.listeners) listener()
@@ -83,7 +89,7 @@ function setPresence(ids: string[]) {
 
 function createTestClient(
   id: string,
-  fake: FakeLiveObjectsClient,
+  fake: Pick<FakeLiveObjectsClient, 'root' | 'ably'>,
   isManager = false,
 ) {
   const open: Record<string, unknown> = {}
@@ -108,6 +114,26 @@ function createTestClient(
 }
 
 type TestClient = ReturnType<typeof createTestClient>
+
+function refuseWrite(): never {
+  throw new Error('Channel suspended')
+}
+
+/** A root whose channel is suspended: reads work, writes throw right away. */
+function suspendedRoot(root: LivePath): LivePath {
+  return {
+    get: key => suspendedRoot(root.get(key)),
+    compact: () => root.compact(),
+    subscribe: listener => root.subscribe(listener),
+    set: refuseWrite,
+    remove: refuseWrite,
+    batch: refuseWrite,
+  }
+}
+
+const ablyServing = (root: LivePath) => ({
+  channels: { get: () => ({ object: { get: async () => root } }) },
+})
 
 const ClientContext = createContext<TestClient | undefined>(undefined)
 function mockCurrentClient() {
@@ -141,9 +167,13 @@ async function settle(server: FakeLiveObjectsServer) {
   } while (server.pending > 0)
 }
 
-async function setup(ids = ['ann', 'bob'], managers = ['ann']) {
+async function setup(
+  ids = ['ann', 'bob'],
+  managers = ['ann'],
+  observers: string[] = [],
+) {
   const server = new FakeLiveObjectsServer()
-  act(() => setPresence(ids))
+  act(() => setPresence(ids, observers))
   const clients = Object.fromEntries(
     ids.map(id => [
       id,
@@ -375,5 +405,127 @@ describe('facilitator roll across clients', () => {
       result: 15,
     })
     expect(logs.ann.queryByText(/not delivered/)).toBeNull()
+  })
+
+  it('offers a retry when a suspended channel throws on every write', async () => {
+    const { server, clients } = await setup()
+    await startRoll(server, clients.ann)
+    const { root } = server.connect()
+    const suspended = createTestClient('bob', {
+      root,
+      ably: ablyServing(suspendedRoot(root)),
+    })
+    const log = within(renderClient(suspended).container)
+    await settle(server)
+
+    mockRolls.push(11)
+    answer(suspended, picker => picker.onRoll('#0f0'))
+    await settle(server)
+
+    expect(reportIssue).toHaveBeenCalledWith('dice_write_failed', {
+      write: 'rolled',
+    })
+    expect(
+      log.getByRole('button', { name: 'Roll not delivered — Retry' }),
+    ).toBeInTheDocument()
+    expect(sessionOf(clients.ann).participants.bob.status).toBe('prompted')
+  })
+
+  describe('a retried write never overwrites newer state', () => {
+    it("drops a refused 'prompted' once a later roll is on its way", async () => {
+      // ann runs the roll without rolling, so only bob's writes queue.
+      const { server, clients, logs } = await setup(
+        ['ann', 'bob'],
+        ['ann'],
+        ['ann'],
+      )
+      act(() => {
+        clients.ann.actions?.startRoll()
+      })
+      // The roll lands and bob's 'prompted' is queued; he rolls before it lands.
+      await act(async () => server.flushOne())
+      mockRolls.push(17)
+      answer(clients.bob, picker => picker.onRoll('#00f'))
+      expect(server.pending).toBe(2)
+
+      // 'prompted' is refused (and retried) before the roll lands.
+      server.failNextWrite()
+      await act(async () => server.flushOne())
+      await settle(server)
+
+      expect(sessionOf(clients.ann)).toMatchObject({
+        winnerId: 'bob',
+        participants: { bob: { status: 'rolled', result: 17 } },
+      })
+      expect(logs.ann.queryByText('Choosing…')).toBeNull()
+    })
+
+    it('does not let Retry overwrite a roll made in another tab', async () => {
+      const { server, clients, logs } = await setup()
+      await startRoll(server, clients.ann)
+      const otherTab = createTestClient('bob', server.connect())
+      renderClient(otherTab)
+      await settle(server)
+
+      server.failNextWrite()
+      server.failNextWrite()
+      mockRolls.push(15, 9)
+      answer(clients.bob, picker => picker.onRoll('#f00'))
+      await settle(server)
+      answer(otherTab, picker => picker.onRoll('#00f'))
+      await settle(server)
+
+      fireEvent.click(
+        logs.bob.getByRole('button', { name: 'Roll not delivered — Retry' }),
+      )
+      await settle(server)
+
+      expect(sessionOf(clients.ann).participants.bob).toMatchObject({
+        status: 'rolled',
+        result: 9,
+      })
+      expect(logs.bob.queryByText(/not delivered/)).toBeNull()
+    })
+
+    it("drops the finalizer's refused write once the roll restarted", async () => {
+      const { server, clients } = await setup(['ann', 'bob'], ['ann', 'bob'])
+      await startRoll(server, clients.ann)
+      mockRolls.push(5, 17)
+      answer(clients.ann, picker => picker.onRoll('#f00'))
+      answer(clients.bob, picker => picker.onRoll('#00f'))
+      // The rolls land and ann, the finalizer, queues bob's win.
+      await act(async () => server.flush())
+      expect(server.pending).toBe(1)
+
+      server.failNextWrite()
+      act(() => {
+        clients.bob.actions?.startRoll()
+      })
+      await settle(server)
+
+      const restarted = sessionOf(clients.ann)
+      expect(restarted.initiatorId).toBe('bob')
+      expect(restarted.endedAt).toBeUndefined()
+      expect(clients.ann.updateBoardControls).not.toHaveBeenCalled()
+    })
+
+    it('does not let a refused End Roll end a roll restarted since', async () => {
+      const { server, clients, logs } = await setup(
+        ['ann', 'bob'],
+        ['ann', 'bob'],
+      )
+      await startRoll(server, clients.ann)
+
+      server.failNextWrite()
+      fireEvent.click(logs.ann.getByRole('button', { name: 'End Roll' }))
+      act(() => {
+        clients.bob.actions?.startRoll()
+      })
+      await settle(server)
+
+      const restarted = sessionOf(clients.ann)
+      expect(restarted.initiatorId).toBe('bob')
+      expect(restarted.endedAt).toBeUndefined()
+    })
   })
 })

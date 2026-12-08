@@ -2,9 +2,11 @@ import { LAGGING_AFTER_MS, STALE_SESSION_MS } from './constants'
 import {
   buildRollOff,
   canReopenPicker,
+  canReplaceEntry,
   countUnresolved,
   createSessionSeed,
   describeParticipant,
+  getCurrentFinalizerDuty,
   getFacilitatorCandidates,
   getFinalizerDuty,
   getFinalizerId,
@@ -299,6 +301,31 @@ describe('providers/retro-board/facilitator-dice/utils', () => {
     })
   })
 
+  describe('getCurrentFinalizerDuty (a retry, as the roll is now)', () => {
+    const decided = session({ bob: rolled(4) })
+    const round = { sessionId: 'session-1', round: 1 }
+
+    it.each([
+      [
+        'the duty while the round is unchanged',
+        decided,
+        { kind: 'winner', winnerId: 'bob' },
+      ],
+      [
+        'nothing once restarted',
+        { ...decided, sessionId: 'session-2' },
+        undefined,
+      ],
+      ['nothing once rolled off', { ...decided, round: 2 }, undefined],
+      ['nothing once ended', { ...decided, endedAt: 5 }, undefined],
+      ['nothing once the roll is gone', undefined, undefined],
+    ])('%s', (_, current, expected) => {
+      expect(
+        getCurrentFinalizerDuty(current, round, 'ann', new Set(['ann'])),
+      ).toEqual(expected)
+    })
+  })
+
   it('buildRollOff re-pends the tied in the next round, keeping their results', () => {
     const value = session({
       a: rolled(17, { color: '#f00', promptedAt: 2, resolvedAt: 3 }),
@@ -388,6 +415,31 @@ describe('providers/retro-board/facilitator-dice/utils', () => {
       ['the roll is gone', undefined, false],
     ])('keeps the picker open when %s => %s', (_, value, expected) => {
       expect(isPickerStillWanted(value, 'me', picker)).toBe(expected)
+    })
+  })
+
+  describe('canReplaceEntry', () => {
+    const prompted = entry('prompted', { promptedAt: 2 })
+    const skipped = entry('dnr', { promptedAt: 2, resolvedAt: 3 })
+    const myRoll = rolled(7, { promptedAt: 2, resolvedAt: 4 })
+
+    it.each([
+      ['an unanswered entry, by any write', prompted, skipped, myRoll, true],
+      [
+        'my earlier prompt that landed since',
+        prompted,
+        entry('pending'),
+        myRoll,
+        true,
+      ],
+      ['a roll made since (another tab)', rolled(9), prompted, myRoll, false],
+      ['a skip made since', skipped, prompted, myRoll, false],
+      ['the skip my roll was made from', skipped, skipped, myRoll, true],
+      ['a skip, by an unanswered entry', skipped, skipped, prompted, false],
+      ['a roll, by a stale prompt', myRoll, entry('pending'), prompted, false],
+      ['a missing entry', undefined, prompted, myRoll, false],
+    ])('%s => %s', (_, current, base, next, expected) => {
+      expect(canReplaceEntry(current, base, next)).toBe(expected)
     })
   })
 

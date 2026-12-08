@@ -177,6 +177,23 @@ export function getFinalizerDuty(
     : undefined
 }
 
+/**
+ * The finalizer's duty for the round it set out to write, rebuilt from the
+ * roll as it is now (a retry runs later): nothing once that round has moved on
+ * (restarted, rolled off) or the roll has ended.
+ */
+export function getCurrentFinalizerDuty(
+  current: DiceSession | undefined,
+  round: Pick<DiceSession, 'sessionId' | 'round'>,
+  userId: string,
+  presentIds: ReadonlySet<string>,
+): FinalizerDuty | undefined {
+  if (current?.sessionId !== round.sessionId || current.round !== round.round) {
+    return
+  }
+  return getFinalizerDuty(current, userId, presentIds)
+}
+
 /** The next round, with each tied participant pending again. */
 export function buildRollOff(
   session: DiceSession,
@@ -243,6 +260,32 @@ export function toRolledEntry(
     promptedAt: entry.promptedAt,
     resolvedAt: now,
   }
+}
+
+function isSameAttempt(a: ParticipantEntry, b: ParticipantEntry) {
+  return (
+    a.round === b.round &&
+    a.status === b.status &&
+    a.promptedAt === b.promptedAt &&
+    a.resolvedAt === b.resolvedAt
+  )
+}
+
+/**
+ * My write of `next`, made from my entry as it was then (`base`), may still
+ * replace my entry as it is now (`current`). An unanswered entry (pending,
+ * choosing, dismissed) is mine to update. A rolled or skipped one only gives
+ * way to another answer made from that very entry (rolling after a skip), so
+ * a retried write can't undo a roll or skip made since, say in another tab.
+ */
+export function canReplaceEntry(
+  current: ParticipantEntry | undefined,
+  base: ParticipantEntry,
+  next: ParticipantEntry,
+): boolean {
+  if (!current) return false
+  if (!isResolved(current)) return true
+  return isResolved(next) && isSameAttempt(current, base)
 }
 
 function getOpenRoundEntry(session: DiceSession, userId: string) {

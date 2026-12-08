@@ -107,7 +107,15 @@ export type PickerTarget = { sessionId: string; round: number }
 export type OpenPicker = PickerTarget & { openedAt: number }
 
 /** One of my own resolving writes that Ably refused twice. */
-export type UndeliveredWrite = PickerTarget & { entry: ParticipantEntry }
+export type UndeliveredWrite = PickerTarget & {
+  /** My entry as it was when the write was made. */
+  base: ParticipantEntry
+  entry: ParticipantEntry
+}
+
+/** How a write sent with retries went, and what the write returned. */
+export type WriteResult<T> =
+  { delivered: true; value: T } | { delivered: false }
 
 export type DiceSessionState = {
   session: DiceSession | undefined
@@ -123,4 +131,6 @@ export type FacilitatorDiceContextValue = DiceSessionState & {
   setUndelivered: (write: UndeliveredWrite | undefined) => void
   /** The picker this client has open, if any. */
   openPickerRef: { current: OpenPicker | undefined }
+  /** Counts my own entry writes from this client; a retry yields to a later one. */
+  myWriteCountRef: { current: number }
 }

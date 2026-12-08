@@ -1,6 +1,15 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { writeRollOff, writeSessionEnd, writeWithRetry } from '../live-session'
-import { buildRollOff, getFinalizerDuty } from '../utils'
+import {
+  readDiceSession,
+  writeRollOff,
+  writeSessionEnd,
+  writeWithRetry,
+} from '../live-session'
+import {
+  buildRollOff,
+  getCurrentFinalizerDuty,
+  getFinalizerDuty,
+} from '../utils'
 import { useFacilitatorDice } from './use-facilitator-dice'
 import { useAuth } from '@/hooks/use-auth'
 import { useBoardControlsActions } from '@/providers/retro-board/controls'
@@ -13,6 +22,23 @@ function writeDuty(root: LivePath, session: DiceSession, duty: FinalizerDuty) {
   return duty.kind === 'winner'
     ? writeSessionEnd(root, { endedAt: Date.now(), winnerId: duty.winnerId })
     : writeRollOff(root, buildRollOff(session, duty.tiedIds, Date.now()))
+}
+
+/**
+ * Writes the outcome of `round` as the roll is now, and returns it; nothing
+ * when the round has moved on since (restarted, rolled off, ended).
+ */
+async function writeRoundOutcome(
+  root: LivePath,
+  round: Pick<DiceSession, 'sessionId' | 'round'>,
+  userId: string,
+  presentIds: ReadonlySet<string>,
+): Promise<FinalizerDuty | undefined> {
+  const current = readDiceSession(root)
+  const duty = getCurrentFinalizerDuty(current, round, userId, presentIds)
+  if (!current || !duty) return
+  await writeDuty(root, current, duty)
+  return duty
 }
 
 /**
@@ -46,19 +72,19 @@ export function useDiceRoundFinalizer() {
     finalizedRoundRef.current = roundKey
 
     const finalize = async () => {
-      const delivered = await writeWithRetry(() =>
-        writeDuty(root, session, duty),
+      const result = await writeWithRetry(() =>
+        writeRoundOutcome(root, session, user.id, presentIds),
       )
-      if (!delivered) {
+      if (!result.delivered) {
         // Let the next change to the roll (or presence) try again.
         finalizedRoundRef.current = undefined
         reportIssue('dice_write_failed', { write: duty.kind })
         return
       }
-      if (duty.kind === 'winner') {
-        updateBoardControls({ chosenFacilitatorId: duty.winnerId })
+      if (result.value?.kind === 'winner') {
+        updateBoardControls({ chosenFacilitatorId: result.value.winnerId })
       }
     }
     finalize()
-  }, [root, session, duty, updateBoardControls])
+  }, [root, session, duty, user.id, presentIds, updateBoardControls])
 }

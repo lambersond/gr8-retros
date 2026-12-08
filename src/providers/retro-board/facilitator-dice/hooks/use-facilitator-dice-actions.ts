@@ -9,6 +9,7 @@ import {
 import { rollFacilitatorDie } from '../roll-die'
 import {
   canReopenPicker,
+  canReplaceEntry,
   countUnresolved,
   createSessionSeed,
   getFacilitatorCandidates,
@@ -40,7 +41,7 @@ import type { ParticipantEntry, PickerTarget } from '../types'
  * their own participant entry; starting and ending write the session.
  */
 export function useFacilitatorDiceActions() {
-  const { root, undelivered, setUndelivered, openPickerRef } =
+  const { root, undelivered, setUndelivered, openPickerRef, myWriteCountRef } =
     useFacilitatorDice()
   const { user } = useAuth()
   const { viewingMembers } = useViewingMembers()
@@ -64,21 +65,34 @@ export function useFacilitatorDiceActions() {
     [root, userId],
   )
 
-  /** Sends my entry (retrying once); a roll that has moved on is skipped. */
+  /**
+   * Sends my entry, made from my entry as it was (`base`), retrying once. Each
+   * attempt re-reads the roll and is skipped when it no longer applies: the
+   * roll or round moved on, I wrote again since on this client, or my entry
+   * can't take it any more (a roll or skip landed since).
+   */
   const deliver = useCallback(
-    async (target: PickerTarget, entry: ParticipantEntry) => {
+    async (
+      target: PickerTarget,
+      base: ParticipantEntry,
+      entry: ParticipantEntry,
+    ) => {
       if (!root) return
-      const delivered = await writeWithRetry(async () => {
-        if (readMyEntry(target)) await writeParticipant(root, userId, entry)
+      myWriteCountRef.current += 1
+      const writeNumber = myWriteCountRef.current
+      const isSuperseded = () => myWriteCountRef.current !== writeNumber
+
+      const { delivered } = await writeWithRetry(async () => {
+        if (isSuperseded()) return
+        const current = readMyEntry(target)
+        if (!canReplaceEntry(current, base, entry)) return
+        await writeParticipant(root, userId, entry)
       })
-      if (delivered) {
-        if (isResolved(entry)) setUndelivered(undefined)
-        return
-      }
-      reportIssue('dice_write_failed', { write: entry.status })
-      if (isResolved(entry)) setUndelivered({ ...target, entry })
+      if (!delivered) reportIssue('dice_write_failed', { write: entry.status })
+      if (!isResolved(entry) || isSuperseded()) return
+      setUndelivered(delivered ? undefined : { ...target, base, entry })
     },
-    [root, userId, readMyEntry, setUndelivered],
+    [root, userId, readMyEntry, setUndelivered, myWriteCountRef],
   )
 
   const rollMyDie = useCallback(
@@ -90,6 +104,7 @@ export function useFacilitatorDiceActions() {
       animateRoll(roll.notation, color)
       await deliver(
         target,
+        entry,
         toRolledEntry(entry, { ...roll, color }, Date.now()),
       )
     },
@@ -102,7 +117,7 @@ export function useFacilitatorDiceActions() {
       if (!entry || isResolved(entry)) return
       openPickerRef.current = undefined
       reportIssue('dice_skipped')
-      await deliver(target, toSkippedEntry(entry, Date.now()))
+      await deliver(target, entry, toSkippedEntry(entry, Date.now()))
     },
     [readMyEntry, openPickerRef, deliver],
   )
@@ -113,7 +128,7 @@ export function useFacilitatorDiceActions() {
       if (!entry || isResolved(entry)) return
       openPickerRef.current = undefined
       reportIssue('dice_dismissed')
-      await deliver(target, toDismissedEntry(entry))
+      await deliver(target, entry, toDismissedEntry(entry))
     },
     [readMyEntry, openPickerRef, deliver],
   )
@@ -132,8 +147,9 @@ export function useFacilitatorDiceActions() {
       onSkip: () => skipMyRoll(target),
       onDismiss: () => dismissMyPicker(target),
     })
-    if (entry.status !== 'prompted') {
-      await deliver(target, toPromptedEntry(entry, Date.now()))
+    // Rolling after a skip leaves the skip showing until the roll lands.
+    if (entry.status === 'pending' || entry.status === 'dismissed') {
+      await deliver(target, entry, toPromptedEntry(entry, Date.now()))
     }
   }, [
     root,
@@ -148,9 +164,9 @@ export function useFacilitatorDiceActions() {
 
   const retryUndelivered = useCallback(async () => {
     if (!undelivered) return
-    const { entry, ...target } = undelivered
+    const { base, entry, ...target } = undelivered
     setUndelivered(undefined)
-    await deliver(target, entry)
+    await deliver(target, base, entry)
   }, [undelivered, setUndelivered, deliver])
 
   /** Starts a roll for everyone eligible, replacing any roll on the board. */
@@ -166,7 +182,9 @@ export function useFacilitatorDiceActions() {
         isClaimed,
       ),
     })
-    const delivered = await writeWithRetry(() => writeNewSession(root, seed))
+    const { delivered } = await writeWithRetry(() =>
+      writeNewSession(root, seed),
+    )
     if (!delivered) reportIssue('dice_write_failed', { write: 'start' })
   }, [root, userId, viewingMembers, boardMembers, isClaimed])
 
@@ -187,13 +205,19 @@ export function useFacilitatorDiceActions() {
           : undefined
       const winnerId =
         chosenId === undefined ? getRoundLeader(session) : chosenParticipant
-      const delivered = await writeWithRetry(() =>
-        writeSessionEnd(root, { endedAt: Date.now(), winnerId }),
-      )
-      if (!delivered) {
+      const result = await writeWithRetry(async () => {
+        // A retry must not end a roll started since, nor end one twice.
+        const current = readDiceSession(root)
+        if (current?.sessionId !== session.sessionId) return false
+        if (current.endedAt !== undefined) return false
+        await writeSessionEnd(root, { endedAt: Date.now(), winnerId })
+        return true
+      })
+      if (!result.delivered) {
         reportIssue('dice_write_failed', { write: 'end' })
         return
       }
+      if (!result.value) return
 
       if (chosenId === undefined && winnerId) {
         updateBoardControls({ chosenFacilitatorId: winnerId })

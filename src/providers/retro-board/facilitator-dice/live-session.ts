@@ -5,6 +5,7 @@ import type {
   DiceSessionSeed,
   ParticipantEntry,
   RollOff,
+  WriteResult,
 } from './types'
 import type { LivePath, LiveSubscription } from '@/types/live-objects'
 
@@ -81,17 +82,21 @@ export function writeRollOff(
   })
 }
 
-/** Sends a write, retrying once if Ably refuses it. Resolves to delivered. */
-export async function writeWithRetry(
-  write: () => Promise<void>,
-): Promise<boolean> {
+/**
+ * Runs a write, retrying once if it fails: Ably refused it, or it threw right
+ * away (a suspended or detached channel). Never rejects. Each attempt calls
+ * `write` afresh, so it can re-read the roll and skip a write that no longer
+ * applies; its return value is passed on.
+ */
+export async function writeWithRetry<T>(
+  write: () => Promise<T>,
+): Promise<WriteResult<T>> {
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     try {
-      await write()
-      return true
+      return { delivered: true, value: await write() }
     } catch {
-      // Refused (or no roll to write to): try once more, then give up.
+      // Refused, or not writable right now: try once more, then give up.
     }
   }
-  return false
+  return { delivered: false }
 }
