@@ -6,6 +6,7 @@ import {
   canReopenPicker,
   getParticipantRows,
   getRollSummary,
+  isHoldingRound,
   isSessionUnfinished,
 } from '../utils'
 import { TIMING_TICK_MS } from './constants'
@@ -18,7 +19,9 @@ import type { RowAction } from './types'
 /**
  * What the dice log shows. Everyone sees every participant's status; managers
  * also see timings. Closing the log hides that roll on this client only, and a
- * roll that was already over when this client arrived starts out hidden.
+ * roll that was already over when this client arrived starts out hidden. It
+ * can't be closed while it is my way back to the roll: my answer wasn't
+ * delivered, or I'm holding up the round (say after dismissing my picker).
  */
 export function useDiceGameLog() {
   const { session, isLoaded, isStale, undelivered } = useFacilitatorDice()
@@ -42,8 +45,11 @@ export function useDiceGameLog() {
     session && undelivered?.sessionId === session.sessionId
       ? undelivered
       : undefined
+  const mustStayOpen =
+    !!myUndelivered ||
+    (!!session && !isStale && isHoldingRound(session, user.id))
   const isOpen =
-    !!session && (session.sessionId !== hiddenSessionId || !!myUndelivered)
+    !!session && (session.sessionId !== hiddenSessionId || mustStayOpen)
   const now = useNow(TIMING_TICK_MS, isOpen && isRunning && canManage)
   const presentIds = useMemo(
     () => new Set(Object.keys(viewingMembers)),
@@ -80,6 +86,7 @@ export function useDiceGameLog() {
     showTimings: canManage,
     showEndRoll: canManage && isRunning,
     endRoll: () => endRoll(),
+    canClose: !mustStayOpen,
     close: () => setHiddenSessionId(session.sessionId),
   }
 }

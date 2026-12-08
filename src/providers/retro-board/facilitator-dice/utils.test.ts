@@ -15,6 +15,7 @@ import {
   getRollSummary,
   getRoundLeader,
   getRoundOutcome,
+  isHoldingRound,
   isPickerStillWanted,
   isSessionStale,
   isSessionUnfinished,
@@ -391,6 +392,17 @@ describe('providers/retro-board/facilitator-dice/utils', () => {
         expect(canReopenPicker(value, 'me')).toBe(reopen)
       },
     )
+
+    it.each([
+      ['pending', entry('pending'), {}, true],
+      ['dismissed', entry('dismissed'), {}, true],
+      ['skipped', entry('dnr'), {}, false],
+      ['in an ended roll', entry('dismissed'), { endedAt: 5 }, false],
+      ['out of the roll-off', entry('dismissed'), { round: 2 }, false],
+    ])('holds up the round when %s => %s', (_, mine, overrides, expected) => {
+      const value = session({ me: mine }, overrides)
+      expect(isHoldingRound(value, 'me')).toBe(expected)
+    })
 
     it('never reopens a decided round, such as one everybody skipped', () => {
       const allSkipped = session({ me: entry('dnr'), ann: entry('dnr') })

@@ -21,14 +21,16 @@ export function DiceGameLog() {
         <span className='ml-auto text-xs text-text-secondary tabular-nums'>
           {log.headerNote}
         </span>
-        <button
-          type='button'
-          onClick={log.close}
-          aria-label='Close the facilitator roll'
-          className='cursor-pointer text-text-primary/50 hover:text-text-primary'
-        >
-          <X aria-hidden size={18} />
-        </button>
+        {log.canClose && (
+          <button
+            type='button'
+            onClick={log.close}
+            aria-label='Close the facilitator roll'
+            className='cursor-pointer text-text-primary/50 hover:text-text-primary'
+          >
+            <X aria-hidden size={18} />
+          </button>
+        )}
       </header>
       <div className='flex flex-col gap-2 p-4'>
         <ul className='flex flex-col gap-1'>

@@ -381,6 +381,24 @@ describe('facilitator roll across clients', () => {
     })
   })
 
+  it('keeps the log, and Roll my die, for a participant holding up the round', async () => {
+    const { server, clients, logs } = await setup()
+    await startRoll(server, clients.ann)
+    mockRolls.push(6)
+    answer(clients.ann, picker => picker.onRoll('#f00'))
+    answer(clients.bob, picker => picker.onDismiss())
+    await settle(server)
+
+    const close = { name: 'Close the facilitator roll' }
+    expect(logs.bob.queryByRole('button', close)).toBeNull()
+    expect(
+      logs.bob.getByRole('button', { name: 'Roll my die' }),
+    ).toBeInTheDocument()
+    // ann, who isn't holding anything up, can still close hers.
+    fireEvent.click(logs.ann.getByRole('button', close))
+    expect(logs.ann.queryByText('Facilitator Roll')).toBeNull()
+  })
+
   it('offers a retry when a roll is refused twice, keeping the result', async () => {
     const { server, clients, logs } = await setup()
     await startRoll(server, clients.ann)

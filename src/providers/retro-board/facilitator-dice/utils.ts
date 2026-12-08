@@ -320,6 +320,15 @@ export function shouldAutoPrompt(session: DiceSession, userId: string) {
 }
 
 /**
+ * I'm holding up the running round: in it and haven't rolled or skipped (so
+ * I can always reopen my picker).
+ */
+export function isHoldingRound(session: DiceSession, userId: string) {
+  const entry = getOpenRoundEntry(session, userId)
+  return !!entry && !isResolved(entry)
+}
+
+/**
  * I can (re)open my picker: in the running round, not rolled yet, and the
  * round is still waiting on someone (a decided round is never reopened).
  */
