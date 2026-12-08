@@ -209,7 +209,10 @@ export function useBoardControlsLiveMap({
   const setVoteSubmission = useCallback(
     async (userId: string, cardIds: string[], roundId: string | undefined) => {
       if (!root) throw new Error('Board controls have not loaded yet')
-      if (readBoardControls(root).voting.roundId !== roundId) return false
+      // Only into the round the cast was made in, and only while it is open:
+      // a close or a new round that this tab hasn't rendered yet wins.
+      const { state, roundId: currentRoundId } = readBoardControls(root).voting
+      if (state !== VotingState.OPEN || currentRoundId !== roundId) return false
       await root.get(VOTE_SUBMISSIONS_KEY).set(userId, cardIds)
       return true
     },

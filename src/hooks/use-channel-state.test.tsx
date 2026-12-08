@@ -232,6 +232,23 @@ describe('hooks/use-channel-state', () => {
     expect(facilitator.current.voteSubmissions).toEqual({ bob: ['card-2'] })
   })
 
+  it('writes no vote once its round has closed', async () => {
+    const { server, facilitator, ann } = await openBoardWithVote()
+    const round = roundOf(ann)
+    const closing = facilitator.current.updateBoardControls(
+      voting(facilitator, VotingState.CLOSED),
+    )
+    await deliver(server)
+    await closing
+
+    const write = ann.current.setVoteSubmission('ann', ['card-1'], round)
+    await deliver(server)
+
+    await expect(write).resolves.toBe(false)
+    expect(roundOf(facilitator)).toBe(round)
+    expect(facilitator.current.voteSubmissions).toEqual({})
+  })
+
   describe('when Ably refuses writes synchronously (channel detached)', () => {
     const detached = Object.assign(new Error('Channel is detached'), {
       code: 90_001,
@@ -300,21 +317,38 @@ describe('hooks/use-channel-state', () => {
       },
     )
 
-    it.each([
-      [
-        'setVoteSubmission',
-        (board: Board) => board.setVoteSubmission('ann', [], undefined),
-      ],
-      [
-        'removeVoteSubmission',
-        (board: Board) => board.removeVoteSubmission('ann'),
-      ],
-    ])('%s hands back a rejection instead of throwing', async (_, write) => {
+    it('removeVoteSubmission hands back a rejection instead of throwing', async () => {
       const board = await openDetachedBoard()
 
       let written!: Promise<unknown>
       expect(() => {
-        written = write(board.current)
+        written = board.current.removeVoteSubmission('ann')
+      }).not.toThrow()
+
+      await expect(written).rejects.toBe(detached)
+    })
+
+    it('setVoteSubmission hands back a rejection instead of throwing', async () => {
+      // A board whose open round was loaded before the channel detached, so
+      // the cast gets past the round check and reaches the refused write.
+      const openRound = {
+        voting: { state: VotingState.OPEN, roundId: 'round-1' },
+      }
+      const loadedRoot: LivePath = {
+        ...detachedRoot,
+        get: () => loadedRoot,
+        compact: () => openRound,
+      }
+      const board = renderBoard({
+        channels: { get: () => ({ object: { get: async () => loadedRoot } }) },
+      })
+      await waitFor(() =>
+        expect(board.current.boardControls.voting.state).toBe(VotingState.OPEN),
+      )
+
+      let written!: Promise<unknown>
+      expect(() => {
+        written = board.current.setVoteSubmission('ann', [], 'round-1')
       }).not.toThrow()
 
       await expect(written).rejects.toBe(detached)
