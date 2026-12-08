@@ -36,7 +36,8 @@ export function useChooseFacilitatorModal() {
   )
   const { user } = useAuth()
   const { openModal } = useModals()
-  const { startRoll, endRoll, openMyPicker } = useFacilitatorDiceActions()
+  const { startRoll, pickFacilitator, openMyPicker } =
+    useFacilitatorDiceActions()
   const { session, isStale } = useFacilitatorDiceState()
   const isOpen = use(ModalStateCtx)?.ChooseFacilitatorModal?.open ?? false
 
@@ -61,9 +62,10 @@ export function useChooseFacilitatorModal() {
     rollLabel,
     onSelect: clientId => {
       updateBoardControls({ chosenFacilitatorId: clientId })
-      // A pick by hand ends any roll not ended yet (even one nobody rolled in
-      // or one that is decided but not written), so no later roll overrules it.
-      if (session && session.endedAt === undefined) endRoll(clientId)
+      // The roll's log shows the pick, and a roll not ended yet (even one
+      // nobody rolled in, or one decided but not written) ends with it, so no
+      // later roll overrules it.
+      if (session) pickFacilitator(clientId)
     },
     onRoll: () => {
       if (!rollInProgress) {

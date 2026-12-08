@@ -202,13 +202,15 @@ export function getCurrentFinalizerDuty(
 /**
  * Where an end this client sent with a winner stands in the shared roll. An
  * end that shows a different winner may still be overwritten by mine, which
- * can be on its way, so it is waited on too.
+ * can be on its way, so it is waited on too; a pick by hand never is.
  */
 export function getWinnerEndState(
   session: DiceSession | undefined,
   end: WinnerEnd,
 ): WinnerEndState {
-  if (session?.sessionId !== end.sessionId) return 'superseded'
+  if (session?.sessionId !== end.sessionId || session.pickedByHand) {
+    return 'superseded'
+  }
   const hasLanded =
     session.endedAt !== undefined && session.winnerId === end.winnerId
   return hasLanded ? 'landed' : 'waiting'
@@ -498,10 +500,18 @@ function withoutLateAnswers(session: DiceSession): DiceSession {
   return { ...session, participants }
 }
 
-/** The headline under the dice log's participant list. */
+/**
+ * The headline under the dice log's participant list. A facilitator picked by
+ * hand replaces whatever the dice said, as the chosen facilitator is them.
+ */
 export function getRollSummary(session: DiceSession): RollSummary {
   const nameOf = (clientId: string) =>
     session.participants[clientId]?.name ?? 'Someone'
+
+  if (session.pickedByHand && session.winnerId) {
+    const name = session.winnerName ?? nameOf(session.winnerId)
+    return { kind: 'picked', name }
+  }
 
   // A late answer never changes how the roll ended.
   const outcome = getRoundOutcome(withoutLateAnswers(session))

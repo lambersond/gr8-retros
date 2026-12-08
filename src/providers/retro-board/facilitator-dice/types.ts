@@ -43,6 +43,10 @@ export type DiceSession = {
   round: number
   endedAt?: number
   winnerId?: string
+  /** The name of a winner picked by hand, who may not be a participant. */
+  winnerName?: string
+  /** A manager picked the facilitator by hand; nothing finalizes over it. */
+  pickedByHand?: boolean
   participants: Record<string, ParticipantEntry>
 }
 
@@ -102,6 +106,7 @@ export type RollSummary =
   | { kind: 'roll-off'; names: string[] }
   | { kind: 'tie'; names: string[] }
   | { kind: 'winner'; name: string }
+  | { kind: 'picked'; name: string }
   | { kind: 'no-winner'; nobodyRolled: boolean }
 
 export type ParticipantContext = {
@@ -131,7 +136,8 @@ export type WinnerEnd = { sessionId: string; winnerId: string }
 /**
  * - waiting: the roll doesn't show that end yet (it may be on its way)
  * - landed: the roll ended with that winner
- * - superseded: the roll was restarted; nothing is left to do
+ * - superseded: the roll was restarted, or a facilitator was picked by hand;
+ *   nothing is left to do
  */
 export type WinnerEndState = 'waiting' | 'landed' | 'superseded'
 

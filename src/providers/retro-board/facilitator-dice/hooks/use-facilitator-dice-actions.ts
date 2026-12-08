@@ -3,6 +3,7 @@ import {
   readDiceSession,
   writeNewSession,
   writeParticipant,
+  writePick,
   writeSessionEnd,
   writeWithRetry,
 } from '../live-session'
@@ -212,49 +213,77 @@ export function useFacilitatorDiceActions() {
   /**
    * Ends a roll that hasn't ended for good: later rolls show as late and never
    * change the winner. The winner is the current leader (if any), who becomes
-   * the chosen facilitator once the end shows, or `chosenId` when a manager
-   * picks the facilitator by hand (the pick itself chooses them).
+   * the chosen facilitator once the end shows.
    */
-  const endRoll = useCallback(
-    async (chosenId?: string) => {
+  const endRoll = useCallback(async () => {
+    if (!root) return
+    const session = readDiceSession(root)
+    if (!session || session.endedAt !== undefined) return
+    const { sessionId } = session
+    // Don't let this client finalize the roll while the end is on its way.
+    endingSessionRef.current = sessionId
+
+    const winnerId = getRoundLeader(session)
+    const result = await writeWithRetry(async () => {
+      // A retry must not end a roll started since, nor end one twice.
+      const current = readDiceSession(root)
+      if (current?.sessionId !== sessionId) return false
+      if (current.endedAt !== undefined) return false
+      if (winnerId) winnerEndRef.current = { sessionId, winnerId }
+      await writeSessionEnd(root, { endedAt: Date.now(), winnerId })
+      return true
+    })
+    if (!result.delivered) {
+      stopEnding(endingSessionRef, sessionId)
+      reportIssue('dice_write_failed', { write: 'end' })
+      return
+    }
+    const pending = countUnresolved(session)
+    if (result.value && pending > 0) {
+      reportIssue('dice_ended_early', { pending })
+    }
+  }, [root, endingSessionRef, winnerEndRef])
+
+  /**
+   * Records a facilitator a manager picked by hand as the roll's winner, by
+   * name as they may never have rolled, so every log shows the pick (the
+   * picker sets chosenFacilitatorId). A roll still running ends with it, so
+   * nothing finalizes over it; one that has ended only takes the new pick.
+   */
+  const pickFacilitator = useCallback(
+    async (clientId: string) => {
       if (!root) return
       const session = readDiceSession(root)
-      if (!session || session.endedAt !== undefined) return
+      if (!session) return
       const { sessionId } = session
-      // Don't let this client finalize the roll while the end is on its way.
-      endingSessionRef.current = sessionId
-      // A pick by hand overrides any end of mine still on its way.
-      if (chosenId !== undefined) winnerEndRef.current = undefined
+      const endsRoll = session.endedAt === undefined
+      // My pick overrides an end of mine still on its way, and this client
+      // mustn't finalize the roll while the pick is on its way.
+      winnerEndRef.current = undefined
+      if (endsRoll) endingSessionRef.current = sessionId
 
-      const chosenParticipant =
-        chosenId !== undefined && chosenId in session.participants
-          ? chosenId
-          : undefined
-      const winnerId =
-        chosenId === undefined ? getRoundLeader(session) : chosenParticipant
+      const now = Date.now()
+      const winnerName =
+        viewingMembers[clientId]?.name ?? session.participants[clientId]?.name
       const result = await writeWithRetry(async () => {
-        // A retry must not end a roll started since, nor end one twice.
         const current = readDiceSession(root)
         if (current?.sessionId !== sessionId) return false
-        if (current.endedAt !== undefined) return false
-        if (chosenId === undefined && winnerId) {
-          winnerEndRef.current = { sessionId, winnerId }
-        }
-        await writeSessionEnd(root, { endedAt: Date.now(), winnerId })
+        const endedAt = current.endedAt ?? now
+        await writePick(root, { endedAt, winnerId: clientId, winnerName })
         return true
       })
       if (!result.delivered) {
         stopEnding(endingSessionRef, sessionId)
-        reportIssue('dice_write_failed', { write: 'end' })
+        reportIssue('dice_write_failed', { write: 'pick' })
         return
       }
-      if (!result.value) return
-
       const pending = countUnresolved(session)
-      if (pending > 0) reportIssue('dice_ended_early', { pending })
+      if (result.value && endsRoll && pending > 0) {
+        reportIssue('dice_ended_early', { pending })
+      }
     },
-    [root, endingSessionRef, winnerEndRef],
+    [root, viewingMembers, endingSessionRef, winnerEndRef],
   )
 
-  return { startRoll, endRoll, openMyPicker, retryUndelivered }
+  return { startRoll, endRoll, pickFacilitator, openMyPicker, retryUndelivered }
 }

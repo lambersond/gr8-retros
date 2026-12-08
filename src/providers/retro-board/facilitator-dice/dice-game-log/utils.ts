@@ -15,6 +15,9 @@ export function getSummaryText(summary: RollSummary): string | undefined {
     case 'winner': {
       return `${summary.name} is the facilitator!`
     }
+    case 'picked': {
+      return `${summary.name} was chosen as facilitator.`
+    }
     case 'tie': {
       return `Tie between ${summary.names.join(' and ')}: roll-off next`
     }

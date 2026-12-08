@@ -10,7 +10,7 @@ import type { ReactNode } from 'react'
 const mockOpenModal = jest.fn()
 const mockUpdateBoardControls = jest.fn()
 const mockStartRoll = jest.fn()
-const mockEndRoll = jest.fn()
+const mockPickFacilitator = jest.fn()
 const mockOpenMyPicker = jest.fn()
 let mockBoardMembers: unknown[] = []
 let mockIsClaimed = true
@@ -41,7 +41,7 @@ jest.mock('@/providers/retro-board/facilitator-dice', () => ({
   ...jest.requireActual('@/providers/retro-board/facilitator-dice/utils'),
   useFacilitatorDiceActions: () => ({
     startRoll: mockStartRoll,
-    endRoll: mockEndRoll,
+    pickFacilitator: mockPickFacilitator,
     openMyPicker: mockOpenMyPicker,
   }),
   useFacilitatorDiceState: () => ({ session: mockSession, isStale: false }),
@@ -155,29 +155,27 @@ describe('useChooseFacilitatorModal', () => {
       expect(mockOpenMyPicker).toHaveBeenCalledTimes(1)
     })
 
-    it('ends the roll with a facilitator picked by hand', () => {
+    it('chooses a facilitator picked by hand and records the pick on the roll', () => {
       openChooser().onSelect('me')
 
       expect(mockUpdateBoardControls).toHaveBeenCalledWith({
         chosenFacilitatorId: 'me',
       })
-      expect(mockEndRoll).toHaveBeenCalledWith('me')
+      expect(mockPickFacilitator).toHaveBeenCalledWith('me')
     })
   })
 
   it.each([
-    [
-      'ends a roll everybody skipped, not ended yet',
-      { me: { ...runningRoll.participants.me, status: 'dnr' as const } },
-      undefined,
-      true,
-    ],
-    ['leaves an ended roll alone', runningRoll.participants, 5, false],
-  ])('a pick by hand %s', (_, participants, endedAt, ends) => {
-    mockSession = { ...runningRoll, participants, endedAt }
+    ['records it on a roll that has ended', { endedAt: 5 }, true],
+    ['only chooses them when there is no roll', undefined, false],
+  ])('a pick by hand %s', (_, roll, records) => {
+    mockSession = roll && { ...runningRoll, ...roll }
 
     openChooser().onSelect('me')
 
-    expect(mockEndRoll).toHaveBeenCalledTimes(ends ? 1 : 0)
+    expect(mockUpdateBoardControls).toHaveBeenCalledWith({
+      chosenFacilitatorId: 'me',
+    })
+    expect(mockPickFacilitator).toHaveBeenCalledTimes(records ? 1 : 0)
   })
 })

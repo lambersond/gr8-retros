@@ -499,6 +499,11 @@ describe('providers/retro-board/facilitator-dice/utils', () => {
         session({}, { sessionId: 'session-2' }),
         'superseded',
       ],
+      [
+        'a facilitator was picked by hand, even that winner',
+        session({}, { endedAt: 5, winnerId: 'bob', pickedByHand: true }),
+        'superseded',
+      ],
       ['the roll is gone', undefined, 'superseded'],
     ])('%s => %s', (_, value, expected) => {
       expect(getWinnerEndState(value, end)).toBe(expected)
@@ -706,6 +711,27 @@ describe('providers/retro-board/facilitator-dice/utils', () => {
         'no winner once a round everybody skipped is ended',
         session({ a: entry('dnr') }, { endedAt: 5 }),
         { kind: 'no-winner', nobodyRolled: true },
+      ],
+      [
+        'someone who never rolled, picked by hand',
+        session(
+          { a: rolled(9, { name: 'Ann' }) },
+          {
+            endedAt: 5,
+            winnerId: 'c',
+            winnerName: 'Cat',
+            pickedByHand: true,
+          },
+        ),
+        { kind: 'picked', name: 'Cat' },
+      ],
+      [
+        'a participant picked by hand after the roll was won',
+        session(
+          { a: rolled(9, { name: 'Ann' }), b: rolled(3, { name: 'Bob' }) },
+          { endedAt: 5, winnerId: 'b', pickedByHand: true },
+        ),
+        { kind: 'picked', name: 'Bob' },
       ],
       [
         'nobody rolled, still, when a late roll follows a round everybody skipped',

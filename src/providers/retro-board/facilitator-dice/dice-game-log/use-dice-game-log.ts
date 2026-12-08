@@ -85,7 +85,7 @@ export function useDiceGameLog() {
     headerNote: headerNotes.filter(Boolean).join(' · '),
     showTimings: canManage,
     showEndRoll: canManage && isRunning,
-    endRoll: () => endRoll(),
+    endRoll,
     canClose: !mustStayOpen,
     close: () => setHiddenSessionId(session.sessionId),
   }

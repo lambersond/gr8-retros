@@ -67,6 +67,27 @@ export function writeSessionEnd(
   })
 }
 
+/**
+ * Records a facilitator picked by hand as the roll's winner, by name as they
+ * may not be a participant, and ends the roll at `endedAt` in the same write.
+ */
+export function writePick(
+  root: LivePath,
+  {
+    endedAt,
+    winnerId,
+    winnerName,
+  }: { endedAt: number; winnerId: string; winnerName?: string },
+): Promise<void> {
+  return root.get(DICE_SESSION_KEY).batch(context => {
+    context.set('endedAt', endedAt)
+    context.set('winnerId', winnerId)
+    if (winnerName) context.set('winnerName', winnerName)
+    else context.remove('winnerName')
+    context.set('pickedByHand', true)
+  })
+}
+
 /** Moves to the next round and resets the tied entries, atomically. */
 export function writeRollOff(
   root: LivePath,

@@ -14,6 +14,7 @@ describe('providers/retro-board/facilitator-dice/dice-game-log/utils', () => {
   it.each<[RollSummary, string | undefined]>([
     [{ kind: 'in-progress' }, undefined],
     [{ kind: 'winner', name: 'Ann' }, 'Ann is the facilitator!'],
+    [{ kind: 'picked', name: 'Ann' }, 'Ann was chosen as facilitator.'],
     [
       { kind: 'tie', names: ['Ann', 'Bob'] },
       'Tie between Ann and Bob: roll-off next',
