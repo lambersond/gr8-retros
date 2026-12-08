@@ -120,6 +120,8 @@ describe('hooks/use-channel-state', () => {
       mode: VotingMode.MULTI,
       limit: SEEDED_LIMIT,
       results: {},
+      // Tabs still on the pre-deploy code read and tally this field.
+      collectedVotes: {},
     })
     expect(first.current.voteSubmissions).toEqual({})
   })

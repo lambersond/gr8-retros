@@ -68,7 +68,14 @@ async function initializeMissingKeys(
   if (hasControls && hasSubmissions) return
 
   await root.batch(context => {
-    if (!hasControls) context.set(BOARD_CONTROLS_KEY, initialControls)
+    // collectedVotes: {} keeps tabs still on the pre-deploy code working on
+    // boards seeded by new code: they read and tally that field directly.
+    if (!hasControls) {
+      context.set(BOARD_CONTROLS_KEY, {
+        ...initialControls,
+        voting: { ...initialControls.voting, collectedVotes: {} },
+      })
+    }
     if (!hasSubmissions) context.set(VOTE_SUBMISSIONS_KEY, createLiveMap())
   })
 }
