@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { FACILITATOR_RETRY_MS } from '../constants'
+import { FACILITATOR_RETRY_MS, WINNER_END_MAX_AGE_MS } from '../constants'
 import { readDiceSession, writeWithRetry } from '../live-session'
 import { getWinnerEndState } from '../utils'
 import { useFacilitatorDice } from './use-facilitator-dice'
@@ -26,6 +26,12 @@ export function useWinnerAsFacilitator() {
     if (state === 'waiting') return
     winnerEndRef.current = undefined
     if (state === 'superseded') return
+    // Only soon after the end was sent: a client that comes back from a long
+    // drop must not re-crown someone the room may have released since.
+    if (Date.now() - end.sentAt > WINNER_END_MAX_AGE_MS) {
+      reportIssue('dice_winner_end_expired')
+      return
+    }
 
     const chooseWinner = async () => {
       const { delivered } = await writeWithRetry(async () => {

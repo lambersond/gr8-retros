@@ -480,7 +480,7 @@ describe('providers/retro-board/facilitator-dice/utils', () => {
   })
 
   describe('getWinnerEndState', () => {
-    const end = { sessionId: 'session-1', winnerId: 'bob' }
+    const end = { sessionId: 'session-1', winnerId: 'bob', sentAt: 1 }
 
     it.each([
       ['the end is on its way', session({}), 'waiting'],

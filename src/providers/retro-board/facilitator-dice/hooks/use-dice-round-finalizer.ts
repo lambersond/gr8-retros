@@ -55,6 +55,7 @@ async function writeRoundOutcome(
     winnerEndRef.current = {
       sessionId: current.sessionId,
       winnerId: duty.winnerId,
+      sentAt: Date.now(),
     }
   }
   await writeDuty(root, current, duty)

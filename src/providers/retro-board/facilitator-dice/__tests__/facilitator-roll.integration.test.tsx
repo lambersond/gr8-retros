@@ -4,6 +4,7 @@ import {
   DICE_SESSION_KEY,
   FACILITATOR_RETRY_MS,
   STALE_SESSION_MS,
+  WINNER_END_MAX_AGE_MS,
 } from '../constants'
 import { useFacilitatorDiceActions } from '../hooks'
 import { writeNewSession } from '../live-session'
@@ -599,6 +600,31 @@ describe('facilitator roll across clients', () => {
         [{ chosenFacilitatorId: 'bob' }],
       ])
       expect(clients.bob.updateBoardControls).not.toHaveBeenCalled()
+    })
+
+    it('leaves the facilitator alone when the connection comes back too late', async () => {
+      const { server, clients, connections } = await setup()
+      await startRoll(server, clients.ann)
+      mockRolls.push(5, 17)
+      answer(clients.ann, picker => picker.onRoll('#f00'))
+      answer(clients.bob, picker => picker.onRoll('#00f'))
+      await act(async () => server.flush())
+      server.applyButRejectNext()
+      await settle(server)
+
+      // Ann's connection only comes back after Ably's 2-minute state TTL.
+      const resumedAt = Date.now() + WINNER_END_MAX_AGE_MS + 1
+      const clock = jest.spyOn(Date, 'now').mockReturnValue(resumedAt)
+      try {
+        act(() => server.reconnect(connections.ann))
+        await settle(server)
+      } finally {
+        clock.mockRestore()
+      }
+
+      expect(sessionOf(clients.ann).winnerId).toBe('bob')
+      expect(clients.ann.updateBoardControls).not.toHaveBeenCalled()
+      expect(reportIssue).toHaveBeenCalledWith('dice_winner_end_expired')
     })
 
     it("still makes End Roll's leader the facilitator", async () => {

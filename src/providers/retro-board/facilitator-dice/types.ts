@@ -131,7 +131,7 @@ export type UndeliveredWrite = PickerTarget & {
  * chosen facilitator once the roll shows the end, whatever the write's promise
  * did: Ably can apply a write and still reject it (the ACK was lost).
  */
-export type WinnerEnd = { sessionId: string; winnerId: string }
+export type WinnerEnd = { sessionId: string; winnerId: string; sentAt: number }
 
 /**
  * - waiting: the roll doesn't show that end yet (it may be on its way)

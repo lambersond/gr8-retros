@@ -229,7 +229,9 @@ export function useFacilitatorDiceActions() {
       const current = readDiceSession(root)
       if (current?.sessionId !== sessionId) return false
       if (current.endedAt !== undefined) return false
-      if (winnerId) winnerEndRef.current = { sessionId, winnerId }
+      if (winnerId) {
+        winnerEndRef.current = { sessionId, winnerId, sentAt: Date.now() }
+      }
       await writeSessionEnd(root, { endedAt: Date.now(), winnerId })
       return true
     })
