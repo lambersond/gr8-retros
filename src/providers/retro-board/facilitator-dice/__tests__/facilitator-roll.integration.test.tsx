@@ -1,0 +1,379 @@
+import { createContext, use, useSyncExternalStore } from 'react'
+import { act, fireEvent, render, within } from '@testing-library/react'
+import { DICE_SESSION_KEY } from '../constants'
+import { useFacilitatorDiceActions } from '../hooks'
+import { FacilitatorDiceProvider } from '../provider'
+import {
+  FakeLiveObjectsServer,
+  type FakeLiveObjectsClient,
+} from '@/mocks/fake-live-objects'
+import { reportIssue } from '@/utils/telemetry'
+import type { DiceSession } from '../types'
+import type { DiceColorPickerModalProps } from '@/components/modals/dice-color-picker-modal/types'
+
+/*
+ * Several people on one board, each with their own client of a fake Ably
+ * LiveObjects server. Writes reach everyone only when the server delivers
+ * them, so rolls made "at the same time" race like they do for real.
+ */
+
+jest.mock('@/utils/live-objects', () => ({
+  createLiveMap: (entries?: Record<string, unknown>) =>
+    jest.requireActual('@/mocks/fake-live-objects').fakeCreateLiveMap(entries),
+}))
+jest.mock('@/utils/telemetry', () => ({ reportIssue: jest.fn() }))
+jest.mock('ably/react', () => ({
+  useAbly: () => mockCurrentClient().fake.ably,
+}))
+jest.mock('@/hooks/use-board-id', () => ({ useBoardId: () => 'board' }))
+jest.mock('@/hooks/use-auth', () => ({
+  useAuth: () => ({ user: { id: mockCurrentClient().id, email: '' } }),
+}))
+jest.mock('@/hooks/use-modals', () => ({
+  useModals: () => mockCurrentClient().modals,
+}))
+jest.mock('@/hooks/dice', () => ({
+  useDice: () => ({ roll: mockCurrentClient().animate }),
+}))
+jest.mock('@/providers/viewing-members', () => ({
+  useViewingMembers: () => ({ viewingMembers: mockUsePresence() }),
+}))
+jest.mock('@/providers/retro-board/board-settings', () => ({
+  useBoardMembers: () => mockNoBoardMembers,
+  useBoardSettings: () => ({ isClaimed: true }),
+  useBoardPermissions: () => ({
+    user: { hasFacilitator: mockCurrentClient().isManager },
+  }),
+}))
+jest.mock('@/providers/retro-board/controls', () => ({
+  useBoardControlsActions: (select: (actions: object) => unknown) =>
+    select({ updateBoardControls: mockCurrentClient().updateBoardControls }),
+}))
+jest.mock('../roll-die', () => ({ rollFacilitatorDie: () => mockNextRoll() }))
+
+const mockNoBoardMembers: never[] = []
+const mockRolls: number[] = []
+function mockNextRoll() {
+  const result = mockRolls.shift() ?? 1
+  return { result, notation: `1d20@${result}` }
+}
+
+const presence = {
+  members: {} as Record<string, object>,
+  listeners: new Set<() => void>(),
+}
+function mockUsePresence() {
+  return useSyncExternalStore(
+    listener => {
+      presence.listeners.add(listener)
+      return () => presence.listeners.delete(listener)
+    },
+    () => presence.members,
+  )
+}
+function setPresence(ids: string[]) {
+  presence.members = Object.fromEntries(
+    ids.map(id => [
+      id,
+      { name: id.toUpperCase(), image: `${id}.png`, role: 'MEMBER' },
+    ]),
+  )
+  for (const listener of presence.listeners) listener()
+}
+
+function createTestClient(
+  id: string,
+  fake: FakeLiveObjectsClient,
+  isManager = false,
+) {
+  const open: Record<string, unknown> = {}
+  return {
+    id,
+    fake,
+    isManager,
+    open,
+    modals: {
+      openModal: jest.fn((modal: string, props: unknown) => {
+        open[modal] = props
+      }),
+      closeModal: jest.fn((modal: string) => {
+        delete open[modal]
+      }),
+    },
+    animate: jest.fn(),
+    updateBoardControls: jest.fn(),
+    actions: undefined as
+      ReturnType<typeof useFacilitatorDiceActions> | undefined,
+  }
+}
+
+type TestClient = ReturnType<typeof createTestClient>
+
+const ClientContext = createContext<TestClient | undefined>(undefined)
+function mockCurrentClient() {
+  const client = use(ClientContext)
+  if (!client) throw new Error('Render inside a test client')
+  return client
+}
+
+function Harness() {
+  mockCurrentClient().actions = useFacilitatorDiceActions()
+  return <></>
+}
+
+function renderClient(client: TestClient) {
+  return render(
+    <ClientContext value={client}>
+      <FacilitatorDiceProvider>
+        <Harness />
+      </FacilitatorDiceProvider>
+    </ClientContext>,
+  )
+}
+
+/** Delivers every write, including those queued in reaction to others. */
+async function settle(server: FakeLiveObjectsServer) {
+  do {
+    await act(async () => {
+      server.flush()
+      await new Promise(resolve => setTimeout(resolve, 0))
+    })
+  } while (server.pending > 0)
+}
+
+async function setup(ids = ['ann', 'bob'], managers = ['ann']) {
+  const server = new FakeLiveObjectsServer()
+  act(() => setPresence(ids))
+  const clients = Object.fromEntries(
+    ids.map(id => [
+      id,
+      createTestClient(id, server.connect(), managers.includes(id)),
+    ]),
+  )
+  const logs = Object.fromEntries(
+    ids.map(id => [id, within(renderClient(clients[id]).container)]),
+  )
+  await settle(server)
+  return { server, clients, logs }
+}
+
+const sessionOf = (client: TestClient) =>
+  client.fake.root.get(DICE_SESSION_KEY).compact() as DiceSession
+
+const pickerOf = (client: TestClient) =>
+  client.open.DiceColorPickerModal as DiceColorPickerModalProps | undefined
+
+/** Answers the open dice picker the way the modal does: close, then act. */
+function answer(
+  client: TestClient,
+  respond: (picker: DiceColorPickerModalProps) => void,
+) {
+  const picker = pickerOf(client)
+  if (!picker) throw new Error(`${client.id} has no dice picker open`)
+  act(() => {
+    client.modals.closeModal('DiceColorPickerModal')
+    respond(picker)
+  })
+}
+
+async function startRoll(server: FakeLiveObjectsServer, manager: TestClient) {
+  act(() => {
+    manager.actions?.startRoll()
+  })
+  await settle(server)
+}
+
+describe('facilitator roll across clients', () => {
+  beforeEach(() => {
+    mockRolls.length = 0
+  })
+
+  it('records rolls made within one round trip and finalizes once', async () => {
+    const { server, clients, logs } = await setup()
+    await startRoll(server, clients.ann)
+    expect(pickerOf(clients.ann)).toBeDefined()
+    expect(pickerOf(clients.bob)).toBeDefined()
+
+    mockRolls.push(12, 17)
+    answer(clients.ann, picker => picker.onRoll('#f00'))
+    answer(clients.bob, picker => picker.onRoll('#00f'))
+    expect(server.pending).toBe(2)
+    await settle(server)
+
+    expect(sessionOf(clients.bob)).toMatchObject({
+      winnerId: 'bob',
+      endedAt: expect.any(Number),
+      participants: {
+        ann: { status: 'rolled', result: 12, color: '#f00' },
+        bob: { status: 'rolled', result: 17, color: '#00f' },
+      },
+    })
+    // Only the finalizer (the initiator, ann) chooses the facilitator.
+    expect(clients.ann.updateBoardControls).toHaveBeenCalledTimes(1)
+    expect(clients.ann.updateBoardControls).toHaveBeenCalledWith({
+      chosenFacilitatorId: 'bob',
+    })
+    expect(clients.bob.updateBoardControls).not.toHaveBeenCalled()
+    // Everyone animates each roll once, with the roller's die.
+    expect(clients.ann.animate.mock.calls).toEqual([
+      ['1d20@12', { themeColor: '#f00' }],
+      ['1d20@17', { themeColor: '#00f' }],
+    ])
+    expect(clients.bob.animate).toHaveBeenCalledWith('1d20@12', {
+      themeColor: '#f00',
+    })
+    expect(logs.bob.getByText('BOB is the facilitator!')).toBeInTheDocument()
+  })
+
+  it('re-prompts a participant who refreshes mid-roll, without replaying rolls', async () => {
+    const { server, clients } = await setup()
+    await startRoll(server, clients.ann)
+    mockRolls.push(12)
+    answer(clients.ann, picker => picker.onRoll('#f00'))
+    await settle(server)
+
+    const refreshed = createTestClient('bob', server.connect())
+    renderClient(refreshed)
+    await settle(server)
+
+    expect(pickerOf(refreshed)).toBeDefined()
+    expect(sessionOf(refreshed).participants.bob.status).toBe('prompted')
+    expect(refreshed.animate).not.toHaveBeenCalled()
+  })
+
+  it('converges on one roll when two managers start at once', async () => {
+    const { server, clients } = await setup(['ann', 'bob'], ['ann', 'bob'])
+    act(() => {
+      clients.ann.actions?.startRoll()
+      clients.bob.actions?.startRoll()
+    })
+    // Everyone sees ann's roll first and starts answering it...
+    await act(async () => server.flushOne())
+    await settle(server)
+
+    // ...then bob's replaces it, everywhere, and everyone is asked again.
+    const roll = sessionOf(clients.ann)
+    expect(sessionOf(clients.bob)).toEqual(roll)
+    expect(roll.initiatorId).toBe('bob')
+    expect(roll.participants.ann.status).toBe('prompted')
+
+    mockRolls.push(8)
+    answer(clients.ann, picker => picker.onRoll('#f00'))
+    await settle(server)
+    expect(sessionOf(clients.bob).participants.ann.result).toBe(8)
+  })
+
+  it('treats End Roll as final: a later roll is late and changes nothing', async () => {
+    const { server, clients, logs } = await setup()
+    await startRoll(server, clients.ann)
+    mockRolls.push(5)
+    answer(clients.ann, picker => picker.onRoll('#f00'))
+    await settle(server)
+
+    expect(logs.bob.queryByRole('button', { name: 'End Roll' })).toBeNull()
+    fireEvent.click(logs.ann.getByRole('button', { name: 'End Roll' }))
+    await settle(server)
+
+    expect(sessionOf(clients.bob)).toMatchObject({ winnerId: 'ann' })
+    expect(clients.ann.updateBoardControls).toHaveBeenCalledWith({
+      chosenFacilitatorId: 'ann',
+    })
+    expect(reportIssue).toHaveBeenCalledWith('dice_ended_early', {
+      pending: 1,
+    })
+
+    mockRolls.push(20)
+    answer(clients.bob, picker => picker.onRoll('#00f'))
+    await settle(server)
+
+    expect(sessionOf(clients.ann)).toMatchObject({
+      winnerId: 'ann',
+      participants: { bob: { status: 'rolled', result: 20 } },
+    })
+    expect(clients.ann.updateBoardControls).toHaveBeenCalledTimes(1)
+    expect(clients.bob.updateBoardControls).not.toHaveBeenCalled()
+    expect(logs.ann.getByText('late')).toBeInTheDocument()
+  })
+
+  it('sends a tie at the top to a roll-off between the tied', async () => {
+    const { server, clients } = await setup(['ann', 'bob', 'cat'])
+    await startRoll(server, clients.ann)
+    mockRolls.push(12, 12, 3)
+    for (const id of ['ann', 'bob', 'cat']) {
+      answer(clients[id], picker => picker.onRoll('#f00'))
+    }
+    await settle(server)
+
+    expect(sessionOf(clients.cat)).toMatchObject({
+      round: 2,
+      participants: {
+        ann: { round: 2, status: 'prompted', history: [12] },
+        bob: { round: 2, status: 'prompted', history: [12] },
+        cat: { round: 1, result: 3 },
+      },
+    })
+    expect(pickerOf(clients.cat)).toBeUndefined()
+
+    mockRolls.push(4, 9)
+    answer(clients.ann, picker => picker.onRoll('#f00'))
+    answer(clients.bob, picker => picker.onRoll('#00f'))
+    await settle(server)
+
+    expect(sessionOf(clients.cat).winnerId).toBe('bob')
+    expect(clients.ann.updateBoardControls).toHaveBeenCalledWith({
+      chosenFacilitatorId: 'bob',
+    })
+  })
+
+  it('lets a dismissed participant reopen their picker, and a skip resolve them', async () => {
+    const { server, clients, logs } = await setup()
+    await startRoll(server, clients.ann)
+    mockRolls.push(6)
+    answer(clients.ann, picker => picker.onRoll('#f00'))
+    answer(clients.bob, picker => picker.onDismiss())
+    await settle(server)
+
+    expect(reportIssue).toHaveBeenCalledWith('dice_dismissed')
+    expect(logs.ann.getByText('Dismissed')).toBeInTheDocument()
+    expect(sessionOf(clients.ann).endedAt).toBeUndefined()
+
+    fireEvent.click(logs.bob.getByRole('button', { name: 'Roll my die' }))
+    await settle(server)
+    expect(sessionOf(clients.ann).participants.bob.status).toBe('prompted')
+
+    answer(clients.bob, picker => picker.onSkip())
+    await settle(server)
+
+    expect(reportIssue).toHaveBeenCalledWith('dice_skipped')
+    expect(sessionOf(clients.bob)).toMatchObject({
+      winnerId: 'ann',
+      participants: { bob: { status: 'dnr' } },
+    })
+  })
+
+  it('offers a retry when a roll is refused twice, keeping the result', async () => {
+    const { server, clients, logs } = await setup()
+    await startRoll(server, clients.ann)
+    server.failNextWrite()
+    server.failNextWrite()
+    mockRolls.push(15)
+    answer(clients.ann, picker => picker.onRoll('#f00'))
+    await settle(server)
+
+    expect(reportIssue).toHaveBeenCalledWith('dice_write_failed', {
+      write: 'rolled',
+    })
+    expect(sessionOf(clients.bob).participants.ann.status).toBe('prompted')
+
+    fireEvent.click(
+      logs.ann.getByRole('button', { name: 'Roll not delivered — Retry' }),
+    )
+    await settle(server)
+
+    expect(sessionOf(clients.bob).participants.ann).toMatchObject({
+      status: 'rolled',
+      result: 15,
+    })
+    expect(logs.ann.queryByText(/not delivered/)).toBeNull()
+  })
+})
