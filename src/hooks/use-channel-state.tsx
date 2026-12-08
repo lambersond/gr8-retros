@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { GuidedPhase, VotingMode, VotingState } from '@/enums'
 import { useLiveObjectsRoot } from '@/hooks/use-live-objects-root'
 import { clampVotingLimit } from '@/providers/retro-board/controls/utils'
@@ -55,30 +55,21 @@ function readVoteSubmissions(root: LivePath): VoteSubmissions {
   return (submissions as VoteSubmissions | undefined) ?? {}
 }
 
-// Boards from before voteSubmissionsV1 kept the votes in the board controls
-// (voting.collectedVotes); a vote open across the upgrade keeps them.
-function readLegacyVotes(controls: unknown): VoteSubmissions {
-  const voting = (controls as { voting?: { collectedVotes?: unknown } })?.voting
-  return (voting?.collectedVotes as VoteSubmissions | undefined) ?? {}
-}
-
 // Creates whichever of the two keys a new (or pre-votes-map) board lacks.
+// Votes a board already holds in voting.collectedVotes stay there: they are
+// counted from there (see voteSubmissions in the hook), so they keep following
+// the tabs that still write them.
 async function initializeMissingKeys(
   root: LivePath,
   initialControls: RetroBoardControls,
 ) {
-  const controls = root.get(BOARD_CONTROLS_KEY).compact()
+  const hasControls = root.get(BOARD_CONTROLS_KEY).compact() !== undefined
   const hasSubmissions = root.get(VOTE_SUBMISSIONS_KEY).compact() !== undefined
-  if (controls !== undefined && hasSubmissions) return
+  if (hasControls && hasSubmissions) return
 
   await root.batch(context => {
-    if (controls === undefined) {
-      context.set(BOARD_CONTROLS_KEY, initialControls)
-    }
-    if (!hasSubmissions) {
-      const submissions = createLiveMap(readLegacyVotes(controls))
-      context.set(VOTE_SUBMISSIONS_KEY, submissions)
-    }
+    if (!hasControls) context.set(BOARD_CONTROLS_KEY, initialControls)
+    if (!hasSubmissions) context.set(VOTE_SUBMISSIONS_KEY, createLiveMap())
   })
 }
 
@@ -120,7 +111,7 @@ export function useBoardControlsLiveMap({
   const [boardControls, setBoardControls] = useState<RetroBoardControls>(
     DEFAULT_BOARD_CONTROLS,
   )
-  const [voteSubmissions, setVoteSubmissions] = useState<VoteSubmissions>({})
+  const [mapSubmissions, setMapSubmissions] = useState<VoteSubmissions>({})
   const [error, setError] = useState<Error>()
   // Only seeds a board that has no controls yet; later changes to the board
   // settings reach the controls through the provider instead.
@@ -143,7 +134,7 @@ export function useBoardControlsLiveMap({
         setBoardControls(readBoardControls(root))
       }),
       root.get(VOTE_SUBMISSIONS_KEY).subscribe(() => {
-        setVoteSubmissions(readVoteSubmissions(root))
+        setMapSubmissions(readVoteSubmissions(root))
       }),
     ]
 
@@ -155,7 +146,7 @@ export function useBoardControlsLiveMap({
       .finally(() => {
         if (!isCurrent) return
         setBoardControls(readBoardControls(root))
-        setVoteSubmissions(readVoteSubmissions(root))
+        setMapSubmissions(readVoteSubmissions(root))
       })
 
     return () => {
@@ -163,6 +154,16 @@ export function useBoardControlsLiveMap({
       for (const subscription of subscriptions) subscription.unsubscribe()
     }
   }, [root])
+
+  // A tab still running the code from before voteSubmissionsV1 (open across
+  // a deploy) casts into voting.collectedVotes instead of the map. Its votes
+  // count too, for tallies, "has voted" and the roster alike: whoever the map
+  // has nothing from is taken from there; for anyone in both, the map wins.
+  const legacyVotes = boardControls.voting.collectedVotes
+  const voteSubmissions = useMemo(
+    () => ({ ...legacyVotes, ...mapSubmissions }),
+    [legacyVotes, mapSubmissions],
+  )
 
   const updateBoardControls = useCallback(
     (updates: Partial<RetroBoardControls>) => {
@@ -182,13 +183,20 @@ export function useBoardControlsLiveMap({
   // ONE message, so everyone sees the round change at once. A vote cast just
   // before it lands on the replaced map, where nobody reads it any more. The
   // new voting.roundId names the new map, so a retry still on its way from
-  // the previous round can tell that its round is over.
+  // the previous round can tell that its round is over. The votes of tabs
+  // still on the old code (voting.collectedVotes) are emptied in the same
+  // write, so none of them carries into the new round, nor into an old tab's
+  // tally of it.
   const updateBoardControlsAndResetVotes = useCallback(
     (updates: Partial<RetroBoardControls>) => {
       if (!root) return Promise.resolve()
       const write = toWritePromise(() => {
         const next = { ...readBoardControls(root), ...updates }
-        next.voting = { ...next.voting, roundId: crypto.randomUUID() }
+        next.voting = {
+          ...next.voting,
+          roundId: crypto.randomUUID(),
+          collectedVotes: {},
+        }
         return root.batch(context => {
           context.set(BOARD_CONTROLS_KEY, next)
           context.set(VOTE_SUBMISSIONS_KEY, createLiveMap())

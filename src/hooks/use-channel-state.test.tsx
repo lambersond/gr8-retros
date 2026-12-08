@@ -3,6 +3,10 @@ import { useBoardControlsLiveMap } from './use-channel-state'
 import { VotingMode, VotingState } from '@/enums'
 import { FakeLiveObjectsServer } from '@/mocks/fake-live-objects'
 import { reportIssue } from '@/utils/telemetry'
+import type {
+  RetroBoardControls,
+  VoteSubmissions,
+} from '@/providers/retro-board/controls/types'
 import type { LivePath } from '@/types/live-objects'
 import type { Context, ReactNode } from 'react'
 
@@ -67,6 +71,30 @@ const voting = (board: { current: Board }, state: VotingState) => ({
 const roundOf = (board: { current: Board }) =>
   board.current.boardControls.voting.roundId
 
+/**
+ * What a tab still running the code from before the votes map does to cast or
+ * take back a vote: it rewrites the whole board controls as it sees them,
+ * with everyone's votes in voting.collectedVotes.
+ */
+async function writeFromOldTab(
+  server: FakeLiveObjectsServer,
+  update: (collectedVotes: VoteSubmissions) => VoteSubmissions,
+) {
+  const oldTab = server.connect()
+  const controls = oldTab.root
+    .get('boardControlsV5')
+    .compact() as RetroBoardControls
+  const write = oldTab.root.set('boardControlsV5', {
+    ...controls,
+    voting: {
+      ...controls.voting,
+      collectedVotes: update(controls.voting.collectedVotes ?? {}),
+    },
+  })
+  await deliver(server)
+  await write
+}
+
 async function openBoardWithVote() {
   const server = new FakeLiveObjectsServer()
   const facilitator = await connect(server)
@@ -113,7 +141,7 @@ describe('hooks/use-channel-state', () => {
     },
   )
 
-  it('carries over the votes of a board from before the votes map', async () => {
+  it('counts the votes of a board from before the votes map as old tabs change them', async () => {
     const server = new FakeLiveObjectsServer()
     const legacy = server.connect()
     const seeding = legacy.root.set('boardControlsV5', {
@@ -122,15 +150,60 @@ describe('hooks/use-channel-state', () => {
         mode: VotingMode.MULTI,
         limit: SEEDED_LIMIT,
         results: {},
-        collectedVotes: { ann: ['card-1'] },
+        collectedVotes: { ann: ['card-1'], bob: ['card-2'] },
       },
     })
     server.flush()
     await seeding
 
     const board = await connect(server, true)
+    expect(board.current.voteSubmissions).toEqual({
+      ann: ['card-1'],
+      bob: ['card-2'],
+    })
 
-    expect(board.current.voteSubmissions).toEqual({ ann: ['card-1'] })
+    // Ann, still on her old tab, takes her vote back.
+    await writeFromOldTab(server, ({ bob }) => ({ bob }))
+
+    expect(board.current.voteSubmissions).toEqual({ bob: ['card-2'] })
+  })
+
+  it('counts the votes cast from an old tab mid-round, the map winning for anyone in both', async () => {
+    const { server, facilitator, ann } = await openBoardWithVote()
+
+    await writeFromOldTab(server, () => ({
+      ann: ['card-9'],
+      carol: ['card-8'],
+    }))
+    expect(facilitator.current.voteSubmissions).toEqual({
+      ann: ['card-9'],
+      carol: ['card-8'],
+    })
+
+    const cast = ann.current.setVoteSubmission('ann', ['card-1'], roundOf(ann))
+    await deliver(server)
+    await cast
+
+    expect(facilitator.current.voteSubmissions).toEqual({
+      ann: ['card-1'],
+      carol: ['card-8'],
+    })
+  })
+
+  it("empties the old tabs' votes in the same write that starts the next round", async () => {
+    const { server, facilitator, ann } = await openBoardWithVote()
+    await writeFromOldTab(server, () => ({ carol: ['card-9'] }))
+
+    const reopening = facilitator.current.updateBoardControlsAndResetVotes(
+      voting(facilitator, VotingState.OPEN),
+    )
+    await deliver(server)
+    await reopening
+
+    for (const board of [facilitator, ann]) {
+      expect(board.current.boardControls.voting.collectedVotes).toEqual({})
+      expect(board.current.voteSubmissions).toEqual({})
+    }
   })
 
   it('keeps votes cast in the same round trip as each other and as a board write', async () => {

@@ -1,17 +1,21 @@
 import { act, render, waitFor } from '@testing-library/react'
 import { RetroBoardControlsProvider } from '../provider'
 import { useBoardControlsActions, useBoardControlsState } from '../selectors'
+import { useVotingRoster } from '@/components/board-controls/voting/use-voting-roster'
 import { VotingState } from '@/enums'
 import { FakeLiveObjectsServer } from '@/mocks/fake-live-objects'
 import { reportIssue } from '@/utils/telemetry'
 import type {
+  RetroBoardControls,
   RetroBoardControlsActions,
   RetroBoardControlsState,
 } from '../types'
+import type { VotingRoster } from '@/components/board-controls/voting/types'
 import type { Context } from 'react'
 
-// The real provider, useBoardControlsLiveMap and useVoting on top of the fake
-// LiveObjects server; each rendered tab is its own Ably client and user.
+// The real provider, useBoardControlsLiveMap, useVoting and the voting roster
+// on top of the fake LiveObjects server; each rendered tab is its own Ably
+// client and user.
 
 jest.mock('@/utils/telemetry', () => ({ reportIssue: jest.fn() }))
 
@@ -37,13 +41,27 @@ jest.mock('@/hooks/use-auth', () => {
 
 jest.mock('@/providers/retro-board/board-settings', () => ({
   isFacilitateSessionAvailable: () => false,
+  useBoardMembers: () => [],
   useBoardSettings: () => ({
     settings: {
       timer: { subsettings: { defaultDuration: { value: 300 } } },
       voting: {
-        subsettings: { votingMode: { choice: 'MULTI' }, limit: { value: 3 } },
+        subsettings: {
+          votingMode: { choice: 'MULTI' },
+          limit: { value: 3 },
+          restricted: { enabled: false },
+        },
       },
     },
+  }),
+}))
+
+// Everyone in these tests is on the board.
+jest.mock('@/providers/viewing-members', () => ({
+  useViewingMembers: () => ({
+    viewingMembers: Object.fromEntries(
+      ['lead', 'ann', 'bob', 'carol'].map(id => [id, { name: id }]),
+    ),
   }),
 }))
 
@@ -84,11 +102,13 @@ const { MockUserIdContext } = jest.requireMock('@/hooks/use-auth') as {
 type Tab = {
   state: RetroBoardControlsState
   actions: RetroBoardControlsActions
+  roster: VotingRoster
 }
 
 function Capture({ tab }: Readonly<{ tab: Partial<Tab> }>) {
   tab.state = useBoardControlsState(s => s)
   tab.actions = useBoardControlsActions(a => a)
+  tab.roster = useVotingRoster()
   return <></>
 }
 
@@ -140,6 +160,31 @@ async function cast(tab: Tab, ...cardIds: string[]) {
   return submitting
 }
 
+// How a tab still running the code from before the votes map (loaded before a
+// deploy) casts: it rewrites the whole board controls as it sees them, with
+// its votes added to voting.collectedVotes.
+async function castFromOldTab(
+  server: FakeLiveObjectsServer,
+  userId: string,
+  ...cardIds: string[]
+) {
+  const oldTab = server.connect()
+  const controls = oldTab.root
+    .get('boardControlsV5')
+    .compact() as RetroBoardControls
+  const write = oldTab.root.set('boardControlsV5', {
+    ...controls,
+    voting: {
+      ...controls.voting,
+      collectedVotes: { ...controls.voting.collectedVotes, [userId]: cardIds },
+    },
+  })
+  await deliver(server)
+  await write
+}
+
+const ids = (people: { id: string }[]) => people.map(person => person.id)
+
 describe('voting through the board controls provider', () => {
   afterEach(() => jest.useRealTimers())
 
@@ -161,6 +206,26 @@ describe('voting through the board controls provider', () => {
     expect(bob.state.boardControls.voting).toMatchObject({
       state: VotingState.CLOSED,
       results: { 'card-1': ['ann', 'bob'], 'card-2': ['ann'] },
+    })
+  })
+
+  it('counts the votes cast from a tab still on the code from before the deploy', async () => {
+    const { server, lead, ann } = await boardWithOpenVote()
+
+    await castFromOldTab(server, 'carol', 'card-2')
+    const casting = cast(ann, 'card-1')
+    await deliver(server)
+    await act(() => casting)
+
+    expect(ids(lead.roster.submitted)).toEqual(['ann', 'carol'])
+    expect(ids(lead.roster.pending)).toEqual(['bob', 'lead'])
+
+    act(() => lead.actions.closeVoting())
+    await deliver(server)
+
+    expect(ann.state.boardControls.voting.results).toEqual({
+      'card-1': ['ann'],
+      'card-2': ['carol'],
     })
   })
 
