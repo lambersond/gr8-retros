@@ -645,6 +645,14 @@ describe('providers/retro-board/facilitator-dice/utils', () => {
         session({ a: entry('dnr') }, { endedAt: 5 }),
         { kind: 'no-winner', nobodyRolled: true },
       ],
+      [
+        'nobody rolled, still, when a late roll follows a round everybody skipped',
+        session(
+          { a: entry('dnr'), b: rolled(7, { late: true }) },
+          { endedAt: 5 },
+        ),
+        { kind: 'no-winner', nobodyRolled: true },
+      ],
     ])('%s', (_, value, expected) => {
       expect(getRollSummary(value)).toEqual(expected)
     })

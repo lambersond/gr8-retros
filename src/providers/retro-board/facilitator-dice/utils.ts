@@ -457,12 +457,21 @@ export function getParticipantRows(
     )
 }
 
+/** The roll as it stood when it ended: answers that came in later left out. */
+function withoutLateAnswers(session: DiceSession): DiceSession {
+  const participants = Object.fromEntries(
+    Object.entries(session.participants).filter(([, entry]) => !entry.late),
+  )
+  return { ...session, participants }
+}
+
 /** The headline under the dice log's participant list. */
 export function getRollSummary(session: DiceSession): RollSummary {
   const nameOf = (clientId: string) =>
     session.participants[clientId]?.name ?? 'Someone'
 
-  const outcome = getRoundOutcome(session)
+  // A late answer never changes how the roll ended.
+  const outcome = getRoundOutcome(withoutLateAnswers(session))
   if (session.endedAt !== undefined) {
     return session.winnerId
       ? { kind: 'winner', name: nameOf(session.winnerId) }
