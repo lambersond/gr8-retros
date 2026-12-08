@@ -35,6 +35,11 @@ jest.mock('@/hooks/use-auth', () => ({
   useAuth: () => ({ user: { id: 'me' } }),
 }))
 
+// Has its own tests; here it only needs to show up during the vote.
+jest.mock('@/components/board-controls/voting', () => ({
+  WaitingOnVoters: () => 'Waiting on voters',
+}))
+
 jest.mock('./use-chosen-facilitator-prompts', () => ({
   useChosenFacilitatorPrompts: () => {},
 }))
@@ -56,6 +61,7 @@ describe('components/retro-board/retro-board-header/phase-indicators', () => {
     render(<PhaseIndicators />)
 
     expect(chip(new RegExp(`Voting is Active.*${phrase}`))).toBeInTheDocument()
+    expect(screen.getByText('Waiting on voters')).toBeInTheDocument()
   })
 
   it('waits for the shared state to have my votes before Votes Submitted', () => {

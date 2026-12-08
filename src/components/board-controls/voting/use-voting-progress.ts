@@ -1,34 +1,12 @@
-import { hasMinimumRole } from '@/lib/roles'
-import { useBoardSettings } from '@/providers/retro-board/board-settings'
-import { useBoardControlsState } from '@/providers/retro-board/controls'
-import { useViewingMembers } from '@/providers/viewing-members'
+import { useMemo } from 'react'
+import { useVotingRoster } from './use-voting-roster'
+import { getVotingProgress } from './utils'
 
-// A participant counts as "voted" only once their submission lands in
-// the shared vote submissions (keyed by userId) — i.e. after they click "Cast My Votes",
-// not on each live vote click. The denominator is everyone currently viewing,
-// narrowed to MEMBER+ when the board restricts voting to members.
+// A participant counts as "voted" once their submission is in the shared
+// state, i.e. after they click "Cast My Votes", not on each live vote click.
+// Both sides count only the people present who may vote, so someone who cast
+// and left neither inflates "voted" nor blocks "All votes are in".
 export function useVotingProgress() {
-  const { membersVoted } = useBoardControlsState(s => ({
-    membersVoted: s.voteSubmissions,
-  }))
-  const {
-    settings: {
-      voting: {
-        subsettings: {
-          restricted: { enabled: membersOnly },
-        },
-      },
-    },
-  } = useBoardSettings()
-  const { viewingMembers } = useViewingMembers()
-
-  const votingMembers =
-    Object.values(viewingMembers).filter(
-      m => !membersOnly || hasMinimumRole('MEMBER', m.role),
-    )?.length ?? 0
-  const voted = Object.keys(membersVoted).length
-  const percentage =
-    votingMembers > 0 ? Math.round((voted / votingMembers) * 100) : 0
-
-  return { voted, votingMembers, percentage }
+  const roster = useVotingRoster()
+  return useMemo(() => getVotingProgress(roster), [roster])
 }

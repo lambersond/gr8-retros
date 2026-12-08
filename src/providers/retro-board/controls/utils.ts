@@ -37,3 +37,17 @@ export function clampVotingLimit(limit: number) {
     Math.max(MIN_VOTING_LIMIT, Math.round(limit)),
   )
 }
+
+// Who runs the session right now: the chosen facilitator while one is set,
+// otherwise anyone with the Facilitator role.
+export function isSessionLead({
+  chosenFacilitatorId,
+  userId,
+  hasFacilitator,
+}: Readonly<{
+  chosenFacilitatorId: string | undefined
+  userId: string
+  hasFacilitator: boolean
+}>) {
+  return chosenFacilitatorId ? chosenFacilitatorId === userId : hasFacilitator
+}

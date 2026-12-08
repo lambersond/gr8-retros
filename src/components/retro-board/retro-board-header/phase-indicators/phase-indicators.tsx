@@ -1,10 +1,10 @@
 'use client'
 
-import { useMemo } from 'react'
 import { Eraser, Play } from 'lucide-react'
 import { PhaseChip } from './phase-chip'
 import { useChosenFacilitatorPrompts } from './use-chosen-facilitator-prompts'
 import { formatVoteCount, getVotesPerPerson } from './utils'
+import { WaitingOnVoters } from '@/components/board-controls/voting'
 import { Tooltip } from '@/components/common'
 import { VotingState } from '@/enums'
 import { useAuth } from '@/hooks/use-auth'
@@ -15,6 +15,7 @@ import {
 } from '@/providers/retro-board/board-settings'
 import {
   getVoteSubmission,
+  isSessionLead,
   useBoardControlsActions,
   useBoardControlsState,
 } from '@/providers/retro-board/controls'
@@ -50,23 +51,15 @@ export function PhaseIndicators() {
   const isVotingActive = votingState === VotingState.OPEN
   const isVotingClosed = votingState === VotingState.CLOSED
   const canDiscuss = isFacilitateSessionAvailable(settings)
-  const isChosenFacilitator =
-    !!chosenFacilitatorId && chosenFacilitatorId === user.id
-
-  const canStartDiscussions = useMemo(() => {
-    if (!isVotingClosed || !canDiscuss || isFacilitatorMode) {
-      return false
-    }
-    if (chosenFacilitatorId) return isChosenFacilitator
-    return roleUser.hasFacilitator
-  }, [
-    isVotingClosed,
-    canDiscuss,
-    isFacilitatorMode,
-    chosenFacilitatorId,
-    isChosenFacilitator,
-    roleUser.hasFacilitator,
-  ])
+  const canStartDiscussions =
+    isVotingClosed &&
+    canDiscuss &&
+    !isFacilitatorMode &&
+    isSessionLead({
+      chosenFacilitatorId,
+      userId: user.id,
+      hasFacilitator: roleUser.hasFacilitator,
+    })
 
   if (!isVotingActive && !isVotingClosed && !isFacilitatorMode) return
 
@@ -83,6 +76,7 @@ export function PhaseIndicators() {
           }}
         />
       )}
+      {isVotingActive && <WaitingOnVoters />}
       {isVotingActive && mySubmission && (
         <>
           <PhaseChip

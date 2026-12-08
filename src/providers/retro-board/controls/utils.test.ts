@@ -1,4 +1,9 @@
-import { clampVotingLimit, getVoteSubmission, tallyVotes } from './utils'
+import {
+  clampVotingLimit,
+  getVoteSubmission,
+  isSessionLead,
+  tallyVotes,
+} from './utils'
 
 describe('providers/retro-board/controls/utils', () => {
   describe('tallyVotes', () => {
@@ -45,6 +50,19 @@ describe('providers/retro-board/controls/utils', () => {
       [Number.POSITIVE_INFINITY, 100],
     ])('turns %p into %p', (limit, expected) => {
       expect(clampVotingLimit(limit)).toBe(expected)
+    })
+  })
+
+  describe('isSessionLead', () => {
+    it.each([
+      ['the chosen facilitator leads', 'me', false, true],
+      ['a Facilitator does not while someone is chosen', 'ann', true, false],
+      ['a Facilitator leads while nobody is chosen', undefined, true, true],
+      ['nobody else leads', undefined, false, false],
+    ])('%s', (_, chosenFacilitatorId, hasFacilitator, expected) => {
+      expect(
+        isSessionLead({ chosenFacilitatorId, userId: 'me', hasFacilitator }),
+      ).toBe(expected)
     })
   })
 })
