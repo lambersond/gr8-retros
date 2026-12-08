@@ -7,10 +7,14 @@ import { DICE_COLORS } from '@/constants'
 import { useModals } from '@/hooks/use-modals'
 import type { DiceColorPickerModalProps } from './types'
 
+const SECONDARY_BUTTON =
+  'border border-secondary py-2 px-4 hover:border-primary rounded-xl text-lg text-secondary uppercase text-center font-bold cursor-pointer'
+
 export function DiceColorPickerModal({
   open = true,
-  submitRoll,
-  onDnr,
+  onRoll,
+  onSkip,
+  onDismiss,
 }: Readonly<DiceColorPickerModalProps>) {
   const { closeModal } = useModals()
   const [selectedColor, setSelectedColor] = useState<string>()
@@ -19,22 +23,27 @@ export function DiceColorPickerModal({
     if (open) setSelectedColor(undefined)
   }, [open])
 
-  const onClose = () => {
+  const handleDismiss = () => {
     closeModal('DiceColorPickerModal')
-    onDnr?.()
+    onDismiss()
+  }
+
+  const handleSkip = () => {
+    closeModal('DiceColorPickerModal')
+    onSkip()
   }
 
   const handleRoll = () => {
     if (!selectedColor) return
     closeModal('DiceColorPickerModal')
-    submitRoll(selectedColor)
+    onRoll(selectedColor)
   }
 
   return (
     <Modal
       title='Choose Your Dice'
       isOpen={open}
-      onClose={onClose}
+      onClose={handleDismiss}
       width='w-[fit-content_!important]'
     >
       <div className='flex flex-col gap-6 p-4'>
@@ -42,7 +51,10 @@ export function DiceColorPickerModal({
           {DICE_COLORS.map(color => (
             <button
               key={color.hex}
+              type='button'
               onClick={() => setSelectedColor(color.hex)}
+              aria-label={color.name}
+              aria-pressed={selectedColor === color.hex}
               className={`group cursor-pointer transition-all ${
                 selectedColor === color.hex
                   ? 'scale-110 drop-shadow-lg'
@@ -61,12 +73,21 @@ export function DiceColorPickerModal({
         </div>
         <div className='flex justify-end gap-2'>
           <button
-            onClick={onClose}
-            className='border border-secondary py-2 px-4 hover:border-primary rounded-xl text-lg text-secondary uppercase text-center font-bold cursor-pointer'
+            type='button'
+            onClick={handleDismiss}
+            className={SECONDARY_BUTTON}
           >
             Cancel
           </button>
           <button
+            type='button'
+            onClick={handleSkip}
+            className={SECONDARY_BUTTON}
+          >
+            Skip
+          </button>
+          <button
+            type='button'
             onClick={handleRoll}
             disabled={!selectedColor}
             className='bg-primary/85 py-2 px-4 hover:bg-primary rounded-xl text-lg text-text-primary uppercase text-center font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed'

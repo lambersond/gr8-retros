@@ -1,0 +1,208 @@
+import { useCallback } from 'react'
+import {
+  readDiceSession,
+  writeNewSession,
+  writeParticipant,
+  writeSessionEnd,
+  writeWithRetry,
+} from '../live-session'
+import { rollFacilitatorDie } from '../roll-die'
+import {
+  canReopenPicker,
+  countUnresolved,
+  createSessionSeed,
+  getFacilitatorCandidates,
+  getRoundLeader,
+  isResolved,
+  isSessionUnfinished,
+  isTargetCurrent,
+  toDismissedEntry,
+  toPromptedEntry,
+  toRolledEntry,
+  toSkippedEntry,
+} from '../utils'
+import { useAnimateRoll } from './use-animate-roll'
+import { useFacilitatorDice } from './use-facilitator-dice'
+import { useAuth } from '@/hooks/use-auth'
+import { useModals } from '@/hooks/use-modals'
+import {
+  useBoardMembers,
+  useBoardSettings,
+} from '@/providers/retro-board/board-settings'
+import { useBoardControlsActions } from '@/providers/retro-board/controls'
+import { useViewingMembers } from '@/providers/viewing-members'
+import { reportIssue } from '@/utils/telemetry'
+import type { ParticipantEntry, PickerTarget } from '../types'
+
+/**
+ * Everything this client writes to the shared roll. Writes read the roll as it
+ * is when they run (never a render's copy), and each person only ever writes
+ * their own participant entry; starting and ending write the session.
+ */
+export function useFacilitatorDiceActions() {
+  const { root, undelivered, setUndelivered, openPickerRef } =
+    useFacilitatorDice()
+  const { user } = useAuth()
+  const { viewingMembers } = useViewingMembers()
+  const boardMembers = useBoardMembers()
+  const { isClaimed } = useBoardSettings()
+  const updateBoardControls = useBoardControlsActions(
+    a => a.updateBoardControls,
+  )
+  const { openModal } = useModals()
+  const animateRoll = useAnimateRoll()
+  const userId = user.id
+
+  /** My entry, for the roll and round it was meant for (else nothing). */
+  const readMyEntry = useCallback(
+    (target: PickerTarget) => {
+      if (!root) return
+      const session = readDiceSession(root)
+      if (!isTargetCurrent(session, userId, target)) return
+      return session.participants[userId]
+    },
+    [root, userId],
+  )
+
+  /** Sends my entry (retrying once); a roll that has moved on is skipped. */
+  const deliver = useCallback(
+    async (target: PickerTarget, entry: ParticipantEntry) => {
+      if (!root) return
+      const delivered = await writeWithRetry(async () => {
+        if (readMyEntry(target)) await writeParticipant(root, userId, entry)
+      })
+      if (delivered) {
+        if (isResolved(entry)) setUndelivered(undefined)
+        return
+      }
+      reportIssue('dice_write_failed', { write: entry.status })
+      if (isResolved(entry)) setUndelivered({ ...target, entry })
+    },
+    [root, userId, readMyEntry, setUndelivered],
+  )
+
+  const rollMyDie = useCallback(
+    async (target: PickerTarget, color: string) => {
+      const entry = readMyEntry(target)
+      if (!entry || entry.status === 'rolled') return
+      openPickerRef.current = undefined
+      const roll = rollFacilitatorDie(user.email)
+      animateRoll(roll.notation, color)
+      await deliver(
+        target,
+        toRolledEntry(entry, { ...roll, color }, Date.now()),
+      )
+    },
+    [readMyEntry, openPickerRef, user.email, animateRoll, deliver],
+  )
+
+  const skipMyRoll = useCallback(
+    async (target: PickerTarget) => {
+      const entry = readMyEntry(target)
+      if (!entry || isResolved(entry)) return
+      openPickerRef.current = undefined
+      reportIssue('dice_skipped')
+      await deliver(target, toSkippedEntry(entry, Date.now()))
+    },
+    [readMyEntry, openPickerRef, deliver],
+  )
+
+  const dismissMyPicker = useCallback(
+    async (target: PickerTarget) => {
+      const entry = readMyEntry(target)
+      if (!entry || isResolved(entry)) return
+      openPickerRef.current = undefined
+      reportIssue('dice_dismissed')
+      await deliver(target, toDismissedEntry(entry))
+    },
+    [readMyEntry, openPickerRef, deliver],
+  )
+
+  /** Opens my dice picker for the running round and marks me as choosing. */
+  const openMyPicker = useCallback(async () => {
+    if (!root) return
+    const session = readDiceSession(root)
+    if (!session || !canReopenPicker(session, userId)) return
+    const entry = session.participants[userId]
+    const target = { sessionId: session.sessionId, round: entry.round }
+
+    openPickerRef.current = { ...target, openedAt: Date.now() }
+    openModal('DiceColorPickerModal', {
+      onRoll: color => rollMyDie(target, color),
+      onSkip: () => skipMyRoll(target),
+      onDismiss: () => dismissMyPicker(target),
+    })
+    if (entry.status !== 'prompted') {
+      await deliver(target, toPromptedEntry(entry, Date.now()))
+    }
+  }, [
+    root,
+    userId,
+    openPickerRef,
+    openModal,
+    rollMyDie,
+    skipMyRoll,
+    dismissMyPicker,
+    deliver,
+  ])
+
+  const retryUndelivered = useCallback(async () => {
+    if (!undelivered) return
+    const { entry, ...target } = undelivered
+    setUndelivered(undefined)
+    await deliver(target, entry)
+  }, [undelivered, setUndelivered, deliver])
+
+  /** Starts a roll for everyone eligible, replacing any roll on the board. */
+  const startRoll = useCallback(async () => {
+    if (!root) return
+    const seed = createSessionSeed({
+      sessionId: crypto.randomUUID(),
+      initiatorId: userId,
+      now: Date.now(),
+      candidates: getFacilitatorCandidates(
+        viewingMembers,
+        boardMembers,
+        isClaimed,
+      ),
+    })
+    const delivered = await writeWithRetry(() => writeNewSession(root, seed))
+    if (!delivered) reportIssue('dice_write_failed', { write: 'start' })
+  }, [root, userId, viewingMembers, boardMembers, isClaimed])
+
+  /**
+   * Ends a running roll for good: later rolls show as late and never change
+   * the winner. The winner is the current leader (if any), or `chosenId` when
+   * a manager picks the facilitator by hand mid-roll.
+   */
+  const endRoll = useCallback(
+    async (chosenId?: string) => {
+      if (!root) return
+      const session = readDiceSession(root)
+      if (!session || !isSessionUnfinished(session)) return
+
+      const chosenParticipant =
+        chosenId !== undefined && chosenId in session.participants
+          ? chosenId
+          : undefined
+      const winnerId =
+        chosenId === undefined ? getRoundLeader(session) : chosenParticipant
+      const delivered = await writeWithRetry(() =>
+        writeSessionEnd(root, { endedAt: Date.now(), winnerId }),
+      )
+      if (!delivered) {
+        reportIssue('dice_write_failed', { write: 'end' })
+        return
+      }
+
+      if (chosenId === undefined && winnerId) {
+        updateBoardControls({ chosenFacilitatorId: winnerId })
+      }
+      const pending = countUnresolved(session)
+      if (pending > 0) reportIssue('dice_ended_early', { pending })
+    },
+    [root, updateBoardControls],
+  )
+
+  return { startRoll, endRoll, openMyPicker, retryUndelivered }
+}

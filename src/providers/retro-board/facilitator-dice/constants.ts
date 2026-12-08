@@ -1,0 +1,12 @@
+/** Root LiveObjects key of the shared facilitator roll. */
+export const DICE_SESSION_KEY = 'facilitatorRollV1'
+
+/** A participant still pending or choosing after this long is lagging. */
+export const LAGGING_AFTER_MS = 20_000
+
+/**
+ * The roll is kept on the board, so a reload days later still finds it. One
+ * that was already this old when a client first saw it is history: it never
+ * prompts, finalizes, or asks before being restarted.
+ */
+export const STALE_SESSION_MS = 2 * 60 * 60 * 1000

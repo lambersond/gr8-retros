@@ -1,0 +1,64 @@
+import { useEffect, useMemo, useRef } from 'react'
+import { writeRollOff, writeSessionEnd, writeWithRetry } from '../live-session'
+import { buildRollOff, getFinalizerDuty } from '../utils'
+import { useFacilitatorDice } from './use-facilitator-dice'
+import { useAuth } from '@/hooks/use-auth'
+import { useBoardControlsActions } from '@/providers/retro-board/controls'
+import { useViewingMembers } from '@/providers/viewing-members'
+import { reportIssue } from '@/utils/telemetry'
+import type { DiceSession, FinalizerDuty } from '../types'
+import type { LivePath } from '@/types/live-objects'
+
+function writeDuty(root: LivePath, session: DiceSession, duty: FinalizerDuty) {
+  return duty.kind === 'winner'
+    ? writeSessionEnd(root, { endedAt: Date.now(), winnerId: duty.winnerId })
+    : writeRollOff(root, buildRollOff(session, duty.tiedIds, Date.now()))
+}
+
+/**
+ * Writes each decided round exactly once, from one client: a unique winner
+ * ends the roll and becomes the chosen facilitator; a tie at the top starts a
+ * roll-off between the tied. Nothing is written once a roll has ended, so a
+ * manager's End Roll is final.
+ */
+export function useDiceRoundFinalizer() {
+  const { root, session, isStale } = useFacilitatorDice()
+  const { user } = useAuth()
+  const { viewingMembers } = useViewingMembers()
+  const updateBoardControls = useBoardControlsActions(
+    a => a.updateBoardControls,
+  )
+  const finalizedRoundRef = useRef<string | undefined>(undefined)
+
+  const presentIds = useMemo(
+    () => new Set(Object.keys(viewingMembers)),
+    [viewingMembers],
+  )
+  const duty =
+    session && !isStale
+      ? getFinalizerDuty(session, user.id, presentIds)
+      : undefined
+
+  useEffect(() => {
+    if (!root || !session || !duty) return
+    const roundKey = `${session.sessionId}:${session.round}`
+    if (finalizedRoundRef.current === roundKey) return
+    finalizedRoundRef.current = roundKey
+
+    const finalize = async () => {
+      const delivered = await writeWithRetry(() =>
+        writeDuty(root, session, duty),
+      )
+      if (!delivered) {
+        // Let the next change to the roll (or presence) try again.
+        finalizedRoundRef.current = undefined
+        reportIssue('dice_write_failed', { write: duty.kind })
+        return
+      }
+      if (duty.kind === 'winner') {
+        updateBoardControls({ chosenFacilitatorId: duty.winnerId })
+      }
+    }
+    finalize()
+  }, [root, session, duty, updateBoardControls])
+}

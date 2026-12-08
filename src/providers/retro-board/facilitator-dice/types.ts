@@ -1,46 +1,126 @@
-import type {
-  FacilitatorDiceInternalAction,
-  FacilitatorDiceMessageType,
-} from './enums'
+import type { LivePath } from '@/types/live-objects'
 
-export type DiceParticipant = {
+/**
+ * Where a participant is in the current roll, as written to their own key:
+ * - pending: not acknowledged yet ("not received yet")
+ * - prompted: the dice picker is open ("choosing")
+ * - dismissed: closed the picker; still eligible and can reopen it
+ * - dnr: explicitly skipped ("did not roll")
+ * - rolled: rolled a result
+ */
+export type ParticipantStatus =
+  'pending' | 'prompted' | 'dismissed' | 'dnr' | 'rolled'
+
+/** One participant's entry in `participants` (a plain JSON value). */
+export type ParticipantEntry = {
+  name: string
+  image: string
+  /** The round this entry belongs to; below the session's round means out. */
+  round: number
+  status: ParticipantStatus
+  result?: number
+  /** Dice-box notation of the roll, so every client animates the same die. */
+  notation?: string
+  color?: string
+  promptedAt?: number
+  resolvedAt?: number
+  /** Results of earlier rounds this participant tied in. */
+  history?: number[]
+}
+
+/** The shared roll, as read from the `facilitatorRollV1` LiveMap. */
+export type DiceSession = {
+  sessionId: string
+  initiatorId: string
+  startedAt: number
+  /** When the current round began (the start, or the latest roll-off). */
+  roundStartedAt?: number
+  round: number
+  endedAt?: number
+  winnerId?: string
+  participants: Record<string, ParticipantEntry>
+}
+
+/** The session-level fields written when a roll starts. */
+export type DiceSessionFields = Omit<DiceSession, 'participants'>
+
+export type DiceSessionSeed = {
+  fields: DiceSessionFields
+  participants: Record<string, ParticipantEntry>
+}
+
+export type RollCandidate = {
   clientId: string
   name: string
   image: string
+}
+
+export type RoundOutcome =
+  | { kind: 'open' }
+  | { kind: 'winner'; winnerId: string }
+  | { kind: 'tie'; tiedIds: string[] }
+  | { kind: 'no-winner' }
+
+/** A decided round the finalizer still has to write. */
+export type FinalizerDuty = Extract<RoundOutcome, { kind: 'winner' | 'tie' }>
+
+/** The session-level writes that start a roll-off between tied participants. */
+export type RollOff = {
+  round: number
+  roundStartedAt: number
+  entries: Record<string, ParticipantEntry>
+}
+
+/** What the dice log shows for a participant. */
+export type ParticipantDisplayStatus = ParticipantStatus | 'left' | 'out'
+
+export type ParticipantRow = {
+  clientId: string
+  name: string
+  status: ParticipantDisplayStatus
   result?: number
   color?: string
-  dnr?: boolean
+  history: number[]
+  /** Resolved after the roll ended; never changes the winner. */
+  isLate: boolean
+  /** Pending or choosing for longer than LAGGING_AFTER_MS. */
+  isLagging: boolean
+  /** Milliseconds waited so far (unresolved) or taken to resolve. */
+  elapsedMs?: number
 }
 
-export type DiceSession = {
-  sessionId: string
-  initiatorClientId: string
-  participants: Record<string, DiceParticipant>
+export type RollSummary =
+  | { kind: 'in-progress' }
+  | { kind: 'roll-off'; names: string[] }
+  | { kind: 'tie'; names: string[] }
+  | { kind: 'winner'; name: string }
+  | { kind: 'no-winner'; isEnded: boolean }
+
+export type ParticipantContext = {
+  presentIds: ReadonlySet<string>
+  now: number
 }
 
-export type FacilitatorDiceState = {
-  activeSession: DiceSession | undefined
+/** The session and round a dice picker was opened for. */
+export type PickerTarget = { sessionId: string; round: number }
+
+export type OpenPicker = PickerTarget & { openedAt: number }
+
+/** One of my own resolving writes that Ably refused twice. */
+export type UndeliveredWrite = PickerTarget & { entry: ParticipantEntry }
+
+export type DiceSessionState = {
+  session: DiceSession | undefined
+  /** The LiveObjects state has synced (no session yet is then meaningful). */
+  isLoaded: boolean
+  /** The session was already old when this client first saw it. */
+  isStale: boolean
 }
 
-export type FacilitatorDiceAction =
-  | {
-      type: FacilitatorDiceMessageType.DICE_SESSION_START
-      session: DiceSession
-    }
-  | {
-      type: FacilitatorDiceMessageType.DICE_ROLL_RESULT
-      clientId: string
-      result: number
-      color: string
-    }
-  | {
-      type: FacilitatorDiceMessageType.DICE_DNR_RESULT
-      clientId: string
-    }
-  | {
-      type: FacilitatorDiceInternalAction.CLEAR_SESSION
-    }
-  | {
-      type: FacilitatorDiceInternalAction.CLEAR_DNR
-      clientId: string
-    }
+export type FacilitatorDiceContextValue = DiceSessionState & {
+  root: LivePath | undefined
+  undelivered: UndeliveredWrite | undefined
+  setUndelivered: (write: UndeliveredWrite | undefined) => void
+  /** The picker this client has open, if any. */
+  openPickerRef: { current: OpenPicker | undefined }
+}

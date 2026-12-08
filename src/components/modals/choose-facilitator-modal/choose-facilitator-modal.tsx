@@ -14,6 +14,7 @@ export function ChooseFacilitatorModal({
   candidates = [],
   rollDisabled = false,
   rollLabel = 'Roll for Facilitator',
+  onRollMyDie,
 }: Readonly<ChooseFacilitatorModalProps>) {
   const { closeModal } = useModals()
   const [selectedId, setSelectedId] = useState<string | undefined>()
@@ -31,6 +32,11 @@ export function ChooseFacilitatorModal({
   const handleRoll = () => {
     onClose()
     onRoll()
+  }
+
+  const handleRollMyDie = () => {
+    onClose()
+    onRollMyDie?.()
   }
 
   const options = candidates.map(candidate => ({
@@ -87,7 +93,23 @@ export function ChooseFacilitatorModal({
           <div className='flex-1 h-px bg-border-light' />
         </div>
 
+        {onRollMyDie && (
+          <button
+            type='button'
+            onClick={handleRollMyDie}
+            className='group flex items-center justify-center gap-2 bg-primary/85 py-2 px-4 hover:bg-primary rounded-xl text-lg text-text-primary uppercase text-center font-bold cursor-pointer'
+          >
+            <D20Icon
+              height={20}
+              width={20}
+              className='transition-transform duration-700 ease-in-out group-hover:rotate-[360deg]'
+            />
+            Roll my die
+          </button>
+        )}
+
         <button
+          type='button'
           onClick={handleRoll}
           disabled={rollDisabled}
           className='group flex items-center justify-center gap-2 border border-secondary py-2 px-4 hover:border-primary rounded-xl text-lg text-secondary uppercase text-center font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:border-secondary'

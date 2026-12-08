@@ -1,0 +1,97 @@
+import { DICE_SESSION_KEY } from './constants'
+import { createLiveMap } from '@/utils/live-objects'
+import type {
+  DiceSession,
+  DiceSessionSeed,
+  ParticipantEntry,
+  RollOff,
+} from './types'
+import type { LivePath, LiveSubscription } from '@/types/live-objects'
+
+/*
+ * Reads and writes of the shared roll under the channel's LiveObjects root.
+ * Each participant only writes their own key of `participants`; the session
+ * fields are written when a roll starts, ends or goes to a roll-off.
+ */
+
+function isDiceSession(value: unknown): value is DiceSession {
+  if (typeof value !== 'object' || value === null) return false
+  const { sessionId, participants } = value as Partial<DiceSession>
+  return (
+    typeof sessionId === 'string' &&
+    typeof participants === 'object' &&
+    participants !== null
+  )
+}
+
+export function readDiceSession(root: LivePath): DiceSession | undefined {
+  const value = root.get(DICE_SESSION_KEY).compact()
+  return isDiceSession(value) ? value : undefined
+}
+
+/** Called on any change to the roll, including it being replaced. */
+export function subscribeToDiceSession(
+  root: LivePath,
+  listener: () => void,
+): LiveSubscription {
+  return root.get(DICE_SESSION_KEY).subscribe(() => listener())
+}
+
+/** Replaces the roll on one key, so simultaneous starts converge. */
+export function writeNewSession(
+  root: LivePath,
+  { fields, participants }: DiceSessionSeed,
+): Promise<void> {
+  return root.set(
+    DICE_SESSION_KEY,
+    createLiveMap({ ...fields, participants: createLiveMap(participants) }),
+  )
+}
+
+export function writeParticipant(
+  root: LivePath,
+  clientId: string,
+  entry: ParticipantEntry,
+): Promise<void> {
+  return root.get(DICE_SESSION_KEY).get('participants').set(clientId, entry)
+}
+
+export function writeSessionEnd(
+  root: LivePath,
+  { endedAt, winnerId }: { endedAt: number; winnerId?: string },
+): Promise<void> {
+  return root.get(DICE_SESSION_KEY).batch(context => {
+    context.set('endedAt', endedAt)
+    if (winnerId) context.set('winnerId', winnerId)
+  })
+}
+
+/** Moves to the next round and resets the tied entries, atomically. */
+export function writeRollOff(
+  root: LivePath,
+  { round, roundStartedAt, entries }: RollOff,
+): Promise<void> {
+  return root.get(DICE_SESSION_KEY).batch(context => {
+    context.set('round', round)
+    context.set('roundStartedAt', roundStartedAt)
+    const participants = context.get('participants')
+    for (const [clientId, entry] of Object.entries(entries)) {
+      participants?.set(clientId, entry)
+    }
+  })
+}
+
+/** Sends a write, retrying once if Ably refuses it. Resolves to delivered. */
+export async function writeWithRetry(
+  write: () => Promise<void>,
+): Promise<boolean> {
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    try {
+      await write()
+      return true
+    } catch {
+      // Refused (or no roll to write to): try once more, then give up.
+    }
+  }
+  return false
+}
