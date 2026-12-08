@@ -3,6 +3,7 @@ import { useBoardControlsLiveMap } from './use-channel-state'
 import { VotingMode, VotingState } from '@/enums'
 import { FakeLiveObjectsServer } from '@/mocks/fake-live-objects'
 import { reportIssue } from '@/utils/telemetry'
+import type { LivePath } from '@/types/live-objects'
 import type { Context, ReactNode } from 'react'
 
 jest.mock('@/utils/telemetry', () => ({ reportIssue: jest.fn() }))
@@ -184,6 +185,103 @@ describe('hooks/use-channel-state', () => {
       }
     },
   )
+
+  describe('when Ably refuses writes synchronously (channel detached)', () => {
+    const detached = Object.assign(new Error('Channel is detached'), {
+      code: 90_001,
+    })
+    const refuse = () => {
+      throw detached
+    }
+    const detachedRoot: LivePath = {
+      get: () => detachedRoot,
+      compact: () => {}, // nothing stored yet
+      subscribe: () => ({ unsubscribe: () => {} }),
+      set: refuse,
+      remove: refuse,
+      batch: refuse,
+    }
+
+    async function openDetachedBoard() {
+      const ably = {
+        channels: {
+          get: () => ({ object: { get: async () => detachedRoot } }),
+        },
+      }
+      const wrapper = ({ children }: { children: ReactNode }) => (
+        <MockAblyContext.Provider value={ably}>
+          {children}
+        </MockAblyContext.Provider>
+      )
+      const { result } = renderHook(
+        () => useBoardControlsLiveMap({ channelName: 'board' }),
+        { wrapper },
+      )
+      // The refused seed is reported and surfaced, never thrown.
+      await waitFor(() => expect(result.current.error).toBe(detached))
+      expect(reportIssue).toHaveBeenCalledWith('board_controls_init_failed', {
+        code: 90_001,
+      })
+      return result
+    }
+
+    it.each([
+      [
+        'updateBoardControls',
+        (board: Board) =>
+          board.updateBoardControls({ chosenFacilitatorId: 'ann' }),
+        false,
+      ],
+      [
+        'updateBoardControlsAndResetVotes',
+        (board: Board) =>
+          board.updateBoardControlsAndResetVotes({
+            chosenFacilitatorId: 'ann',
+          }),
+        true,
+      ],
+    ])(
+      '%s reports it and hands back a rejection instead of throwing',
+      async (_, write, resetsVotes) => {
+        const board = await openDetachedBoard()
+
+        let written!: Promise<void>
+        expect(() => {
+          written = write(board.current)
+        }).not.toThrow()
+
+        await expect(written).rejects.toBe(detached)
+        expect(reportIssue).toHaveBeenCalledWith(
+          'board_controls_write_failed',
+          {
+            keys: 'chosenFacilitatorId',
+            resetsVotes,
+            code: 90_001,
+          },
+        )
+      },
+    )
+
+    it.each([
+      [
+        'setVoteSubmission',
+        (board: Board) => board.setVoteSubmission('ann', []),
+      ],
+      [
+        'removeVoteSubmission',
+        (board: Board) => board.removeVoteSubmission('ann'),
+      ],
+    ])('%s hands back a rejection instead of throwing', async (_, write) => {
+      const board = await openDetachedBoard()
+
+      let written!: Promise<void>
+      expect(() => {
+        written = write(board.current)
+      }).not.toThrow()
+
+      await expect(written).rejects.toBe(detached)
+    })
+  })
 
   it('reports a rejected board write and hands the rejection to the caller', async () => {
     const { server, facilitator } = await openBoardWithVote()

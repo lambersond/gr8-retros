@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { GuidedPhase, VotingMode, VotingState } from '@/enums'
 import { useLiveObjectsRoot } from '@/hooks/use-live-objects-root'
+import { toWritePromise } from '@/utils/live-object-writes'
 import { createLiveMap } from '@/utils/live-objects'
 import { reportIssue } from '@/utils/telemetry'
 import type {
@@ -165,12 +166,13 @@ export function useBoardControlsLiveMap({
   const updateBoardControls = useCallback(
     (updates: Partial<RetroBoardControls>) => {
       if (!root) return Promise.resolve()
-      const next = { ...readBoardControls(root), ...updates }
-      return reportFailedWrite(
-        root.set(BOARD_CONTROLS_KEY, next),
-        updates,
-        false,
+      const write = toWritePromise(() =>
+        root.set(BOARD_CONTROLS_KEY, {
+          ...readBoardControls(root),
+          ...updates,
+        }),
       )
+      return reportFailedWrite(write, updates, false)
     },
     [root],
   )
@@ -181,10 +183,12 @@ export function useBoardControlsLiveMap({
   const updateBoardControlsAndResetVotes = useCallback(
     (updates: Partial<RetroBoardControls>) => {
       if (!root) return Promise.resolve()
-      const next = { ...readBoardControls(root), ...updates }
-      const write = root.batch(context => {
-        context.set(BOARD_CONTROLS_KEY, next)
-        context.set(VOTE_SUBMISSIONS_KEY, createLiveMap())
+      const write = toWritePromise(() => {
+        const next = { ...readBoardControls(root), ...updates }
+        return root.batch(context => {
+          context.set(BOARD_CONTROLS_KEY, next)
+          context.set(VOTE_SUBMISSIONS_KEY, createLiveMap())
+        })
       })
       return reportFailedWrite(write, updates, true)
     },
