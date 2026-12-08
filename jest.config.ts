@@ -5,8 +5,9 @@ const createJestConfig = nextJest({
   dir: './',
 })
 
-// ESM-only dependencies that Jest (CommonJS) can't load untransformed.
-const ESM_ONLY_PACKAGES = ['uuid']
+// Dependencies Jest (CommonJS) can't load untransformed: ESM-only packages,
+// and @vercel/analytics, whose ESM browser build is what jsdom resolves.
+const ESM_ONLY_PACKAGES = ['uuid', '@vercel/analytics']
 
 const config: Config = {
   coverageProvider: 'v8',
@@ -46,7 +47,10 @@ const config: Config = {
 // and only lets custom transformIgnorePatterns be appended, which can't
 // un-ignore a package. Prefix its node_modules patterns with a lookahead so
 // files inside ESM_ONLY_PACKAGES never match and get transformed by SWC.
-const skipEsmOnlyPackages = String.raw`^(?!.*[\\/]node_modules[\\/](?:${ESM_ONLY_PACKAGES.join('|')})[\\/])`
+const esmOnlyPackagePaths = ESM_ONLY_PACKAGES.map(name =>
+  name.replaceAll('/', String.raw`[\\/]`),
+).join('|')
+const skipEsmOnlyPackages = String.raw`^(?!.*[\\/]node_modules[\\/](?:${esmOnlyPackagePaths})[\\/])`
 
 export default async function jestConfig(): Promise<Config> {
   const nextJestConfig = await createJestConfig(config)()
