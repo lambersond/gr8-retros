@@ -1,14 +1,15 @@
 import { createContext, use, useSyncExternalStore } from 'react'
 import { act, fireEvent, render, within } from '@testing-library/react'
-import { DICE_SESSION_KEY } from '../constants'
+import { DICE_SESSION_KEY, STALE_SESSION_MS } from '../constants'
 import { useFacilitatorDiceActions } from '../hooks'
+import { writeNewSession } from '../live-session'
 import { FacilitatorDiceProvider } from '../provider'
 import {
   FakeLiveObjectsServer,
   type FakeLiveObjectsClient,
 } from '@/mocks/fake-live-objects'
 import { reportIssue } from '@/utils/telemetry'
-import type { DiceSession } from '../types'
+import type { DiceSession, DiceSessionSeed, ParticipantEntry } from '../types'
 import type { DiceColorPickerModalProps } from '@/components/modals/dice-color-picker-modal/types'
 import type { LivePath } from '@/types/live-objects'
 
@@ -180,12 +181,35 @@ async function setup(
       createTestClient(id, server.connect(), managers.includes(id)),
     ]),
   )
+  const views = Object.fromEntries(
+    ids.map(id => [id, renderClient(clients[id])]),
+  )
   const logs = Object.fromEntries(
-    ids.map(id => [id, within(renderClient(clients[id]).container)]),
+    ids.map(id => [id, within(views[id].container)]),
   )
   await settle(server)
-  return { server, clients, logs }
+  return { server, clients, logs, views }
 }
+
+/** Writes a roll straight to the board, as another (unrendered) client. */
+async function seedRoll(server: FakeLiveObjectsServer, seed: DiceSessionSeed) {
+  const { root } = server.connect()
+  act(() => {
+    writeNewSession(root, seed)
+  })
+  await settle(server)
+  return root
+}
+
+const entryOf = (
+  id: string,
+  entry: Omit<ParticipantEntry, 'name' | 'image' | 'round'>,
+): ParticipantEntry => ({
+  name: id.toUpperCase(),
+  image: `${id}.png`,
+  round: 1,
+  ...entry,
+})
 
 const sessionOf = (client: TestClient) =>
   client.fake.root.get(DICE_SESSION_KEY).compact() as DiceSession
@@ -480,6 +504,85 @@ describe('facilitator roll across clients', () => {
     expect(clients.ann.updateBoardControls.mock.calls).toEqual([
       [{ chosenFacilitatorId: 'ann' }],
     ])
+  })
+
+  it('leaves a roll that was already stale on arrival alone', async () => {
+    const { server, clients } = await setup()
+    const longAgo = Date.now() - STALE_SESSION_MS - 1
+    const writer = await seedRoll(server, {
+      fields: {
+        sessionId: 'old',
+        initiatorId: 'ann',
+        startedAt: longAgo,
+        roundStartedAt: longAgo,
+        round: 1,
+      },
+      participants: {
+        ann: entryOf('ann', { status: 'rolled', result: 12 }),
+        bob: entryOf('bob', { status: 'pending' }),
+      },
+    })
+
+    expect(pickerOf(clients.bob)).toBeUndefined()
+    expect(sessionOf(clients.ann).participants.bob.status).toBe('pending')
+
+    // An old tab of bob's skips: the round is decided, but nobody finalizes.
+    act(() => {
+      writer
+        .get(DICE_SESSION_KEY)
+        .get('participants')
+        .set('bob', entryOf('bob', { status: 'dnr' }))
+    })
+    await settle(server)
+
+    expect(sessionOf(clients.ann).endedAt).toBeUndefined()
+    expect(clients.ann.updateBoardControls).not.toHaveBeenCalled()
+    expect(clients.bob.updateBoardControls).not.toHaveBeenCalled()
+  })
+
+  it('shows timings and lagging to managers only', async () => {
+    const { server, logs } = await setup(['ann', 'bob', 'cat'])
+    const aWhileAgo = Date.now() - 30_000
+    await seedRoll(server, {
+      fields: {
+        sessionId: 'slow',
+        initiatorId: 'ann',
+        startedAt: aWhileAgo,
+        roundStartedAt: aWhileAgo,
+        round: 1,
+      },
+      participants: {
+        ann: entryOf('ann', { status: 'rolled', result: 12 }),
+        bob: entryOf('bob', { status: 'rolled', result: 4 }),
+        cat: entryOf('cat', { status: 'prompted', promptedAt: aWhileAgo }),
+      },
+    })
+
+    expect(logs.ann.getByText(/^lagging · \d+s$/)).toBeInTheDocument()
+    expect(logs.bob.getByText('Choosing…')).toBeInTheDocument()
+    expect(logs.bob.queryByText(/lagging/)).toBeNull()
+    expect(logs.bob.queryByText(/\d+s$/)).toBeNull()
+  })
+
+  it('hands finalizing to the lowest present id once the initiator leaves', async () => {
+    const { server, clients, views } = await setup(['ann', 'bob', 'cat'])
+    await startRoll(server, clients.ann)
+    mockRolls.push(5, 9, 3)
+    answer(clients.ann, picker => picker.onRoll('#f00'))
+    await settle(server)
+
+    views.ann.unmount()
+    act(() => setPresence(['bob', 'cat']))
+    answer(clients.bob, picker => picker.onRoll('#00f'))
+    answer(clients.cat, picker => picker.onRoll('#0f0'))
+    await settle(server)
+
+    expect(sessionOf(clients.cat).winnerId).toBe('bob')
+    expect(clients.bob.updateBoardControls.mock.calls).toEqual([
+      [{ chosenFacilitatorId: 'bob' }],
+    ])
+    expect(clients.cat.updateBoardControls).not.toHaveBeenCalled()
+    expect(clients.ann.updateBoardControls).not.toHaveBeenCalled()
   })
 
   it('offers a retry when a suspended channel throws on every write', async () => {
