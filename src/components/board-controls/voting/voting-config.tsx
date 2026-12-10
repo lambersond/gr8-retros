@@ -3,6 +3,7 @@ import { VotingMode } from '@/enums'
 import {
   MAX_VOTING_LIMIT,
   MIN_VOTING_LIMIT,
+  MULTI_MODE_INFO,
   useBoardControlsActions,
   useBoardControlsState,
 } from '@/providers/retro-board/controls'
@@ -44,7 +45,7 @@ export function VotingConfig() {
         textDirection='start'
         labelClassName='italic text-sm text-text-secondary'
         onChange={handleMultiModeChange}
-        info='Multi-mode allows users to vote for the same item multiple times. Single-mode allows only one vote per item.'
+        info={MULTI_MODE_INFO}
         checked={votingMode === VotingMode.MULTI}
       />
     </div>

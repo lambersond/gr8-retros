@@ -312,6 +312,54 @@ describe('providers/retro-board/controls/provider', () => {
     )
   })
 
+  describe('moving the guided session on with a vote setup', () => {
+    beforeEach(() => {
+      mockControls = {
+        ...mockControls,
+        voting: { ...OPEN_VOTING, state: VotingState.IDLE },
+        guided: { isActive: true, phase: GuidedPhase.GROUP },
+      }
+    })
+
+    const PICKED = { limit: 4, mode: VotingMode.SINGLE }
+    const BOARDS = { limit: OPEN_VOTING.limit, mode: OPEN_VOTING.mode }
+
+    it.each([
+      ['the picked setup entering Vote', GuidedPhase.VOTE, PICKED, PICKED],
+      [
+        'a picked allowance clamped into range',
+        GuidedPhase.VOTE,
+        { limit: 250, mode: VotingMode.SINGLE },
+        { limit: 100, mode: VotingMode.SINGLE },
+      ],
+      [
+        "the board's setup entering Vote without one",
+        GuidedPhase.VOTE,
+        undefined,
+        BOARDS,
+      ],
+      [
+        "the board's setup entering another phase",
+        GuidedPhase.GROUP,
+        PICKED,
+        BOARDS,
+      ],
+    ])(
+      'writes %s, in the phase change itself',
+      (_, phase, votingConfig, expected) => {
+        setup()
+
+        actions.setGuidedPhase(phase, votingConfig)
+
+        expect(mockUpdateBoardControls).not.toHaveBeenCalled()
+        expect(mockUpdateBoardControlsAndResetVotes).toHaveBeenCalledTimes(1)
+        expect(
+          mockUpdateBoardControlsAndResetVotes.mock.calls[0][0],
+        ).toMatchObject({ guided: { phase }, voting: expected })
+      },
+    )
+  })
+
   it.each([
     [0, 1],
     [250, 100],

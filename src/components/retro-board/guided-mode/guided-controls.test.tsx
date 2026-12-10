@@ -41,16 +41,29 @@ jest.mock('./use-guided-all-votes-in-prompt', () => ({
 }))
 
 // The real registry lazy-loads every modal, which drags in modules that need
-// the generated Prisma enums; Next only ever uses ConfirmModal.
+// the generated Prisma enums; Next only uses these two.
 jest.mock('@/modals', () => ({
   MODALS: {
     ConfirmModal: jest.requireActual(
       '@/components/modals/confirm-modal/confirm-modal',
     ).ConfirmModal,
+    StartGuidedVoteModal: jest.requireActual(
+      '@/components/modals/start-guided-vote-modal/start-guided-vote-modal',
+    ).StartGuidedVoteModal,
   },
 }))
 
 const setup = () => useUser(<GuidedControls />, { wrapper: ModalProvider })
+
+// Presses Next from Group and waits for the (lazy) vote setup to open.
+async function openVoteSetup() {
+  const view = setup()
+  await view.user.click(
+    screen.getByRole('button', { name: 'Next phase: Vote' }),
+  )
+  await screen.findByText('Start voting', { selector: 'p' })
+  return view
+}
 
 describe('components/retro-board/guided-mode/guided-controls', () => {
   it.each([
@@ -72,6 +85,36 @@ describe('components/retro-board/guided-mode/guided-controls', () => {
       expect(mockSetGuidedPhase).toHaveBeenCalledWith(next)
     },
   )
+
+  describe('from Group, the phase before Vote', () => {
+    beforeEach(() => {
+      mockPhase = GuidedPhase.GROUP
+    })
+
+    it("asks for the vote setup, starting from the board's, instead of moving on", async () => {
+      await openVoteSetup()
+
+      expect(
+        screen.getByRole('spinbutton', { name: 'Votes per person' }),
+      ).toHaveValue(5)
+      expect(screen.getByRole('checkbox', { name: 'Multi-mode' })).toBeChecked()
+      expect(mockSetGuidedPhase).not.toHaveBeenCalled()
+    })
+
+    it('moves to Vote with the votes per person and mode picked', async () => {
+      const { user } = await openVoteSetup()
+
+      await user.click(screen.getByRole('button', { name: 'Increase' }))
+      await user.click(screen.getByRole('checkbox', { name: 'Multi-mode' }))
+      await user.click(screen.getByRole('button', { name: 'Start voting' }))
+
+      expect(mockSetGuidedPhase).toHaveBeenCalledTimes(1)
+      expect(mockSetGuidedPhase).toHaveBeenCalledWith(GuidedPhase.VOTE, {
+        limit: 6,
+        mode: VotingMode.SINGLE,
+      })
+    })
+  })
 
   it('has no Next in the last phase', () => {
     mockPhase = GuidedPhase.DISCUSS

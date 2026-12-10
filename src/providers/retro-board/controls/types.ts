@@ -44,6 +44,15 @@ export type RetroBoardControls = {
 }
 
 /**
+ * The votes-per-person allowance and single/multi mode the session lead picks
+ * when a guided session moves into its Vote phase.
+ */
+export type GuidedVotingConfig = Pick<
+  RetroBoardControls['voting'],
+  'limit' | 'mode'
+>
+
+/**
  * Who has cast their votes in the current round: user id -> the ids of the
  * cards/groups they voted for (an id repeats when multi-mode allows it).
  * Kept apart from the board controls, one key per person, so concurrent votes
@@ -104,7 +113,14 @@ export type RetroBoardControlsActions = {
 
   // Guided (Parabol-style) mode
   startGuidedRetro: () => void
-  setGuidedPhase: (phase: GuidedPhase) => void
+  /**
+   * `votingConfig` only applies when entering Vote, in the same write that
+   * opens the vote.
+   */
+  setGuidedPhase: (
+    phase: GuidedPhase,
+    votingConfig?: GuidedVotingConfig,
+  ) => void
   endGuidedRetro: () => void
 
   /** Settles once Ably applied the write; failures are already reported. */

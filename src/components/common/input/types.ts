@@ -55,6 +55,8 @@ export interface CheckboxProps extends Omit<
 }
 
 export type NumberIncrementorProps = {
+  /** The number input's id, e.g. for a `<label htmlFor>` naming it. */
+  id?: string
   defaultValue?: number
   value?: number
   onChange?: (value: number) => void

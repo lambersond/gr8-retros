@@ -11,6 +11,7 @@ import { useAuth } from '@/hooks/use-auth'
 import { useModals } from '@/hooks/use-modals'
 import { useBoardPermissions } from '@/providers/retro-board/board-settings'
 import {
+  type GuidedVotingConfig,
   useBoardControlsActions,
   useBoardControlsState,
 } from '@/providers/retro-board/controls'
@@ -34,10 +35,13 @@ export function GuidedControls() {
   const {
     user: { id: userId },
   } = useAuth()
-  const { phase, chosenFacilitatorId } = useBoardControlsState(s => ({
-    phase: s.boardControls.guided?.phase ?? GuidedPhase.REFLECT,
-    chosenFacilitatorId: s.boardControls.chosenFacilitatorId,
-  }))
+  const { phase, chosenFacilitatorId, votingLimit, votingMode } =
+    useBoardControlsState(s => ({
+      phase: s.boardControls.guided?.phase ?? GuidedPhase.REFLECT,
+      chosenFacilitatorId: s.boardControls.chosenFacilitatorId,
+      votingLimit: s.boardControls.voting.limit,
+      votingMode: s.boardControls.voting.mode,
+    }))
   const endGuidedRetro = useBoardControlsActions(a => a.endGuidedRetro)
   const transition = useGuidedPhaseTransition()
   const { voted, votingMembers } = useVotingProgress()
@@ -63,6 +67,17 @@ export function GuidedControls() {
   // session has already moved on by then.
   const advance = () => transition(phase, nextPhase)
 
+  // Whoever moves the group into Vote picks the votes per person and mode on
+  // the way in; the session only moves, with them, once the vote is started.
+  const promptVoteSetup = () => {
+    openModal('StartGuidedVoteModal', {
+      limit: votingLimit,
+      mode: votingMode,
+      onConfirm: (votingConfig: GuidedVotingConfig) =>
+        transition(phase, GuidedPhase.VOTE, votingConfig),
+    })
+  }
+
   const handleNext = () => {
     // Warn before leaving the Vote phase while submissions are still missing.
     if (phase === GuidedPhase.VOTE && voted < votingMembers) {
@@ -74,6 +89,10 @@ export function GuidedControls() {
         color: 'danger',
         onConfirm: advance,
       })
+      return
+    }
+    if (nextPhase === GuidedPhase.VOTE) {
+      promptVoteSetup()
       return
     }
     advance()

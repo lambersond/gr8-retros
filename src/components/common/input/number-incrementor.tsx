@@ -7,6 +7,7 @@ const STEP_BUTTON =
   'size-8 flex items-center justify-center bg-tertiary border-none cursor-pointer text-text-secondary text-base font-medium transition-all duration-200 select-none hover:bg-paper hover:text-text-primary active:bg-text-secondary active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed disabled:bg-tertiary disabled:text-text-secondary disabled:hover:bg-tertiary disabled:hover:text-text-secondary'
 
 export function NumberIncrementor({
+  id,
   defaultValue = 0,
   value: controlledValue,
   onChange,
@@ -49,6 +50,7 @@ export function NumberIncrementor({
         -
       </button>
       <input
+        id={id}
         type='number'
         value={value}
         min={Number.isFinite(min) ? min : undefined}
