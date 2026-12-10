@@ -38,6 +38,12 @@ import {
 } from '@/providers/retro-board/controls'
 import type { FacilitatorItem } from './types'
 
+const PRIMARY_ACTION =
+  'flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-text-primary bg-primary/85 hover:bg-primary shadow-sm transition-colors cursor-pointer'
+
+const SECONDARY_ACTION =
+  'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-text-secondary border border-border-light hover:bg-hover transition-colors cursor-pointer'
+
 export function FacilitatorView() {
   const { user } = useAuth()
   const boardCards = useBoardCards()
@@ -254,31 +260,42 @@ export function FacilitatorView() {
         // shadows can't peek past its sides. z-2 sits above the exiting
         // overlay but below the sidebars' click-away backdrops (z-10).
         <div className='sticky top-0 z-2 self-stretch -mx-3 px-3 pt-6 pb-3 bg-page'>
-          <div className='max-w-lg mx-auto flex items-center justify-center gap-2 flex-wrap'>
+          <div
+            role='group'
+            aria-label='Discussion actions'
+            className='max-w-lg mx-auto flex items-center justify-center gap-2 flex-wrap'
+          >
+            {/* The way on to the next card, so it leads the bar as the one
+                filled, larger button; the rest stay secondary. */}
             <button
+              type='button'
               onClick={handleMarkDiscussed}
-              className='flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-text-secondary border border-border-light hover:bg-hover transition-colors cursor-pointer'
+              title='Mark discussed and move to the next card'
+              className={PRIMARY_ACTION}
             >
-              <CircleCheckBig className='size-3.5' />
+              <CircleCheckBig className='size-4' />
               Mark Discussed
             </button>
             <button
+              type='button'
               onClick={handleAddActionItem}
-              className='flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-text-secondary border border-border-light hover:bg-hover transition-colors cursor-pointer'
+              className={SECONDARY_ACTION}
             >
               <MessageSquareWarning className='size-3.5' />
               Add Action Item
             </button>
             <button
+              type='button'
               onClick={handleViewComments}
-              className='flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-text-secondary border border-border-light hover:bg-hover transition-colors cursor-pointer'
+              className={SECONDARY_ACTION}
             >
               <MessageSquare className='size-3.5' />
               View Comments
             </button>
             <button
+              type='button'
               onClick={handleSkip}
-              className='flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-text-secondary border border-border-light hover:bg-hover transition-colors cursor-pointer'
+              className={SECONDARY_ACTION}
             >
               <SkipForward className='size-3.5' />
               Skip
@@ -320,8 +337,9 @@ export function FacilitatorView() {
               All cards have been discussed
             </p>
             <button
+              type='button'
               onClick={endFacilitation}
-              className='flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-text-secondary border border-border-light hover:bg-hover transition-colors cursor-pointer'
+              className={SECONDARY_ACTION}
             >
               <LogOut className='size-3.5' />
               End Facilitation

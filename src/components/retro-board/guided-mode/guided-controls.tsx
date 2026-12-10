@@ -1,6 +1,7 @@
 'use client'
 
 import { ArrowRight, LogOut } from 'lucide-react'
+import { GUIDED_PHASE_LABELS } from './constants'
 import { useGuidedAllVotesInPrompt } from './use-guided-all-votes-in-prompt'
 import { useGuidedPhaseTransition } from './use-guided-phase-transition'
 import { WaitingOnVoters } from '@/components/board-controls/voting'
@@ -14,11 +15,13 @@ import {
   useBoardControlsState,
 } from '@/providers/retro-board/controls'
 
-// Below lg the labels collapse to their icons (the buttons keep an accessible
-// name and tooltip), so the header's second row still fits the phase flow
-// beside Facilitator Actions and these on narrower screens.
-const BUTTON =
-  'flex items-center gap-1.5 rounded-lg px-2 lg:px-3 py-1.5 text-sm font-medium text-text-secondary border border-border-light hover:bg-hover transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed'
+// Next is how the group moves on, so it is the filled primary action and keeps
+// its "Next" label at every width; from lg up it also names the phase it moves
+// to. End collapses to its icon below lg (keeping an accessible name and
+// tooltip), and Next stays compact there, so the header's second row still
+// fits the phase flow beside Facilitator Actions and these on narrower screens.
+const NEXT_BUTTON =
+  'flex items-center gap-1.5 rounded-lg px-2.5 lg:px-3.5 py-1.5 text-sm font-semibold whitespace-nowrap text-text-primary bg-primary/85 hover:bg-primary shadow-sm transition-colors cursor-pointer'
 
 const DANGER_BUTTON =
   'flex items-center gap-1.5 rounded-lg px-2 lg:px-3 py-1.5 text-sm font-medium text-danger border border-danger/40 hover:bg-danger/10 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed'
@@ -43,6 +46,8 @@ export function GuidedControls() {
 
   const index = GUIDED_PHASE_ORDER.indexOf(phase)
   const isLast = index >= GUIDED_PHASE_ORDER.length - 1
+  const nextPhase = GUIDED_PHASE_ORDER[index + 1]
+  const nextLabel = GUIDED_PHASE_LABELS[nextPhase]
   // A chosen facilitator can advance the phases alongside Facilitator-role
   // users (additive, so the session can't stall if that person drops off).
   // Ending the session stays with the Facilitator role.
@@ -56,7 +61,7 @@ export function GuidedControls() {
   // Via transition so the "Not everyone has voted" confirm below tallies the
   // votes in when it's clicked, not when it opened, and does nothing if the
   // session has already moved on by then.
-  const advance = () => transition(phase, GUIDED_PHASE_ORDER[index + 1])
+  const advance = () => transition(phase, nextPhase)
 
   const handleNext = () => {
     // Warn before leaving the Vote phase while submissions are still missing.
@@ -93,11 +98,14 @@ export function GuidedControls() {
         <button
           type='button'
           onClick={handleNext}
-          title='Next phase'
-          aria-label='Next phase'
-          className={BUTTON}
+          title={`Next phase: ${nextLabel}`}
+          aria-label={`Next phase: ${nextLabel}`}
+          className={NEXT_BUTTON}
         >
-          <span className='hidden lg:inline'>Next</span>
+          <span>
+            Next
+            <span className='hidden lg:inline'>: {nextLabel}</span>
+          </span>
           <ArrowRight className='size-4' />
         </button>
       )}

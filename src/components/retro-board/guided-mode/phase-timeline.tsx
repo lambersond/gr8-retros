@@ -8,30 +8,24 @@ import {
   Vote,
   type LucideIcon,
 } from 'lucide-react'
+import { GUIDED_PHASE_LABELS } from './constants'
 import { Info } from '@/components/common'
 import { GUIDED_PHASE_ORDER, GuidedPhase } from '@/enums'
 
-const PHASE_META: Record<
-  GuidedPhase,
-  { label: string; Icon: LucideIcon; hint: string }
-> = {
+const PHASE_META: Record<GuidedPhase, { Icon: LucideIcon; hint: string }> = {
   [GuidedPhase.REFLECT]: {
-    label: 'Reflect',
     Icon: NotebookPen,
     hint: 'Add your own reflections. Everyone writes privately; other cards stay hidden until the group moves on.',
   },
   [GuidedPhase.GROUP]: {
-    label: 'Group',
     Icon: Combine,
     hint: 'Drag similar cards together to group related ideas.',
   },
   [GuidedPhase.VOTE]: {
-    label: 'Vote',
     Icon: Vote,
     hint: 'Vote for the topics worth discussing, then hit the “Cast My Votes” button.',
   },
   [GuidedPhase.DISCUSS]: {
-    label: 'Discuss',
     Icon: MessagesSquare,
     hint: 'Work through the top voted topics and capture action items.',
   },
@@ -43,7 +37,7 @@ export function PhaseTimeline({ current }: Readonly<{ current: GuidedPhase }>) {
   return (
     <ol className='flex items-center gap-1 sm:gap-2'>
       {GUIDED_PHASE_ORDER.map((phase, i) => {
-        const { label, Icon, hint } = PHASE_META[phase]
+        const { Icon, hint } = PHASE_META[phase]
         const isCurrent = i === currentIndex
         const isDone = i < currentIndex
 
@@ -62,7 +56,9 @@ export function PhaseTimeline({ current }: Readonly<{ current: GuidedPhase }>) {
               ) : (
                 <Icon className='size-4' />
               )}
-              <span className='hidden md:inline'>{label}</span>
+              <span className='hidden md:inline'>
+                {GUIDED_PHASE_LABELS[phase]}
+              </span>
               {isCurrent && <Info info={hint} className='text-white' />}
             </div>
             {i < GUIDED_PHASE_ORDER.length - 1 && (
