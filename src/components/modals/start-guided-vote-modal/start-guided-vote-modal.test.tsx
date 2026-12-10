@@ -17,6 +17,18 @@ const votesPerPerson = () =>
 const multiMode = () => screen.getByRole('checkbox', { name: 'Multi-mode' })
 
 describe('components/modals/start-guided-vote-modal', () => {
+  it('moves keyboard focus to Start voting when it opens', () => {
+    render(
+      <StartGuidedVoteModal
+        limit={3}
+        mode={VotingMode.MULTI}
+        onConfirm={jest.fn()}
+      />,
+    )
+
+    expect(screen.getByRole('button', { name: 'Start voting' })).toHaveFocus()
+  })
+
   it.each([
     [4, VotingMode.MULTI, 4, true],
     [250, VotingMode.SINGLE, MAX_VOTING_LIMIT, false],

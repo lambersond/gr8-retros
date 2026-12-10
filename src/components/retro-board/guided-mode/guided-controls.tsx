@@ -17,12 +17,13 @@ import {
 } from '@/providers/retro-board/controls'
 
 // Next is how the group moves on, so it is the filled primary action and keeps
-// its "Next" label at every width; from lg up it also names the phase it moves
+// its "Next" label at every width; from xl up it also names the phase it moves
 // to. End collapses to its icon below lg (keeping an accessible name and
 // tooltip), and Next stays compact there, so the header's second row still
 // fits the phase flow beside Facilitator Actions and these on narrower screens.
+// White text in dark mode keeps the label above 4.5:1 on the primary fill.
 const NEXT_BUTTON =
-  'flex items-center gap-1.5 rounded-lg px-2.5 lg:px-3.5 py-1.5 text-sm font-semibold whitespace-nowrap text-text-primary bg-primary/85 hover:bg-primary shadow-sm transition-colors cursor-pointer'
+  'flex items-center gap-1.5 rounded-lg px-2.5 lg:px-3.5 py-1.5 text-sm font-semibold whitespace-nowrap text-text-primary bg-primary/85 hover:bg-primary dark:text-white dark:hover:bg-primary/90 shadow-sm transition-colors cursor-pointer'
 
 const DANGER_BUTTON =
   'flex items-center gap-1.5 rounded-lg px-2 lg:px-3 py-1.5 text-sm font-medium text-danger border border-danger/40 hover:bg-danger/10 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed'
@@ -118,12 +119,12 @@ export function GuidedControls() {
           type='button'
           onClick={handleNext}
           title={`Next phase: ${nextLabel}`}
-          aria-label={`Next phase: ${nextLabel}`}
+          aria-label={`Next: ${nextLabel}`}
           className={NEXT_BUTTON}
         >
           <span>
             Next
-            <span className='hidden lg:inline'>: {nextLabel}</span>
+            <span className='hidden xl:inline'>: {nextLabel}</span>
           </span>
           <ArrowRight className='size-4' />
         </button>

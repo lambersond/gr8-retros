@@ -1,5 +1,6 @@
 'use client'
 
+import clsx from 'clsx'
 import { Settings } from 'lucide-react'
 import {
   GuidedControls,
@@ -54,11 +55,19 @@ export function RetroBoardHeader({ id }: Readonly<{ id: string }>) {
           <BoardSettingsButton />
         </div>
       </div>
-      <div className='flex items-center gap-3 min-h-9'>
+      {/* In guided mode the phase timeline and the lead's controls don't fit
+          side by side below lg, so the timeline wraps onto its own line under
+          the members and controls there instead of running into them. */}
+      <div className='flex flex-wrap items-center gap-x-3 gap-y-2 min-h-9'>
         <div className='flex-1 min-w-0'>
           <ViewingMembers />
         </div>
-        <div className='flex-1 flex justify-center min-w-0'>
+        <div
+          className={clsx(
+            'flex-1 flex justify-center min-w-0',
+            isGuided && 'max-lg:order-last max-lg:basis-full',
+          )}
+        >
           {isGuided ? (
             <PhaseTimeline
               current={guidedPhase}

@@ -39,7 +39,7 @@ import {
 import type { FacilitatorItem } from './types'
 
 const PRIMARY_ACTION =
-  'flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-text-primary bg-primary/85 hover:bg-primary shadow-sm transition-colors cursor-pointer'
+  'flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-text-primary bg-primary/85 hover:bg-primary dark:text-white dark:hover:bg-primary/90 shadow-sm transition-colors cursor-pointer'
 
 const SECONDARY_ACTION =
   'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-text-secondary border border-border-light hover:bg-hover transition-colors cursor-pointer'
@@ -245,13 +245,14 @@ export function FacilitatorView() {
     // can be read to its last card. The stable gutter keeps the stack centered
     // and still when the scrollbar comes and goes (e.g. a tall exiting item
     // briefly overhanging a shorter next one). The top scroll padding (the
-    // action bar's height, even when its buttons wrap to two rows) scrolls
-    // keyboard focus out from under the sticky bar instead of hiding it there.
+    // action bar's height, even when its buttons wrap to two rows, or three on
+    // phones) scrolls keyboard focus out from under the sticky bar instead of
+    // hiding it there.
     // The bottom padding lets the last card scroll clear of the facilitator
     // remote, which floats over the bottom-right corner by default.
     <div
       ref={scrollRef}
-      className='flex-1 min-h-0 overflow-x-hidden overflow-y-auto scrollbar-thin scrollbar-thumb-rounded scrollbar-thumb-gray-700/10 scrollbar-track-transparent scrollbar-gutter-both scroll-pt-28 flex flex-col items-center justify-start px-3 pb-32 lg:pb-44'
+      className='flex-1 min-h-0 overflow-x-hidden overflow-y-auto scrollbar-thin scrollbar-thumb-rounded scrollbar-thumb-gray-700/10 scrollbar-track-transparent scrollbar-gutter-both scroll-pt-40 sm:scroll-pt-28 flex flex-col items-center justify-start px-3 pb-32 lg:pb-44'
     >
       {topItem && (
         // Sticky so the actions stay reachable mid-way through a tall group.
@@ -263,7 +264,7 @@ export function FacilitatorView() {
           <div
             role='group'
             aria-label='Discussion actions'
-            className='max-w-lg mx-auto flex items-center justify-center gap-2 flex-wrap'
+            className='max-w-xl mx-auto flex items-center justify-center gap-2 flex-wrap'
           >
             {/* The way on to the next card, so it leads the bar as the one
                 filled, larger button; the rest stay secondary. */}

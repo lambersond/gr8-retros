@@ -66,13 +66,21 @@ export function PhaseTimeline({
               ) : (
                 <Icon className='size-4' />
               )}
-              <span className='hidden md:inline'>
+              {/* Only the current step is named below xl, so the header's
+                  second row keeps room for the lead's controls. */}
+              <span
+                className={clsx(
+                  'hidden',
+                  isCurrent ? 'md:inline' : 'xl:inline',
+                )}
+              >
                 {GUIDED_PHASE_LABELS[phase]}
               </span>
               {isVoting && (
                 <CountPill
                   value={votesPerPerson}
                   phrase={`${voteCount} per person`}
+                  className='bg-paper text-text-primary'
                 />
               )}
               {isCurrent && <Info info={currentHint} className='text-white' />}

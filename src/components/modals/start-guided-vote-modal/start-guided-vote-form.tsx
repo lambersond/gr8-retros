@@ -76,7 +76,12 @@ export function StartGuidedVoteForm({
         <button type='button' onClick={onCancel} className={SECONDARY_BUTTON}>
           Not yet
         </button>
-        <button type='button' onClick={handleStart} className={PRIMARY_BUTTON}>
+        <button
+          type='button'
+          onClick={handleStart}
+          className={PRIMARY_BUTTON}
+          autoFocus
+        >
           Start voting
         </button>
       </div>

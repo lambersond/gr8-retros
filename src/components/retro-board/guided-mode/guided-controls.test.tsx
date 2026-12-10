@@ -58,9 +58,7 @@ const setup = () => useUser(<GuidedControls />, { wrapper: ModalProvider })
 // Presses Next from Group and waits for the (lazy) vote setup to open.
 async function openVoteSetup() {
   const view = setup()
-  await view.user.click(
-    screen.getByRole('button', { name: 'Next phase: Vote' }),
-  )
+  await view.user.click(screen.getByRole('button', { name: 'Next: Vote' }))
   await screen.findByText('Start voting', { selector: 'p' })
   return view
 }
@@ -76,7 +74,7 @@ describe('components/retro-board/guided-mode/guided-controls', () => {
       const { user } = setup()
 
       const button = screen.getByRole('button', {
-        name: `Next phase: ${label}`,
+        name: `Next: ${label}`,
       })
       expect(button).toHaveTextContent(`Next: ${label}`)
 
@@ -121,7 +119,7 @@ describe('components/retro-board/guided-mode/guided-controls', () => {
     setup()
 
     expect(
-      screen.queryByRole('button', { name: /^Next phase/ }),
+      screen.queryByRole('button', { name: /^Next:/ }),
     ).not.toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'End guided session' }),
