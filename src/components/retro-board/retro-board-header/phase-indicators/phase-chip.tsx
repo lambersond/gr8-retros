@@ -1,4 +1,5 @@
 import { Tooltip } from '@/components/common'
+import { CountPill } from '@/components/retro-board/count-pill'
 import type { PhaseChipProps } from './types'
 
 export function PhaseChip({
@@ -14,17 +15,7 @@ export function PhaseChip({
         className={`flex items-center gap-1.5 px-2 py-0.5 text-xs font-medium rounded-full border cursor-default ${className}`}
       >
         {label}
-        {count && (
-          <>
-            <span
-              aria-hidden
-              className='min-w-4 px-1 rounded-full bg-current/15 text-center tabular-nums'
-            >
-              {count.value}
-            </span>
-            <span className='sr-only'> ({count.phrase})</span>
-          </>
-        )}
+        {count && <CountPill value={count.value} phrase={count.phrase} />}
       </button>
     </Tooltip>
   )

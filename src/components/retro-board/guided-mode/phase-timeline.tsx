@@ -10,6 +10,8 @@ import {
 } from 'lucide-react'
 import { GUIDED_PHASE_LABELS } from './constants'
 import { Info } from '@/components/common'
+import { CountPill } from '@/components/retro-board/count-pill'
+import { formatVoteCount } from '@/components/retro-board/utils'
 import { GUIDED_PHASE_ORDER, GuidedPhase } from '@/enums'
 
 const PHASE_META: Record<GuidedPhase, { Icon: LucideIcon; hint: string }> = {
@@ -31,8 +33,14 @@ const PHASE_META: Record<GuidedPhase, { Icon: LucideIcon; hint: string }> = {
   },
 }
 
-export function PhaseTimeline({ current }: Readonly<{ current: GuidedPhase }>) {
+// `votesPerPerson` is the allowance the session lead picks on entering Vote, so
+// it only shows on the Vote step while the group is voting.
+export function PhaseTimeline({
+  current,
+  votesPerPerson,
+}: Readonly<{ current: GuidedPhase; votesPerPerson: number }>) {
   const currentIndex = GUIDED_PHASE_ORDER.indexOf(current)
+  const voteCount = formatVoteCount(votesPerPerson)
 
   return (
     <ol className='flex items-center gap-1 sm:gap-2'>
@@ -40,6 +48,8 @@ export function PhaseTimeline({ current }: Readonly<{ current: GuidedPhase }>) {
         const { Icon, hint } = PHASE_META[phase]
         const isCurrent = i === currentIndex
         const isDone = i < currentIndex
+        const isVoting = isCurrent && phase === GuidedPhase.VOTE
+        const currentHint = isVoting ? `You have ${voteCount}. ${hint}` : hint
 
         return (
           <li key={phase} className='flex items-center gap-1 sm:gap-2'>
@@ -59,7 +69,13 @@ export function PhaseTimeline({ current }: Readonly<{ current: GuidedPhase }>) {
               <span className='hidden md:inline'>
                 {GUIDED_PHASE_LABELS[phase]}
               </span>
-              {isCurrent && <Info info={hint} className='text-white' />}
+              {isVoting && (
+                <CountPill
+                  value={votesPerPerson}
+                  phrase={`${voteCount} per person`}
+                />
+              )}
+              {isCurrent && <Info info={currentHint} className='text-white' />}
             </div>
             {i < GUIDED_PHASE_ORDER.length - 1 && (
               <ChevronsRight

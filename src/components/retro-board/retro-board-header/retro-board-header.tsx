@@ -6,6 +6,7 @@ import {
   GuidedResetVotesButton,
   PhaseTimeline,
 } from '../guided-mode'
+import { getVotesPerPerson } from '../utils'
 import { PhaseIndicators } from './phase-indicators'
 import { FacilitatorActions, RetroActions } from './retro-actions'
 import { ViewingMembers } from './viewing-members'
@@ -33,6 +34,9 @@ export function RetroBoardHeader({ id }: Readonly<{ id: string }>) {
   const guidedPhase = useBoardControlsState(
     s => s.boardControls.guided?.phase ?? GuidedPhase.REFLECT,
   )
+  const votesPerPerson = useBoardControlsState(s =>
+    getVotesPerPerson(s.boardControls.voting.limit),
+  )
 
   return (
     <div className='bg-paper/50 px-3 py-2 flex flex-col gap-2'>
@@ -56,7 +60,10 @@ export function RetroBoardHeader({ id }: Readonly<{ id: string }>) {
         </div>
         <div className='flex-1 flex justify-center min-w-0'>
           {isGuided ? (
-            <PhaseTimeline current={guidedPhase} />
+            <PhaseTimeline
+              current={guidedPhase}
+              votesPerPerson={votesPerPerson}
+            />
           ) : (
             <PhaseIndicators />
           )}
