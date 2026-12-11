@@ -3,9 +3,12 @@
 import { Eraser, Play } from 'lucide-react'
 import { PhaseChip } from './phase-chip'
 import { useChosenFacilitatorPrompts } from './use-chosen-facilitator-prompts'
-import { formatVoteCount, getVotesPerPerson } from './utils'
 import { WaitingOnVoters } from '@/components/board-controls/voting'
 import { Tooltip } from '@/components/common'
+import {
+  formatVoteCount,
+  getVotesPerPerson,
+} from '@/components/retro-board/utils'
 import { VotingState } from '@/enums'
 import { useAuth } from '@/hooks/use-auth'
 import {

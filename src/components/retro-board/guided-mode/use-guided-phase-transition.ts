@@ -13,7 +13,9 @@ import {
 // render's board controls, and re-applying a phase writes them back, undoing
 // whatever changed on the board while the modal sat open.
 // `from` turns a confirm that lands after someone else already moved the
-// session on into a no-op rather than re-applying a phase.
+// session on into a no-op rather than re-applying a phase. What follows it is
+// passed to setGuidedPhase as given: the phase to move to and, entering Vote,
+// the votes per person and mode to open the vote with.
 export function useGuidedPhaseTransition() {
   const phase = useBoardControlsState(
     s => s.boardControls.guided?.phase ?? GuidedPhase.REFLECT,
@@ -33,9 +35,12 @@ export function useGuidedPhaseTransition() {
     }
   }, [phase, setGuidedPhase])
 
-  return useCallback((from: GuidedPhase, to: GuidedPhase) => {
-    const latest = latestRef.current
-    if (latest?.phase !== from) return
-    latest.setGuidedPhase(to)
-  }, [])
+  return useCallback(
+    (from: GuidedPhase, ...move: Parameters<typeof setGuidedPhase>) => {
+      const latest = latestRef.current
+      if (latest?.phase !== from) return
+      latest.setGuidedPhase(...move)
+    },
+    [],
+  )
 }

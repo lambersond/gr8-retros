@@ -28,6 +28,7 @@ import { useMusic } from '@/hooks/use-music'
 import { useVoting } from '@/hooks/use-voting'
 import { reportIssue } from '@/utils/telemetry'
 import type {
+  GuidedVotingConfig,
   RetroBoardControls,
   RetroBoardControlsActions,
   RetroBoardControlsState,
@@ -566,14 +567,30 @@ export function RetroBoardControlsProvider({
   // just re-applies that phase's snapshot.
   // ---------------------------------------------------------------------------
   const applyGuidedPhase = useCallback(
-    (phase: GuidedPhase, isActive: boolean) => {
+    (
+      phase: GuidedPhase,
+      isActive: boolean,
+      votingConfig?: GuidedVotingConfig,
+    ) => {
       const base = boardControls
 
       if (phase === GuidedPhase.VOTE) {
-        // Fresh voting session each time Vote is entered.
+        // Fresh voting session each time Vote is entered, carrying the
+        // allowance and mode the session lead picked on the way in (when
+        // given) so everyone gets them along with the open vote.
         updateBoardControlsAndResetVotes({
           guided: { isActive, phase },
-          voting: { ...base.voting, state: VotingState.OPEN, results: {} },
+          voting: {
+            ...base.voting,
+            ...(votingConfig
+              ? {
+                  limit: clampVotingLimit(votingConfig.limit),
+                  mode: votingConfig.mode,
+                }
+              : {}),
+            state: VotingState.OPEN,
+            results: {},
+          },
           facilitatorMode: { isActive: false, skippedIds: [] },
         })
       } else if (phase === GuidedPhase.DISCUSS) {
@@ -611,8 +628,8 @@ export function RetroBoardControlsProvider({
   }, [applyGuidedPhase])
 
   const setGuidedPhase = useCallback(
-    (phase: GuidedPhase) => {
-      applyGuidedPhase(phase, true)
+    (phase: GuidedPhase, votingConfig?: GuidedVotingConfig) => {
+      applyGuidedPhase(phase, true, votingConfig)
     },
     [applyGuidedPhase],
   )

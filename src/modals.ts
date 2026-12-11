@@ -76,4 +76,9 @@ export const MODALS = {
       default: module.TransferBoardModal,
     })),
   ),
+  StartGuidedVoteModal: lazy(() =>
+    import('./components/modals').then(module => ({
+      default: module.StartGuidedVoteModal,
+    })),
+  ),
 }

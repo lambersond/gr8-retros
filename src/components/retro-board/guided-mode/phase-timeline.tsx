@@ -8,44 +8,48 @@ import {
   Vote,
   type LucideIcon,
 } from 'lucide-react'
+import { GUIDED_PHASE_LABELS } from './constants'
 import { Info } from '@/components/common'
+import { CountPill } from '@/components/retro-board/count-pill'
+import { formatVoteCount } from '@/components/retro-board/utils'
 import { GUIDED_PHASE_ORDER, GuidedPhase } from '@/enums'
 
-const PHASE_META: Record<
-  GuidedPhase,
-  { label: string; Icon: LucideIcon; hint: string }
-> = {
+const PHASE_META: Record<GuidedPhase, { Icon: LucideIcon; hint: string }> = {
   [GuidedPhase.REFLECT]: {
-    label: 'Reflect',
     Icon: NotebookPen,
     hint: 'Add your own reflections. Everyone writes privately; other cards stay hidden until the group moves on.',
   },
   [GuidedPhase.GROUP]: {
-    label: 'Group',
     Icon: Combine,
     hint: 'Drag similar cards together to group related ideas.',
   },
   [GuidedPhase.VOTE]: {
-    label: 'Vote',
     Icon: Vote,
     hint: 'Vote for the topics worth discussing, then hit the “Cast My Votes” button.',
   },
   [GuidedPhase.DISCUSS]: {
-    label: 'Discuss',
     Icon: MessagesSquare,
     hint: 'Work through the top voted topics and capture action items.',
   },
 }
 
-export function PhaseTimeline({ current }: Readonly<{ current: GuidedPhase }>) {
+// `votesPerPerson` is the allowance the session lead picks on entering Vote, so
+// it only shows on the Vote step while the group is voting.
+export function PhaseTimeline({
+  current,
+  votesPerPerson,
+}: Readonly<{ current: GuidedPhase; votesPerPerson: number }>) {
   const currentIndex = GUIDED_PHASE_ORDER.indexOf(current)
+  const voteCount = formatVoteCount(votesPerPerson)
 
   return (
     <ol className='flex items-center gap-1 sm:gap-2'>
       {GUIDED_PHASE_ORDER.map((phase, i) => {
-        const { label, Icon, hint } = PHASE_META[phase]
+        const { Icon, hint } = PHASE_META[phase]
         const isCurrent = i === currentIndex
         const isDone = i < currentIndex
+        const isVoting = isCurrent && phase === GuidedPhase.VOTE
+        const currentHint = isVoting ? `You have ${voteCount}. ${hint}` : hint
 
         return (
           <li key={phase} className='flex items-center gap-1 sm:gap-2'>
@@ -62,8 +66,24 @@ export function PhaseTimeline({ current }: Readonly<{ current: GuidedPhase }>) {
               ) : (
                 <Icon className='size-4' />
               )}
-              <span className='hidden md:inline'>{label}</span>
-              {isCurrent && <Info info={hint} className='text-white' />}
+              {/* Only the current step is named below xl, so the header's
+                  second row keeps room for the lead's controls. */}
+              <span
+                className={clsx(
+                  'hidden',
+                  isCurrent ? 'md:inline' : 'xl:inline',
+                )}
+              >
+                {GUIDED_PHASE_LABELS[phase]}
+              </span>
+              {isVoting && (
+                <CountPill
+                  value={votesPerPerson}
+                  phrase={`${voteCount} per person`}
+                  className='bg-paper text-text-primary'
+                />
+              )}
+              {isCurrent && <Info info={currentHint} className='text-white' />}
             </div>
             {i < GUIDED_PHASE_ORDER.length - 1 && (
               <ChevronsRight

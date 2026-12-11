@@ -62,7 +62,7 @@ export function WaitingOnVoters() {
     >
       <button
         type='button'
-        className='flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-full border bg-warning/10 text-warning border-warning/30 hover:bg-warning/20 cursor-pointer'
+        className='flex items-center gap-1 px-2 py-0.5 text-xs font-medium whitespace-nowrap rounded-full border bg-warning/10 text-warning border-warning/30 hover:bg-warning/20 cursor-pointer'
       >
         <Hourglass size={12} aria-hidden />
         Waiting on <span className='tabular-nums'>{pending.length}</span>

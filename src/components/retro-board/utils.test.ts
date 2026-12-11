@@ -1,6 +1,6 @@
 import { formatVoteCount, getVotesPerPerson } from './utils'
 
-describe('components/retro-board/retro-board-header/phase-indicators/utils', () => {
+describe('components/retro-board/utils', () => {
   it.each([
     [0, '0 votes'],
     [1, '1 vote'],
