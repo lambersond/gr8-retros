@@ -15,6 +15,9 @@ export default [
   { files: ['**/*.{js,mjs,cjs,ts,jsx,tsx}'] },
   { languageOptions: { globals: { ...globals.browser, ...globals.node } } },
   { settings: { react: { version: 'detect' } } },
+  // Lets the import rules follow `@/` imports and read .ts/.tsx files. Without
+  // it they report nothing.
+  { settings: importX.flatConfigs.typescript.settings },
   pluginJs.configs.recommended,
   ...tseslint.configs.recommended,
   pluginReact.configs.flat.recommended,
@@ -75,6 +78,7 @@ export default [
         {
           pathGroups: [
             { pattern: 'react', group: 'external', position: 'before' },
+            { pattern: '@/**', group: 'unknown' },
           ],
           pathGroupsExcludedImportTypes: ['react', 'type'],
           groups: [
@@ -124,7 +128,7 @@ export default [
           ],
         },
       ],
-      'import/no-cycle': ['error', { maxDepth: 1 }],
+      'import/no-cycle': ['error', { maxDepth: Infinity }],
       'import/no-self-import': 'error',
       'import/no-useless-path-segments': 'error',
       'prettier/prettier': [
@@ -142,6 +146,11 @@ export default [
         },
       ],
     },
+  },
+  {
+    // Test-only: these render hooks and components inside the real provider.
+    files: ['src/hooks/use-modals.test.tsx', 'src/utils/test-utils.tsx'],
+    rules: { 'import/no-restricted-paths': 'off' },
   },
   globalIgnores([
     // Default ignores of eslint-config-next:
