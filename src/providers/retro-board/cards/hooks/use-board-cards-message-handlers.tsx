@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { BoardCardsMessageType } from '../enums'
 import { useBoardCardsDispatch } from '../provider'
-import { isSavingDiscussed } from '../save-discussed'
+import { isAwaitingSave } from '../save-discussed'
 
 export function useBoardCardsMessageHandlers() {
   const dispatch = useBoardCardsDispatch()
@@ -17,9 +17,13 @@ export function useBoardCardsMessageHandlers() {
 
         [BoardCardsMessageType.UPDATE_CARD]: data => {
           const { cardId, patch } = data.payload
-          // This tab's newer choice stays on screen until it is saved and
-          // shared; an older one arriving meanwhile would flip the card back.
-          if ('isDiscussed' in patch && isSavingDiscussed(cardId)) return
+          // An older change arriving mid-save would flip the card back.
+          if (
+            'isDiscussed' in patch &&
+            isAwaitingSave(cardId, patch.isDiscussed)
+          ) {
+            return
+          }
           dispatch({
             type: BoardCardsMessageType.UPDATE_CARD,
             cardId,

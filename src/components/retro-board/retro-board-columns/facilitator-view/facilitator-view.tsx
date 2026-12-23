@@ -22,7 +22,14 @@ import { ExitingOverlay } from './exiting-overlay'
 import { StackPeekLayers } from './stack-peek-layers'
 import { TopCard } from './top-card'
 import { usePreviousItem } from './use-previous-item'
-import { getItemCards, getItemId, isItemDiscussed, sortItems } from './utils'
+import {
+  getCardIdsToReopen,
+  getItemCards,
+  getItemId,
+  isItemDiscussed,
+  moveToFront,
+  sortItems,
+} from './utils'
 import { useColumnMap } from '@/components/column-badge'
 import { useAuth } from '@/hooks/use-auth'
 import { useBoardId } from '@/hooks/use-board-id'
@@ -39,6 +46,7 @@ import {
   useBoardControlsActions,
   useBoardControlsState,
 } from '@/providers/retro-board/controls'
+import { isRepeatClick } from '@/utils/is-repeat-click'
 import type { FacilitatorItem } from './types'
 
 const PRIMARY_ACTION =
@@ -46,10 +54,6 @@ const PRIMARY_ACTION =
 
 const SECONDARY_ACTION =
   'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-text-secondary border border-border-light hover:bg-hover transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent'
-
-// The view moves on at once, so the second click of a double-click would land
-// on the next card and move past it too.
-const isRepeatClick = (event: React.MouseEvent) => event.detail > 1
 
 export function FacilitatorView() {
   const { user } = useAuth()
@@ -68,6 +72,9 @@ export function FacilitatorView() {
   const [exitingItem, setExitingItem] = useState<FacilitatorItem>()
   const skippedIdsArray = useBoardControlsState(
     s => s.boardControls.facilitatorMode.skippedIds ?? [],
+  )
+  const returnedId = useBoardControlsState(
+    s => s.boardControls.facilitatorMode.returnedId,
   )
   const { updateBoardControls, endFacilitation } = useBoardControlsActions(
     a => ({
@@ -94,18 +101,23 @@ export function FacilitatorView() {
     const undiscussed = allItems.filter(
       item => !isItemDiscussed(item, boardCards.cards),
     )
-    const base = sortItems(undiscussed, boardCards.sort, boardCards.cards)
+    const base = moveToFront(
+      sortItems(undiscussed, boardCards.sort, boardCards.cards),
+      returnedId,
+    )
     if (skippedIdsArray.length === 0) return base
     const skippedSet = new Set(skippedIdsArray)
     // Skipped items are removed from the queue entirely; once every item has
     // been skipped (or discussed) the end-of-facilitation view is shown.
     return base.filter(item => !skippedSet.has(getItemId(item)))
-  }, [allItems, boardCards.cards, boardCards.sort, skippedIdsArray])
+  }, [allItems, boardCards.cards, boardCards.sort, skippedIdsArray, returnedId])
 
   const topItem = sorted[0]
   const topId = topItem ? getItemId(topItem) : undefined
   const remainingCount = Math.max(0, sorted.length - 1)
   const previousItem = usePreviousItem(allItems, sorted)
+  // Per item, the cards this tab's Mark Discussed marked.
+  const finishedIdsRef = useRef(new Map<string, string[]>())
 
   // Detect when the top card is discussed for exit animation
   useEffect(() => {
@@ -139,13 +151,11 @@ export function FacilitatorView() {
   const handleMarkDiscussed = useCallback(
     (event: React.MouseEvent) => {
       if (!topItem || isRepeatClick(event)) return
-      const undiscussed = getItemCards(topItem, boardCards.cards).filter(
-        card => !card.isDiscussed,
-      )
-      setDiscussed(
-        undiscussed.map(card => card.id),
-        true,
-      )
+      const undiscussedIds = getItemCards(topItem, boardCards.cards)
+        .filter(card => !card.isDiscussed)
+        .map(card => card.id)
+      finishedIdsRef.current.set(getItemId(topItem), undiscussedIds)
+      setDiscussed(undiscussedIds, true)
     },
     [topItem, boardCards.cards, setDiscussed],
   )
@@ -238,26 +248,26 @@ export function FacilitatorView() {
     })
   }, [topItem, skippedIdsArray, updateBoardControls])
 
-  // Undoes whatever took the item out of the queue, which puts it back in
-  // front for everyone.
+  // Undoes whatever took the item out of the queue. Naming it as the one gone
+  // back to puts it in front for everyone, even if votes or comments have
+  // changed the order since.
   const handleBack = useCallback(
     (event: React.MouseEvent) => {
       if (!previousItem || isRepeatClick(event)) return
       const itemId = getItemId(previousItem)
-      if (skippedIdsArray.includes(itemId)) {
-        updateBoardControls({
-          facilitatorMode: {
-            isActive: true,
-            skippedIds: skippedIdsArray.filter(id => id !== itemId),
-          },
-        })
-      }
-      if (isItemDiscussed(previousItem, boardCards.cards)) {
-        setDiscussed(
-          getItemCards(previousItem, boardCards.cards).map(card => card.id),
-          false,
-        )
-      }
+      const finishedIds = finishedIdsRef.current.get(itemId) ?? []
+      finishedIdsRef.current.delete(itemId)
+      updateBoardControls({
+        facilitatorMode: {
+          isActive: true,
+          skippedIds: skippedIdsArray.filter(id => id !== itemId),
+          returnedId: itemId,
+        },
+      })
+      setDiscussed(
+        getCardIdsToReopen(previousItem, finishedIds, boardCards.cards),
+        false,
+      )
     },
     [
       previousItem,

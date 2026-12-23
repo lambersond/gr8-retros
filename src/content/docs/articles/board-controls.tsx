@@ -259,7 +259,8 @@ export default function BoardControls() {
         <li>
           Moved on too soon? <strong>Back</strong> returns everyone to the
           previous card, whether it was marked discussed or skipped. It works
-          after the last card too.
+          after the last card too. It remembers the cards you have seen since
+          opening the board, so it is off right after a refresh.
         </li>
         <li>
           When a card or group is taller than the screen, the discussion area

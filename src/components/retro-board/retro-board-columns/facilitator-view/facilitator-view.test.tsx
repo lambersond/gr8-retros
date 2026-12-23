@@ -7,9 +7,9 @@ import {
 } from '@/providers/retro-board/cards'
 import type { Board, Card } from '@/types'
 
-const mockPublish = jest.fn()
+const mockPublish = jest.fn(async () => {})
 const mockUpdateBoardControls = jest.fn()
-let mockSkippedIds: string[] = []
+let mockFacilitatorMode: { skippedIds: string[]; returnedId?: string }
 
 jest.mock('ably/react', () => ({
   useChannel: () => ({ publish: mockPublish }),
@@ -21,7 +21,7 @@ jest.mock('@/providers/retro-board/columns', () => ({}))
 jest.mock('@/providers/retro-board/controls', () => ({
   useBoardControlsState: (selector: (s: unknown) => unknown) =>
     selector({
-      boardControls: { facilitatorMode: { skippedIds: mockSkippedIds } },
+      boardControls: { facilitatorMode: mockFacilitatorMode },
     }),
   useBoardControlsActions: (selector: (a: unknown) => unknown) =>
     selector({
@@ -74,7 +74,7 @@ const board = {
   id: 'board',
   cards: [
     card('Deploys', 1),
-    card('Flaky tests', 2, { cardGroupId: 'tests' }),
+    card('Flaky tests', 2, { cardGroupId: 'tests', isDiscussed: true }),
     card('Slow tests', 3, { cardGroupId: 'tests' }),
     card('Demos', 4),
   ],
@@ -115,7 +115,7 @@ describe('components/retro-board/retro-board-columns/facilitator-view', () => {
 
   beforeEach(() => {
     jest.clearAllMocks()
-    mockSkippedIds = []
+    mockFacilitatorMode = { skippedIds: [] }
     let waiting: ((response: Response) => void)[] = []
     globalThis.fetch = jest.fn(
       () => new Promise<Response>(resolve => waiting.push(resolve)),
@@ -128,8 +128,12 @@ describe('components/retro-board/retro-board-columns/facilitator-view', () => {
       })
   })
 
-  // Lets a save a test left waiting finish, so it can't reach into the next.
-  afterEach(() => answerSaves(true))
+  // Lets the saves a test left waiting finish, so they can't reach into the
+  // next. Going back adds a second one after the first.
+  afterEach(async () => {
+    await answerSaves(true)
+    await answerSaves(true)
+  })
 
   it('leads the discussion actions with Mark Discussed', () => {
     useUser(<View />)
@@ -193,14 +197,43 @@ describe('components/retro-board/retro-board-columns/facilitator-view', () => {
 
     await user.click(button('Back'))
     expect(screen.getByText(/Now: Tests/)).toBeInTheDocument()
-    expect(savedChanges().slice(-2)).toEqual([
-      { cardId: 'Flaky tests', isDiscussed: false },
+    // Flaky tests was ticked off before the group was, so it stays that way.
+    expect(savedChanges().slice(1)).toEqual([
+      { cardId: 'Slow tests', isDiscussed: true },
       { cardId: 'Slow tests', isDiscussed: false },
     ])
 
     await user.click(button('Back'))
     expect(screen.getByText(/Now: Deploys/)).toBeInTheDocument()
     expect(button('Back')).toBeDisabled()
+  })
+
+  it('goes back one item for a double-click', async () => {
+    const { user } = useUser(<View />)
+    await user.click(button('Mark Discussed'))
+    await user.click(button('Mark Discussed'))
+
+    await user.dblClick(button('Back'))
+
+    expect(screen.getByText(/Now: Tests/)).toBeInTheDocument()
+  })
+
+  it('reopens every card of a group someone else marked discussed', async () => {
+    const { user } = useUser(<View />)
+    for (const cardId of ['Deploys', 'Slow tests']) {
+      act(() =>
+        receive.UPDATE_CARD({
+          payload: { cardId, patch: { isDiscussed: true } },
+        }),
+      )
+    }
+
+    await user.click(button('Back'))
+
+    expect(savedChanges()).toEqual([
+      { cardId: 'Flaky tests', isDiscussed: false },
+      { cardId: 'Slow tests', isDiscussed: false },
+    ])
   })
 
   it('stays on the card gone back to when its older change arrives late', async () => {
@@ -216,24 +249,48 @@ describe('components/retro-board/retro-board-columns/facilitator-view', () => {
     )
 
     expect(screen.getByText(/Now: Deploys/)).toBeInTheDocument()
+    // Nor does the copy that was fading out cover it.
+    expect(screen.queryByText(/Leaving/)).not.toBeInTheDocument()
+  })
+
+  it('shows the card gone back to even if another has overtaken it', async () => {
+    const { user, rerender } = useUser(<View />)
+    act(() => receive.SORT_CARDS({ payload: { sort: 'BY_UPVOTES' } }))
+    await user.click(button('Mark Discussed'))
+    act(() =>
+      receive.TOGGLE_UPVOTE({
+        payload: { cardId: 'Slow tests', userId: 'someone' },
+      }),
+    )
+
+    await user.click(button('Back'))
+    mockFacilitatorMode =
+      mockUpdateBoardControls.mock.calls[0][0].facilitatorMode
+    rerender(<View />)
+
+    expect(screen.getByText(/Now: Deploys/)).toBeInTheDocument()
   })
 
   it('goes back to a skipped card without touching the other skips', async () => {
     const { user, rerender } = useUser(<View />)
-    mockSkippedIds = ['card-Demos', 'card-Deploys']
+    mockFacilitatorMode = { skippedIds: ['card-Demos', 'card-Deploys'] }
     rerender(<View />)
     expect(screen.getByText(/Now: Tests/)).toBeInTheDocument()
 
     await user.click(button('Back'))
 
     expect(mockUpdateBoardControls).toHaveBeenCalledWith({
-      facilitatorMode: { isActive: true, skippedIds: ['card-Demos'] },
+      facilitatorMode: {
+        isActive: true,
+        skippedIds: ['card-Demos'],
+        returnedId: 'card-Deploys',
+      },
     })
     expect(globalThis.fetch).not.toHaveBeenCalled()
   })
 
   it('goes back from the end of the discussion', async () => {
-    mockSkippedIds = ['card-Deploys', 'group-tests']
+    mockFacilitatorMode = { skippedIds: ['card-Deploys', 'group-tests'] }
     const { user } = useUser(<View />)
 
     await user.click(button('Mark Discussed'))

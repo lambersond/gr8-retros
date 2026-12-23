@@ -1,10 +1,25 @@
 import { reportIssue } from '@/utils/telemetry'
 
-// The newest choice for each card whose save is still running.
-const unsaved = new Map<string, boolean>()
+type Save = {
+  /** This tab's newest choice. */
+  chosen: boolean
+  /** What the rest of the board has, as far as this tab has heard. */
+  board: boolean
+}
 
-export function isSavingDiscussed(cardId: string) {
-  return unsaved.has(cardId)
+// Cards whose save is still running.
+const saves = new Map<string, Save>()
+
+/**
+ * Takes note of a change someone shared. True while this tab's own choice for
+ * the card is still being saved: that one stays on screen, because it goes out
+ * to everyone last.
+ */
+export function isAwaitingSave(cardId: string, sharedIsDiscussed: boolean) {
+  const save = saves.get(cardId)
+  if (!save) return false
+  save.board = sharedIsDiscussed
+  return true
 }
 
 async function postDiscussed(cardId: string, isDiscussed: boolean) {
@@ -24,8 +39,8 @@ async function postDiscussed(cardId: string, isDiscussed: boolean) {
 /**
  * Shows the change right away, then saves it and shares it with the board.
  * Saves for one card run one at a time, so marking a card and going straight
- * back can't reach the server in the wrong order. If a save fails, the card
- * goes back to what was last saved.
+ * back can't reach the server in the wrong order. If it can't be saved or
+ * shared, the card goes back to how everyone else has it.
  */
 export async function saveDiscussed({
   cardId,
@@ -38,29 +53,36 @@ export async function saveDiscussed({
   /** Updates the card in this tab only. */
   show: (isDiscussed: boolean) => void
   /** Tells everyone on the board. */
-  share: (isDiscussed: boolean) => void
+  share: (isDiscussed: boolean) => Promise<unknown>
 }>) {
-  const isAlreadySaving = unsaved.has(cardId)
-  unsaved.set(cardId, isDiscussed)
   show(isDiscussed)
-  // The save already running picks up the newer choice when it gets there.
-  if (isAlreadySaving) return
-
-  let saved = !isDiscussed
-  let hasSaved = false
-  let next = isDiscussed
-  while (next !== saved) {
-    if (await postDiscussed(cardId, next)) {
-      saved = next
-      hasSaved = true
-      next = unsaved.get(cardId) ?? saved
-    } else {
-      reportIssue('card_discussed_save_failed')
-      show(saved)
-      next = saved
-    }
+  const running = saves.get(cardId)
+  if (running) {
+    // The save already running picks this up when it gets there.
+    running.chosen = isDiscussed
+    return
   }
 
-  unsaved.delete(cardId)
-  if (hasSaved) share(saved)
+  const save: Save = { chosen: isDiscussed, board: !isDiscussed }
+  saves.set(cardId, save)
+  let saved: boolean | undefined
+  while (save.chosen !== saved) {
+    const next = save.chosen
+    if (await postDiscussed(cardId, next)) {
+      saved = next
+    } else {
+      reportIssue('card_discussed_save_failed')
+      show(saved ?? save.board)
+      break
+    }
+  }
+  saves.delete(cardId)
+  if (saved === undefined) return
+
+  try {
+    await share(saved)
+  } catch {
+    reportIssue('card_discussed_share_failed')
+    show(save.board)
+  }
 }

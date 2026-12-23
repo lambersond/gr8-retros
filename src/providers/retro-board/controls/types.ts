@@ -35,6 +35,8 @@ export type RetroBoardControls = {
   facilitatorMode: {
     isActive: boolean
     skippedIds: string[]
+    /** The item last gone back to; first in the queue while it waits there. */
+    returnedId?: string
   }
   guided: {
     isActive: boolean

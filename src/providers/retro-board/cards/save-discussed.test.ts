@@ -1,4 +1,4 @@
-import { isSavingDiscussed, saveDiscussed } from './save-discussed'
+import { isAwaitingSave, saveDiscussed } from './save-discussed'
 
 jest.mock('@/utils/telemetry', () => ({ reportIssue: jest.fn() }))
 
@@ -13,7 +13,7 @@ describe('providers/retro-board/cards/save-discussed', () => {
   // Every request waits until the test answers it, in the order they were sent.
   let answers: ((ok: boolean) => Promise<void>)[]
   const show = jest.fn()
-  const share = jest.fn()
+  const share = jest.fn(async () => {})
 
   const save = (isDiscussed: boolean) =>
     saveDiscussed({ cardId: CARD_ID, isDiscussed, show, share })
@@ -37,12 +37,18 @@ describe('providers/retro-board/cards/save-discussed', () => {
 
     expect(show.mock.calls).toEqual([[true]])
     expect(share).not.toHaveBeenCalled()
-    expect(isSavingDiscussed(CARD_ID)).toBe(true)
 
     await answers[0](true)
 
     expect(share.mock.calls).toEqual([[true]])
-    expect(isSavingDiscussed(CARD_ID)).toBe(false)
+  })
+
+  it('holds back changes others share only while it is saving', async () => {
+    save(true)
+    expect(isAwaitingSave(CARD_ID, false)).toBe(true)
+
+    await answers[0](true)
+    expect(isAwaitingSave(CARD_ID, false)).toBe(false)
   })
 
   it('saves a change made mid-save after the first, and shares only the last', async () => {
@@ -66,7 +72,22 @@ describe('providers/retro-board/cards/save-discussed', () => {
 
     expect(show.mock.calls).toEqual([[true], [false]])
     expect(share).not.toHaveBeenCalled()
-    expect(isSavingDiscussed(CARD_ID)).toBe(false)
+  })
+
+  it('leaves the card as someone else marked it when the save fails', async () => {
+    save(true)
+    isAwaitingSave(CARD_ID, true)
+    await answers[0](false)
+
+    expect(show).toHaveBeenLastCalledWith(true)
+  })
+
+  it('puts the card back when the board could not be told', async () => {
+    share.mockRejectedValueOnce(new Error('channel suspended'))
+    save(true)
+    await answers[0](true)
+
+    expect(show.mock.calls).toEqual([[true], [false]])
   })
 
   it('goes back to what was saved when a later change fails', async () => {
