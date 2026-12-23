@@ -1,5 +1,5 @@
 import { Dropdown } from '../../common'
-import { MusicPlayButton } from '.'
+import { MusicPlayButton } from './music-play-button'
 import { MUSIC_OPTIONS } from '@/constants'
 import {
   useBoardControlsActions,

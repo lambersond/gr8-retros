@@ -1,9 +1,4 @@
-export type DropdownOption<S = string, T = string> = {
-  id: S
-  label: React.ReactNode
-  searchText?: string
-  value?: T
-}
+import type { DropdownOption } from '@/types'
 
 export type DropdownProps<S = string, T = string | number> = {
   options: DropdownOption<S, T>[]

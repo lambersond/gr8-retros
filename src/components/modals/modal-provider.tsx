@@ -1,18 +1,7 @@
-import {
-  type Dispatch,
-  type ReactNode,
-  createContext,
-  useReducer,
-  Suspense,
-  use,
-} from 'react'
+import { type ReactNode, useReducer, Suspense, use } from 'react'
+import { ModalDispatchCtx, ModalStateCtx } from '@/hooks/modal-contexts'
 import { MODALS } from '@/modals'
-import type { ModalMap, Modal, ModalState, ModalAction } from '@/types/modals'
-
-export const ModalStateCtx = createContext<ModalState | undefined>(undefined)
-export const ModalDispatchCtx = createContext<
-  Dispatch<ModalAction<keyof ModalMap>> | undefined
->(undefined)
+import type { Modal, ModalState, ModalAction } from '@/types/modals'
 
 const reducer = (state: ModalState, action: ModalAction<Modal>): ModalState => {
   switch (action.type) {

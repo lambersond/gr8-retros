@@ -2,7 +2,7 @@
 
 import { createContext, useEffect, useMemo, useState } from 'react'
 import { usePresence, usePresenceListener } from 'ably/react'
-import { useBoardRole } from '../board-memberships'
+import { useBoardRole } from '../retro-board/board-settings'
 import { useAuth } from '@/hooks/use-auth'
 import type {
   ViewingMembers,

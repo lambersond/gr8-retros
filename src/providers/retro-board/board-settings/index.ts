@@ -1,6 +1,7 @@
 export { BoardSettingsProvider, useBoardSettingsDispatch } from './provider'
 export { useBoardMembers } from './hooks/use-board-members'
 export { useBoardPermissions } from './hooks/use-board-permissions'
+export { useBoardRole } from './hooks/use-board-role'
 export { useBoardSettings } from './hooks/use-board-settings'
 export { useBoardSettingsActions } from './hooks/use-board-settings-actions'
 export { useBoardSettingsMessageHandlers } from './hooks/use-board-settings-message-manager'

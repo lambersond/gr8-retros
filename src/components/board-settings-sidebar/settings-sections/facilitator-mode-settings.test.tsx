@@ -1,5 +1,5 @@
-import { render, screen, waitFor } from '@test-utils'
 import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@test-utils'
 import { FacilitatorModeSettings } from './facilitator-mode-settings'
 
 const mockSaveSetting = jest.fn()

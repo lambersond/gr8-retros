@@ -1,7 +1,7 @@
 import { renderHook } from '@test-utils'
 import { useChooseFacilitatorModal } from './use-choose-facilitator-modal'
-import { ModalStateCtx } from '@/components/modals/modal-provider'
 import { BoardRole } from '@/enums'
+import { ModalStateCtx } from '@/hooks/modal-contexts'
 import { reportIssue } from '@/utils/telemetry'
 import type { DiceSession } from '@/providers/retro-board/facilitator-dice'
 import type { ModalState } from '@/types'

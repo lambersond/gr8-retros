@@ -1,6 +1,7 @@
 import { Square } from 'lucide-react'
 import { IconButton, TimeInput } from '../../common'
-import { TimerAddMinuteButton, TimerPlayButton } from '.'
+import { TimerAddMinuteButton } from './timer-add-minute-button'
+import { TimerPlayButton } from './timer-play-button'
 import {
   useBoardControlsActions,
   useBoardControlsState,

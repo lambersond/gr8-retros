@@ -1,5 +1,5 @@
-import { act, renderHook, waitFor } from '@test-utils'
 import Cookies from 'js-cookie'
+import { act, renderHook, waitFor } from '@test-utils'
 import { useAuth } from './use-auth'
 import { COOKIE_KEY_LAST_ACCOUNT_ID, COOKIE_KEY_USER_ID } from '@/constants'
 import { PaymentTier } from '@/enums'

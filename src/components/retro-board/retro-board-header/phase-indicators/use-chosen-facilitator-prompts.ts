@@ -9,8 +9,8 @@ import {
   useState,
 } from 'react'
 import { useAllVotesInPrompt } from '@/components/board-controls/voting/use-all-votes-in-prompt'
-import { ModalStateCtx } from '@/components/modals/modal-provider'
 import { VotingState } from '@/enums'
+import { ModalStateCtx } from '@/hooks/modal-contexts'
 import { useAuth } from '@/hooks/use-auth'
 import { useModals } from '@/hooks/use-modals'
 import {

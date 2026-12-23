@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MUSIC_OPTIONS } from '@/constants'
-import type { DropdownOption } from '@/components/common'
+import type { DropdownOption } from '@/types'
 
 const TICKING_DURATION = 8 // seconds
 const TICKING_TRIGGER_AT = 9 // seconds remaining
