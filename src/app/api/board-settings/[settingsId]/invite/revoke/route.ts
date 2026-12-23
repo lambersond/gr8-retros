@@ -1,9 +1,9 @@
 import { type NextRequest, NextResponse } from 'next/server'
-import { withUser } from '@/lib/auth-handlers'
+import { withAccount } from '@/lib/auth-handlers'
 import { boardInviteService } from '@/server/board-invite'
 import type { WithUserUser } from '@/types'
 
-export const DELETE = withUser(
+export const DELETE = withAccount(
   async (
     _req: NextRequest,
     {

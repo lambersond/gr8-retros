@@ -1,8 +1,8 @@
 import { type NextRequest, NextResponse } from 'next/server'
-import { withUser } from '@/lib/auth-handlers'
+import { withAccount } from '@/lib/auth-handlers'
 import { boardSettingsService } from '@/server/board-settings'
 
-export const POST = withUser(
+export const POST = withAccount(
   async (
     req: NextRequest,
     {

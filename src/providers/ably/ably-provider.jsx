@@ -6,10 +6,15 @@ import { LiveObjects } from 'ably/liveobjects'
 import { AblyProvider as AProvider } from 'ably/react'
 import PropTypes from 'prop-types'
 import { saveRecoveryKey, takeRecoveryKey } from './recovery'
+import { getOrCreateAnonymousId } from '@/utils/anonymous-user'
 
 export const ABLY_RECONNECTED_EVENT = 'ably:reconnected'
 
 function createClient() {
+  // The token request below names a guest's connection after this cookie, so it
+  // has to exist first.
+  if (globalThis.window !== undefined) getOrCreateAnonymousId()
+
   const recoveryKey = takeRecoveryKey()
 
   return new Ably.Realtime({

@@ -1,8 +1,8 @@
 import { type NextRequest, NextResponse } from 'next/server'
-import { withUser } from '@/lib/auth-handlers'
+import { withAccount } from '@/lib/auth-handlers'
 import { boardService } from '@/server/board'
 
-export const PUT = withUser(
+export const PUT = withAccount(
   async (
     req: NextRequest,
     {

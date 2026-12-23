@@ -1,8 +1,8 @@
 import { type NextRequest, NextResponse } from 'next/server'
-import { withUser } from '@/lib/auth-handlers'
+import { withAccount } from '@/lib/auth-handlers'
 import { boardSettingsService } from '@/server/board-settings'
 
-export const PUT = withUser(
+export const PUT = withAccount(
   async (
     req: NextRequest,
     {
@@ -30,7 +30,7 @@ export const PUT = withUser(
   },
 )
 
-export const DELETE = withUser(
+export const DELETE = withAccount(
   async (
     req: NextRequest,
     {

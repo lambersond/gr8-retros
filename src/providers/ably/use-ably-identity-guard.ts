@@ -5,23 +5,29 @@ import {
   reloadWithFreshConnection,
 } from './recovery'
 import { useAuth } from '@/hooks/use-auth'
+import type { ConnectionState } from 'ably'
+
+// The states in which the server has settled who the connection belongs to.
+// Ably fails a connection whose renewed token names someone else.
+const SETTLED_STATES: ConnectionState[] = ['connected', 'failed']
 
 /**
- * Makes sure a signed-in user's Ably connection is identified as that user.
+ * Makes sure the Ably connection is identified as the current user.
  *
- * Presence, dice rolls and the chosen facilitator are all keyed by the Ably
- * clientId, so a connection still carrying a pre-sign-in (anonymous) identity
- * leaves a brand-new member unable to roll until they refresh. That happens
- * when the connection recovered after the sign-in redirect is the one opened
- * before signing in. A connection's clientId can't change, so the fix is a
- * reload on a fresh connection.
+ * Presence, votes, dice rolls and the chosen facilitator are matched by the
+ * Ably clientId, so a connection carrying another identity leaves its user
+ * unable to take part until they refresh. That happens when the person changes
+ * under an open or recovered connection: a guest signs in, or an account signs
+ * out or its session ends. A connection's clientId can't change, so the fix is
+ * a reload on a fresh connection.
  */
 export function useAblyIdentityGuard() {
   const ably = useAbly()
-  const { isAuthenticated, user } = useAuth()
+  const { status, user } = useAuth()
 
   useEffect(() => {
-    if (!isAuthenticated) return
+    // Until the session has loaded, the user id is only a guess.
+    if (status === 'loading') return
 
     const verifyIdentity = () => {
       const connectedAs = ably.auth.clientId
@@ -33,7 +39,7 @@ export function useAblyIdentityGuard() {
       }
 
       console.warn(
-        `Ably connection is identified as "${connectedAs}" but the signed-in user is "${user.id}". Reloading on a fresh connection.`,
+        `Ably connection is identified as "${connectedAs}" but the current user is "${user.id}". Reloading on a fresh connection.`,
       )
       if (!reloadWithFreshConnection()) {
         console.error(
@@ -42,10 +48,12 @@ export function useAblyIdentityGuard() {
       }
     }
 
-    verifyIdentity()
-    ably.connection.on('connected', verifyIdentity)
-    return () => {
-      ably.connection.off('connected', verifyIdentity)
+    if (SETTLED_STATES.includes(ably.connection.state)) {
+      verifyIdentity()
     }
-  }, [ably, isAuthenticated, user.id])
+    ably.connection.on(SETTLED_STATES, verifyIdentity)
+    return () => {
+      ably.connection.off(verifyIdentity)
+    }
+  }, [ably, status, user.id])
 }

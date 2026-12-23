@@ -26,8 +26,9 @@ export function useColumn(
           credentials: 'include',
           body: JSON.stringify({ content: data, type: columnType }),
         })
-          .then(resp => resp.json())
+          .then(resp => (resp.ok ? resp.json() : undefined))
           .then(newCard => {
+            if (!newCard) return
             publish({
               data: {
                 type: 'ADD_CARD',

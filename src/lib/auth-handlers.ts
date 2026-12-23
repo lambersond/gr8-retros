@@ -1,7 +1,8 @@
 import { cookies } from 'next/headers'
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
-import { COOKIE_KEY_USER_ID } from '@/constants'
+import { COOKIE_KEY_USER_ID, COOKIE_KEY_USER_NAME } from '@/constants'
+import { isAnonymousId } from '@/utils/anonymous-id'
 
 type User = {
   id: string
@@ -14,22 +15,49 @@ type AuthenticatedHandlerWithContext<T = any> = (
   user: User,
 ) => Promise<NextResponse>
 
+type Caller = User & { isGuest: boolean }
+
+// The signed-in account, or else the guest named by the browser's cookie. Only
+// the session proves who someone is; the cookie is whatever the browser sent.
+async function getCaller(): Promise<Caller | undefined> {
+  const [session, cookieStore] = await Promise.all([auth(), cookies()])
+  const guestId = cookieStore.get(COOKIE_KEY_USER_ID)?.value
+  const guestName = cookieStore.get(COOKIE_KEY_USER_NAME)?.value
+
+  if (session?.user?.id) {
+    return {
+      id: session.user.id,
+      name: session.user.name || guestName || 'Anonymous User',
+      isGuest: false,
+    }
+  }
+
+  if (!isAnonymousId(guestId)) return
+  return { id: guestId, name: guestName || 'Anonymous User', isGuest: true }
+}
+
+const unauthorized = () =>
+  NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+/** For what guests may do too, such as adding cards to a public board. */
 export function withUser<T = any>(handler: AuthenticatedHandlerWithContext<T>) {
   return async (req: NextRequest, context: T) => {
-    const session = await auth()
+    const caller = await getCaller()
+    if (!caller) return unauthorized()
 
-    const cookie = await cookies()
-    const cookieUserId = cookie.get('gr8retros.userId')?.value
-    const cookieUserName = cookie.get('gr8retros.userName')?.value
+    return handler(req, context, { id: caller.id, name: caller.name })
+  }
+}
 
-    if (!session?.user?.id && !cookieUserId) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
+/** For what needs an account: roles, ownership, invitations, billing. */
+export function withAccount<T = any>(
+  handler: AuthenticatedHandlerWithContext<T>,
+) {
+  return async (req: NextRequest, context: T) => {
+    const caller = await getCaller()
+    if (!caller || caller.isGuest) return unauthorized()
 
-    return handler(req, context, {
-      id: session?.user?.id || cookieUserId!,
-      name: session?.user?.name || cookieUserName || 'Anonymous User',
-    })
+    return handler(req, context, { id: caller.id, name: caller.name })
   }
 }
 
@@ -38,12 +66,6 @@ export function isSelf(userId: string, resourceUserId: string) {
 }
 
 export const getSessionUserIdOrCookie = async () => {
-  const session = await auth()
-  const cookieStore = await cookies()
-
-  return (
-    session?.user?.id ||
-    cookieStore.get(COOKIE_KEY_USER_ID)?.value ||
-    'temp-user'
-  )
+  const caller = await getCaller()
+  return caller?.id ?? 'temp-user'
 }
