@@ -5,7 +5,7 @@ import clsx from 'clsx'
 import { ChevronDown, X, Check } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import type { DropdownProps } from './types'
-import type { DropdownOption } from '@/types'
+import type { DropdownOption } from '@/types/dropdown'
 
 const SIZE_VARIANTS = {
   sm: {

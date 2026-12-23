@@ -1,4 +1,4 @@
-import type { MODALS } from '@/modals'
+import { MODALS } from '@/modals'
 
 export type ModalMap = typeof MODALS
 export type Modal = keyof ModalMap

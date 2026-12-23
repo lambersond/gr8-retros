@@ -1,4 +1,4 @@
-import type { DropdownOption } from '@/types'
+import type { DropdownOption } from '@/types/dropdown'
 
 export type DropdownProps<S = string, T = string | number> = {
   options: DropdownOption<S, T>[]
