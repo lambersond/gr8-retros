@@ -59,6 +59,6 @@ const colorMap = {
     primary:
       'border border-secondary py-2 px-4 hover:border-primary rounded-xl text-lg text-secondary uppercase text-center font-bold cursor-pointer flex items-center justify-center gap-2',
     danger:
-      'px-4 py-2 text-border-light border-2 border-border-light hover:text-text-primary/70 hover:border-text-primary/70 hover:text-text-primary/70 cursor-pointer rounded-lg text-lg font-bold uppercase',
+      'px-4 py-2 text-text-primary border-2 border-border-dark hover:border-text-primary hover:bg-hover cursor-pointer rounded-lg text-lg font-bold uppercase',
   },
 }

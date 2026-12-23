@@ -1,6 +1,7 @@
 'use client'
 
-import { Vote, Waypoints } from 'lucide-react'
+import clsx from 'clsx'
+import { ChevronDown, Vote, Waypoints } from 'lucide-react'
 import { Popover } from '../common'
 import { BoardControlItem } from './board-control-item'
 import { FacilitateSessionButton } from './facilitate'
@@ -15,6 +16,7 @@ import { AudioRefs, MusicControls, VolumeControl } from './music'
 import { TimerInputs } from './timer'
 import { Voting, VotingConfig } from './voting'
 import { VotingProgressBar } from './voting/voting-progress-bar'
+import { IAmDoneButton } from '@/components/i-am-done-button'
 import { GuidedPhase, VotingState } from '@/enums'
 import { useAuth } from '@/hooks/use-auth'
 import {
@@ -27,6 +29,12 @@ import {
   useBoardControlsActions,
   useBoardControlsState,
 } from '@/providers/retro-board/controls'
+
+const PILL =
+  'px-2 py-1 text-xl font-mono text-center select-none z-10 flex items-center gap-2'
+
+const PILL_BUTTON =
+  'rounded-md cursor-pointer transition-colors hover:bg-info/20 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary'
 
 const getHeaderLabel = (
   timerEnabled: boolean,
@@ -56,12 +64,14 @@ export function BoardControls() {
     guidedActive,
     guidedPhase,
     chosenFacilitatorId,
+    hasUsedAllVotes,
   } = useBoardControlsState(s => ({
     isFacilitatorMode: s.boardControls.facilitatorMode.isActive,
     votingState: s.boardControls.voting.state,
     guidedActive: !!s.boardControls.guided?.isActive,
     guidedPhase: s.boardControls.guided?.phase,
     chosenFacilitatorId: s.boardControls.chosenFacilitatorId,
+    hasUsedAllVotes: s.votes.length === s.boardControls.voting.limit,
   }))
   const toggleFacilitatorMode = useBoardControlsActions(
     a => a.toggleFacilitatorMode,
@@ -140,10 +150,23 @@ export function BoardControls() {
     !settings.timer.enabled &&
     !settings.music.enabled
 
+  const indicators = (
+    <>
+      {showVotesRemaining && <VotesRemaining />}
+      {showIdleVoteIcon && <Vote className='text-text-secondary' />}
+      {showGuidedIcon && (
+        <Waypoints aria-label='Guided retro' className='text-text-secondary' />
+      )}
+      {showGuidedVoteCount && <VotesSubmitted />}
+      {settings.timer.enabled && <TimeRemaining />}
+      {settings.music.enabled && <MusicStatus />}
+    </>
+  )
+
   if (!shouldRender) return
   return (
     <div className='flex justify-center'>
-      <div className='relative overflow-hidden py-1 px-2 bg-info/20 w-fit rounded-md flex items-center'>
+      <div className='relative overflow-hidden bg-info/20 w-fit rounded-md flex items-center'>
         {settings.music.enabled && <AudioRefs />}
         <Popover
           asChild
@@ -202,25 +225,21 @@ export function BoardControls() {
             </div>
           }
         >
-          <div
-            id='board-controls-indicators'
-            className='text-xl font-mono text-center select-none z-10 flex items-center gap-2'
-          >
-            {showVotesRemaining && <VotesRemaining />}
-            {showIdleVoteIcon && <Vote className='text-text-secondary' />}
-            {showGuidedIcon && (
-              <Waypoints
-                aria-label='Guided retro'
-                className='text-text-secondary'
-              />
-            )}
-            {showGuidedVoteCount && <VotesSubmitted />}
-            {settings.timer.enabled && <TimeRemaining />}
-            {settings.music.enabled && <MusicStatus />}
-          </div>
+          {showPopover ? (
+            <button type='button' className={clsx(PILL, PILL_BUTTON)}>
+              <span className='sr-only'>Session controls</span>
+              {indicators}
+              <ChevronDown aria-hidden className='size-4 -ml-1' />
+            </button>
+          ) : (
+            <div className={PILL}>{indicators}</div>
+          )}
         </Popover>
         {isVotingOpen && <VotingProgressBar />}
       </div>
+      {showVotesRemaining && isVotingOpen && (
+        <IAmDoneButton showBounceAnimation={hasUsedAllVotes} />
+      )}
     </div>
   )
 }
