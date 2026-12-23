@@ -1,4 +1,4 @@
-import { useBoardPermissions } from '@/providers/retro-board/board-settings'
+import { useBoardPermissions } from './use-board-permissions'
 
 // The role is read from the board's own member list rather than the memberships
 // cache: the cache is TTL'd and can still be empty for a member who was just

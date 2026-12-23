@@ -1,5 +1,5 @@
-import { render, screen } from '@test-utils'
 import { useForm } from 'react-hook-form'
+import { render, screen } from '@test-utils'
 import { Input } from './input'
 
 describe('components/common/input', () => {

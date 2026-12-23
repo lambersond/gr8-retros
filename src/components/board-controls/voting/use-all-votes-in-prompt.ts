@@ -2,8 +2,8 @@
 
 import { use, useEffect, useLayoutEffect, useRef } from 'react'
 import { useVotingProgress } from './use-voting-progress'
-import { ModalStateCtx } from '@/components/modals/modal-provider'
 import { VotingState } from '@/enums'
+import { ModalStateCtx } from '@/hooks/modal-contexts'
 import { useAuth } from '@/hooks/use-auth'
 import { useModals } from '@/hooks/use-modals'
 import { useBoardControlsState } from '@/providers/retro-board/controls'

@@ -1,5 +1,5 @@
 import { use, useCallback, useEffect, useMemo, useRef } from 'react'
-import { ModalStateCtx } from '@/components/modals/modal-provider'
+import { ModalStateCtx } from '@/hooks/modal-contexts'
 import { useAuth } from '@/hooks/use-auth'
 import { useModals } from '@/hooks/use-modals'
 import {

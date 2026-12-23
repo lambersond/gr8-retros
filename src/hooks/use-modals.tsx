@@ -1,5 +1,5 @@
 import { use, useCallback } from 'react'
-import { ModalDispatchCtx } from '@/components/modals/modal-provider'
+import { ModalDispatchCtx } from './modal-contexts'
 import type { Modal, ModalMap } from '@/types/modals'
 
 export const useModals = () => {

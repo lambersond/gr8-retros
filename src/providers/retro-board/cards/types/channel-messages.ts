@@ -1,5 +1,5 @@
+import type { CardGroupState } from '.'
 import type { BoardCardsMessageType, BoardCardsSortOptions } from '../enums'
-import type { CardGroupState } from '../types'
 import type { ActionItem, Card, Comment, MessageStruct } from '@/types'
 
 export type CardMessageData =
