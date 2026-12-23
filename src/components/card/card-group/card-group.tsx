@@ -27,6 +27,7 @@ import {
   BoardCardsMessageType,
   useBoardCards,
   useBoardCardsDispatch,
+  useSetDiscussed,
 } from '@/providers/retro-board/cards'
 import { useBoardControlsState } from '@/providers/retro-board/controls'
 import { editCardGroup } from '@/server/card-group/card-group-service'
@@ -56,6 +57,7 @@ export function CardGroup({
   const { openModal } = useModals()
   const boardId = useBoardId()
   const { publish } = useChannel(boardId)
+  const setDiscussed = useSetDiscussed()
   const { openGroupSidebar } = useCommentsSidebarActions()
   const canUpvote = userPermissions['upvoting.restricted.canUpvote']
   const isDragEnabled =
@@ -118,33 +120,15 @@ export function CardGroup({
   }, [memberCards, currentUserId])
 
   const handleMarkAllDiscussed = useCallback(
-    async (e: React.MouseEvent<HTMLButtonElement>) => {
+    (e: React.MouseEvent<HTMLButtonElement>) => {
       e.stopPropagation()
       const undiscussed = memberCards.filter(c => !c.isDiscussed)
-      await Promise.all(
-        undiscussed.map(card =>
-          fetch('/api/card/discussed', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            credentials: 'include',
-            body: JSON.stringify({ cardId: card.id, isDiscussed: true }),
-          }).then(resp => {
-            if (resp.ok) {
-              publish({
-                data: {
-                  type: BoardCardsMessageType.UPDATE_CARD,
-                  payload: {
-                    cardId: card.id,
-                    patch: { isDiscussed: true },
-                  },
-                },
-              })
-            }
-          }),
-        ),
+      setDiscussed(
+        undiscussed.map(card => card.id),
+        true,
       )
     },
-    [memberCards, publish],
+    [memberCards, setDiscussed],
   )
 
   const toggleExpand = useCallback((e: React.MouseEvent) => {

@@ -257,14 +257,19 @@ export default function BoardControls() {
           the next card moves to the front.
         </li>
         <li>
+          Moved on too soon? <strong>Back</strong> returns everyone to the
+          previous card, whether it was marked discussed or skipped. It works
+          after the last card too.
+        </li>
+        <li>
           When a card or group is taller than the screen, the discussion area
           scrolls so every card can be reached. The{' '}
           <strong>Mark Discussed</strong>, <strong>Add Action Item</strong>,{' '}
-          <strong>View Comments</strong>, and <strong>Skip</strong> buttons stay
-          pinned at the top while you scroll, and moving on to the next item
-          jumps back to the top so it starts at its beginning. There is extra
-          room at the end so the last card can scroll clear of the
-          quick-controls remote.
+          <strong>View Comments</strong>, <strong>Back</strong>, and{' '}
+          <strong>Skip</strong> buttons stay pinned at the top while you scroll,
+          and moving on to the next item jumps back to the top so it starts at
+          its beginning. There is extra room at the end so the last card can
+          scroll clear of the quick-controls remote.
         </li>
         <li>
           Drag and drop and card editing are disabled during facilitated
