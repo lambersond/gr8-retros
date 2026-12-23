@@ -40,19 +40,26 @@ async function getCaller(): Promise<Caller | undefined> {
 const unauthorized = () =>
   NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
+async function handleAs<T>(
+  caller: Caller | undefined,
+  handler: AuthenticatedHandlerWithContext<T>,
+  req: NextRequest,
+  context: T,
+) {
+  if (!caller) return unauthorized()
+
+  try {
+    return await handler(req, context, { id: caller.id, name: caller.name })
+  } catch (error) {
+    if (!(error instanceof ForbiddenError)) throw error
+    return NextResponse.json({ error: error.message }, { status: 403 })
+  }
+}
+
 /** For what guests may do too, such as adding cards to a public board. */
 export function withUser<T = any>(handler: AuthenticatedHandlerWithContext<T>) {
-  return async (req: NextRequest, context: T) => {
-    const caller = await getCaller()
-    if (!caller) return unauthorized()
-
-    try {
-      return await handler(req, context, { id: caller.id, name: caller.name })
-    } catch (error) {
-      if (!(error instanceof ForbiddenError)) throw error
-      return NextResponse.json({ error: error.message }, { status: 403 })
-    }
-  }
+  return async (req: NextRequest, context: T) =>
+    handleAs(await getCaller(), handler, req, context)
 }
 
 /** For what needs an account: roles, ownership, invitations, billing. */
@@ -61,9 +68,7 @@ export function withAccount<T = any>(
 ) {
   return async (req: NextRequest, context: T) => {
     const caller = await getCaller()
-    if (!caller || caller.isGuest) return unauthorized()
-
-    return handler(req, context, { id: caller.id, name: caller.name })
+    return handleAs(caller?.isGuest ? undefined : caller, handler, req, context)
   }
 }
 

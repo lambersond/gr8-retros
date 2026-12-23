@@ -119,6 +119,7 @@ export function useBoardControlsLiveMap({
     DEFAULT_BOARD_CONTROLS,
   )
   const [mapSubmissions, setMapSubmissions] = useState<VoteSubmissions>({})
+  const [isReady, setIsReady] = useState(false)
   const [error, setError] = useState<Error>()
   // Only seeds a board that has no controls yet; later changes to the board
   // settings reach the controls through the provider instead.
@@ -154,6 +155,7 @@ export function useBoardControlsLiveMap({
         if (!isCurrent) return
         setBoardControls(readBoardControls(root))
         setMapSubmissions(readVoteSubmissions(root))
+        setIsReady(true)
       })
 
     return () => {
@@ -245,6 +247,7 @@ export function useBoardControlsLiveMap({
   return {
     boardControls,
     voteSubmissions,
+    isReady,
     error: rootError ?? error,
     updateBoardControls,
     updateBoardControlsAndResetVotes,

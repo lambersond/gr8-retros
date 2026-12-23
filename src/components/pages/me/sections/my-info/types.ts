@@ -9,4 +9,6 @@ export type MyInfoProps = {
     paymentTier: PaymentTier
     stripeCustomerId: string | null
   } | null>
+  /** Undefined for someone whose plan includes guided retros. */
+  guidedRetrosLeft: Promise<number | undefined>
 }

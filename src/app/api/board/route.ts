@@ -10,6 +10,7 @@ export const POST = withAccount(
     const newBoard = await boardService.createBoard({
       boardName: body.boardName,
       ownerId: user.id,
+      isGuided: body.isGuided === true,
     })
 
     return NextResponse.json(newBoard)

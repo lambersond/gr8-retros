@@ -126,6 +126,16 @@ describe('hooks/use-channel-state', () => {
     expect(first.current.voteSubmissions).toEqual({})
   })
 
+  it('is ready once updates would be shared rather than dropped', async () => {
+    const server = new FakeLiveObjectsServer()
+    const board = renderBoard(server.connect().ably)
+    expect(board.current.isReady).toBe(false)
+
+    await waitFor(() => expect(server.pending).toBe(1))
+    await deliver(server)
+    await waitFor(() => expect(board.current.isReady).toBe(true))
+  })
+
   it.each([
     [0, 1],
     [250, 100],

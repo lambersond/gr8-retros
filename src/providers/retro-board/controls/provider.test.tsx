@@ -293,6 +293,20 @@ describe('providers/retro-board/controls/provider', () => {
     )
   })
 
+  it('leaves a session alone that began while this start waited on the server', async () => {
+    const { rerender } = setup()
+    const captured = actions.startGuidedRetro
+    mockControls = {
+      ...mockControls,
+      guided: { isActive: true, phase: GuidedPhase.VOTE },
+    }
+    rerender()
+
+    await captured()
+
+    expect(mockUpdateBoardControlsAndResetVotes).not.toHaveBeenCalled()
+  })
+
   it('tallies the latest submissions when the guided session moves to Discuss', () => {
     const { rerender } = setup()
     const captured = actions.setGuidedPhase

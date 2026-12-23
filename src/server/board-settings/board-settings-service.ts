@@ -71,7 +71,8 @@ export async function claimBoardSettings(settingsId: string, userId: string) {
       message: 'You have reached the limit of private boards for your plan.',
     }
   }
-  return repository.claimBoardSettings(settingsId, userId)
+  const settings = await repository.claimBoardSettings(settingsId, userId)
+  return { ...settings, boardTier: user.paymentTier }
 }
 
 export async function updateBoardMemberRole(

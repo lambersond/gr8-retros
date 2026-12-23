@@ -5,17 +5,7 @@ import {
   useBoardSettings,
   useBoardSettingsActions,
 } from '@/providers/retro-board/board-settings'
-
-const TIER_ORDER: Record<PaymentTier, number> = {
-  [PaymentTier.FREE]: 0,
-  [PaymentTier.SUPPORTER]: 1,
-  [PaymentTier.BELIEVER]: 2,
-  [PaymentTier.CHAMPION]: 3,
-}
-
-function hasTier(current: PaymentTier, required: PaymentTier) {
-  return TIER_ORDER[current] >= TIER_ORDER[required]
-}
+import { includesGuidedRetros } from '@/utils/guided-retros'
 
 export function GuidedModeSettings() {
   const { updateBoardSetting } = useBoardSettingsActions()
@@ -24,7 +14,7 @@ export function GuidedModeSettings() {
     settings: { guidedMode: setting },
   } = useBoardSettings()
 
-  const isUnlocked = hasTier(boardTier, PaymentTier.SUPPORTER)
+  const isUnlocked = includesGuidedRetros(boardTier)
 
   return (
     <SettingsToggle
@@ -36,8 +26,8 @@ export function GuidedModeSettings() {
       hint={
         <span className='text-sm text-text-primary flex items-center gap-1'>
           Upgrade to{' '}
-          <PaymentTierBadge tier={PaymentTier.SUPPORTER} redirectToPlans /> to
-          unlock this setting
+          <PaymentTierBadge tier={PaymentTier.SUPPORTER} redirectToPlans /> for
+          unlimited guided retros
         </span>
       }
       onToggle={updateBoardSetting(setting.key, !setting.enabled)}

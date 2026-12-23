@@ -92,6 +92,7 @@ export function RetroBoardControlsProvider({
   const {
     boardControls,
     voteSubmissions,
+    isReady,
     updateBoardControls,
     updateBoardControlsAndResetVotes,
     setVoteSubmission,
@@ -572,13 +573,18 @@ export function RetroBoardControlsProvider({
       isActive: boolean,
       votingConfig?: GuidedVotingConfig,
     ) => {
-      const base = boardControls
+      const base = latestRef.current.boardControls
+
+      // Local picks are dropped by useVoting when the voting state leaves
+      // OPEN, and hasVoted follows the shared submissions, so nothing is
+      // cleared eagerly here: doing so flashed the "I'm done" button a frame
+      // before the synced state caught up when stepping out of the Vote phase.
 
       if (phase === GuidedPhase.VOTE) {
         // Fresh voting session each time Vote is entered, carrying the
         // allowance and mode the session lead picked on the way in (when
         // given) so everyone gets them along with the open vote.
-        updateBoardControlsAndResetVotes({
+        return updateBoardControlsAndResetVotes({
           guided: { isActive, phase },
           voting: {
             ...base.voting,
@@ -593,11 +599,13 @@ export function RetroBoardControlsProvider({
           },
           facilitatorMode: { isActive: false, skippedIds: [] },
         })
-      } else if (phase === GuidedPhase.DISCUSS) {
+      }
+
+      if (phase === GuidedPhase.DISCUSS) {
         // Tally the submissions as they are now (latestRef), then hand off to
         // the facilitator stack view (mirrors closeVoting + starting
         // facilitator mode).
-        updateBoardControls({
+        return updateBoardControls({
           guided: { isActive, phase },
           voting: {
             ...base.voting,
@@ -606,25 +614,23 @@ export function RetroBoardControlsProvider({
           },
           facilitatorMode: { isActive: true, skippedIds: [] },
         })
-      } else {
-        // Reflect / Group: no voting, no facilitation.
-        updateBoardControlsAndResetVotes({
-          guided: { isActive, phase },
-          voting: { ...base.voting, state: VotingState.IDLE, results: {} },
-          facilitatorMode: { isActive: false, skippedIds: [] },
-        })
       }
 
-      // Local picks are dropped by useVoting when the voting state leaves
-      // OPEN, and hasVoted follows the shared submissions, so nothing is
-      // cleared eagerly here: doing so flashed the "I'm done" button a frame
-      // before the synced state caught up when stepping out of the Vote phase.
+      // Reflect / Group: no voting, no facilitation.
+      return updateBoardControlsAndResetVotes({
+        guided: { isActive, phase },
+        voting: { ...base.voting, state: VotingState.IDLE, results: {} },
+        facilitatorMode: { isActive: false, skippedIds: [] },
+      })
     },
-    [boardControls, updateBoardControls, updateBoardControlsAndResetVotes],
+    [updateBoardControls, updateBoardControlsAndResetVotes],
   )
 
-  const startGuidedRetro = useCallback(() => {
-    applyGuidedPhase(GuidedPhase.REFLECT, true)
+  // Reads the board at call time: a free board asks the server first, and
+  // someone else's session may have started by the time it answers.
+  const startGuidedRetro = useCallback(async () => {
+    if (latestRef.current.boardControls.guided?.isActive) return
+    await applyGuidedPhase(GuidedPhase.REFLECT, true)
   }, [applyGuidedPhase])
 
   const setGuidedPhase = useCallback(
@@ -649,6 +655,7 @@ export function RetroBoardControlsProvider({
   const stateStoreRef = useRef(
     createStore<RetroBoardControlsState>({
       boardControls,
+      isReady,
       formatted,
       isRunning,
       secondsLeft,
@@ -697,6 +704,7 @@ export function RetroBoardControlsProvider({
   useLayoutEffect(() => {
     stateStoreRef.current.setState({
       boardControls,
+      isReady,
       formatted,
       isRunning,
       secondsLeft,
@@ -714,6 +722,7 @@ export function RetroBoardControlsProvider({
     })
   }, [
     boardControls,
+    isReady,
     formatted,
     isRunning,
     secondsLeft,
