@@ -3,10 +3,10 @@
 import prisma from '@/clients/prisma'
 import type { CreateOperation, UpdateOperation } from './types'
 
-export async function deleteManyByIds(ids: string[]) {
+export async function deleteManyByIds(ids: string[], boardSettingsId: string) {
   if (ids.length === 0) return
   return prisma.boardColumn.deleteMany({
-    where: { id: { in: ids } },
+    where: { id: { in: ids }, boardSettingsId },
   })
 }
 
@@ -17,12 +17,15 @@ export async function createMany(operations: CreateOperation[]) {
   })
 }
 
-export async function updateMany(operations: UpdateOperation[]) {
+export async function updateMany(
+  operations: UpdateOperation[],
+  boardSettingsId: string,
+) {
   if (operations.length === 0) return []
   return Promise.all(
     operations.map(op =>
       prisma.boardColumn.update({
-        where: { id: op.id },
+        where: { id: op.id, boardSettingsId },
         data: op.data,
       }),
     ),

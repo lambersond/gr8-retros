@@ -1,6 +1,9 @@
 'use server'
 
 import * as repository from './card-repository'
+import { getSessionUserIdOrCookie } from '@/lib/auth-handlers'
+import { boardAccessService } from '@/server/board-access'
+import * as cardGroupRepository from '@/server/card-group/card-group-repository'
 import type {
   AddCardToGroupParams,
   CreateCardParams,
@@ -10,8 +13,8 @@ import type {
   UpdateCardPositionParams,
 } from '@/types'
 
-export async function deleteCardById(cardId: string) {
-  return repository.deleteCardById(cardId)
+export async function deleteCardById(cardId: string, userId: string) {
+  return repository.deleteCardById(cardId, userId)
 }
 
 export async function deleteCardsByBoardId(boardId: string) {
@@ -19,6 +22,9 @@ export async function deleteCardsByBoardId(boardId: string) {
 }
 
 export async function deleteCardsByIds(cardIds: string[]) {
+  const userId = await getSessionUserIdOrCookie()
+  await boardAccessService.requireCardAccess(cardIds, userId)
+
   return repository.deleteCardsByIds(cardIds)
 }
 
@@ -67,17 +73,32 @@ export async function deleteCompletedCardsOlderThanNDaysByBoardId(
 }
 
 export async function updateCardPosition(params: UpdateCardPositionParams) {
+  const userId = await getSessionUserIdOrCookie()
+  await boardAccessService.requireCardAccess([params.cardId], userId)
+
   return repository.updateCardPosition(params)
 }
 
 export async function addCardToGroup(params: AddCardToGroupParams) {
-  const card = await repository.getCardById(params.cardId)
+  const userId = await getSessionUserIdOrCookie()
+  await boardAccessService.requireCardAccess([params.cardId], userId)
+
+  const [card, group] = await Promise.all([
+    repository.getCardById(params.cardId),
+    cardGroupRepository.getCardGroupById(params.cardGroupId),
+  ])
   if (!card) throw new Error('Card not found')
+  if (card.retroSessionId !== group?.retroSessionId) {
+    throw new Error('Card and group must belong to the same board')
+  }
   if (card.cardGroupId === params.cardGroupId) return card
   return repository.addCardToGroup(params)
 }
 
 export async function removeCardFromGroup(params: RemoveCardFromGroupParams) {
+  const userId = await getSessionUserIdOrCookie()
+  await boardAccessService.requireCardAccess([params.cardId], userId)
+
   const card = await repository.getCardById(params.cardId)
   if (!card) throw new Error('Card not found')
   if (!card.cardGroupId) return card

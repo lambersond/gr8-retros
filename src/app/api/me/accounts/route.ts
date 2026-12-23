@@ -44,12 +44,14 @@ export async function DELETE(req: NextRequest) {
     )
   }
 
-  await prisma.account.delete({
-    where: {
-      // eslint-disable-next-line camelcase
-      provider_providerAccountId: { provider, providerAccountId },
-    },
+  // Scoped to the caller: the ids come from the request, so on their own they
+  // could name someone else's sign-in method.
+  const { count } = await prisma.account.deleteMany({
+    where: { provider, providerAccountId, userId },
   })
+  if (count === 0) {
+    return NextResponse.json({ error: 'Account not found' }, { status: 404 })
+  }
 
   return NextResponse.json({ success: true })
 }

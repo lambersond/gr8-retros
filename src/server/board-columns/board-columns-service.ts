@@ -1,6 +1,10 @@
 'use server'
 
 import * as repository from './board-columns-repository'
+import { BoardRole } from '@/enums'
+import { getSessionUserIdOrCookie } from '@/lib/auth-handlers'
+import { ForbiddenError } from '@/lib/errors'
+import { boardAccessService } from '@/server/board-access'
 import * as cardRepository from '@/server/card/card-repository'
 import type { UpdateBoardColumn } from './types'
 
@@ -10,6 +14,14 @@ export async function saveBoardColumns(
   boardSettingsId: string,
   boardId: string,
 ) {
+  const userId = await getSessionUserIdOrCookie()
+  const board = await boardAccessService.requireBoardRole(
+    boardId,
+    userId,
+    BoardRole.FACILITATOR,
+  )
+  if (board.settings?.id !== boardSettingsId) throw new ForbiddenError()
+
   const updatedColumnIds = new Set(
     inputColumns
       .map(col => String(col.id))
@@ -75,9 +87,9 @@ export async function saveBoardColumns(
     }))
 
   await Promise.all([
-    repository.deleteManyByIds(deleteOperations),
+    repository.deleteManyByIds(deleteOperations, boardSettingsId),
     repository.createMany(createOperations),
-    repository.updateMany(updateOperations),
+    repository.updateMany(updateOperations, boardSettingsId),
     cardRepository.updateManyCardColumnTypes(boardId, cardColumnMigrations),
   ])
   const allColumns = await repository.findManyByBoardSettingsId(boardSettingsId)

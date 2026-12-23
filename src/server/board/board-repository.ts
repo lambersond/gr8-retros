@@ -149,9 +149,13 @@ export async function getBoardByName(rawId: string) {
   })
 }
 
-export async function updateBoardName(id: string, name: string) {
+export async function updateBoardName(
+  id: string,
+  settingsId: string,
+  name: string,
+) {
   return prisma.retroSession.update({
-    where: { id },
+    where: { id, settings: { id: settingsId } },
     data: { name },
   })
 }

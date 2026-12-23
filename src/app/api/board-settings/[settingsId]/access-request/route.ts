@@ -1,12 +1,12 @@
 import { type NextRequest, NextResponse } from 'next/server'
-import { withUser } from '@/lib/auth-handlers'
+import { withAccount } from '@/lib/auth-handlers'
 import { boardAccessRequestService } from '@/server/board-access-request'
 import { WithUserUser } from '@/types'
 
 type Context = { params: Promise<{ settingsId: string }> }
 
 // A logged-in non-member requests access to a private board.
-export const POST = withUser(
+export const POST = withAccount(
   async (_req: NextRequest, { params }: Context, user: WithUserUser) => {
     const { settingsId } = await params
 
@@ -24,7 +24,7 @@ export const POST = withUser(
 )
 
 // Facilitator+ lists the board's pending and declined requests.
-export const GET = withUser(
+export const GET = withAccount(
   async (_req: NextRequest, { params }: Context, user: WithUserUser) => {
     const { settingsId } = await params
 
@@ -38,7 +38,7 @@ export const GET = withUser(
 )
 
 // Facilitator+ approves or rejects a request.
-export const PUT = withUser(
+export const PUT = withAccount(
   async (req: NextRequest, { params }: Context, user: WithUserUser) => {
     const [body, { settingsId }] = await Promise.all([req.json(), params])
     const { requesterUserId, action } = body as {

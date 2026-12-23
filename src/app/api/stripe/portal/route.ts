@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/clients/prisma'
-import { withUser } from '@/lib/auth-handlers'
+import { withAccount } from '@/lib/auth-handlers'
 import { stripe } from '@/lib/stripe'
 
-export const POST = withUser(
+export const POST = withAccount(
   async (req: NextRequest, _context: unknown, user: { id: string }) => {
     const dbUser = await prisma.user.findUnique({
       where: { id: user.id },

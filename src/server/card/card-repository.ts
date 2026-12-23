@@ -71,7 +71,7 @@ export async function createCard(params: CreateCardParams) {
 
 export async function editCardContent(params: EditCardContentParams) {
   return prisma.card.update({
-    where: { id: params.cardId },
+    where: { id: params.cardId, creatorId: params.userId },
     data: {
       content: params.newContent,
       retroSession: {
@@ -136,9 +136,9 @@ export async function deleteCardsByBoardId(boardId: string) {
   })
 }
 
-export async function deleteCardById(cardId: string) {
+export async function deleteCardById(cardId: string, creatorId: string) {
   return prisma.card.delete({
-    where: { id: cardId },
+    where: { id: cardId, creatorId },
   })
 }
 

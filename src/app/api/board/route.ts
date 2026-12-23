@@ -1,9 +1,9 @@
 import { type NextRequest, NextResponse } from 'next/server'
-import { withUser } from '@/lib/auth-handlers'
+import { withAccount } from '@/lib/auth-handlers'
 import { boardService } from '@/server/board'
 import type { WithUserUser } from '@/types'
 
-export const POST = withUser(
+export const POST = withAccount(
   async (req: NextRequest, _: any, user: WithUserUser) => {
     const body = await req.json()
 

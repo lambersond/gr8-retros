@@ -1,8 +1,8 @@
 import { type NextRequest, NextResponse } from 'next/server'
-import { withUser } from '@/lib/auth-handlers'
+import { withAccount } from '@/lib/auth-handlers'
 import { boardInviteService } from '@/server/board-invite'
 
-export const GET = withUser(
+export const GET = withAccount(
   async (
     req: NextRequest,
     { params }: { params: Promise<{ tokenId: string }> },
