@@ -206,11 +206,12 @@ export default function GuidedMode() {
       <p>
         The board switches to the focused facilitator view. Top-voted topics are
         presented one at a time, with a stacked preview of what&rsquo;s next.
-        Work through each item, mark it discussed to advance to the next, and
-        capture action items as you go. If a large group runs taller than the
-        screen, scroll the discussion area to reach every card; the action
-        buttons stay pinned at the top. This is the same discussion experience
-        described under <strong>Board Controls &rarr; Facilitation</strong>.
+        Work through each item, mark it discussed to advance to the next, use{' '}
+        <strong>Back</strong> if you moved on too soon, and capture action items
+        as you go. If a large group runs taller than the screen, scroll the
+        discussion area to reach every card; the action buttons stay pinned at
+        the top. This is the same discussion experience described under{' '}
+        <strong>Board Controls &rarr; Facilitation</strong>.
       </p>
 
       <h2>Ending a Session</h2>

@@ -15,12 +15,21 @@ import {
   LogOut,
   MessageSquare,
   MessageSquareWarning,
+  SkipBack,
   SkipForward,
 } from 'lucide-react'
 import { ExitingOverlay } from './exiting-overlay'
 import { StackPeekLayers } from './stack-peek-layers'
 import { TopCard } from './top-card'
-import { getItemId, isItemDiscussed, sortItems } from './utils'
+import { usePreviousItem } from './use-previous-item'
+import {
+  getCardIdsToReopen,
+  getItemCards,
+  getItemId,
+  isItemDiscussed,
+  moveToFront,
+  sortItems,
+} from './utils'
 import { useColumnMap } from '@/components/column-badge'
 import { useAuth } from '@/hooks/use-auth'
 import { useBoardId } from '@/hooks/use-board-id'
@@ -29,6 +38,7 @@ import { useCommentsSidebarActions } from '@/providers/comments-sidebar'
 import { useBoardMembers } from '@/providers/retro-board/board-settings'
 import {
   useBoardCards,
+  useSetDiscussed,
   BoardCardsMessageType,
 } from '@/providers/retro-board/cards'
 import { filterCardsBy } from '@/providers/retro-board/cards/utils'
@@ -36,13 +46,14 @@ import {
   useBoardControlsActions,
   useBoardControlsState,
 } from '@/providers/retro-board/controls'
+import { isRepeatClick } from '@/utils/is-repeat-click'
 import type { FacilitatorItem } from './types'
 
 const PRIMARY_ACTION =
   'flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-text-primary bg-primary/85 hover:bg-primary dark:text-white dark:hover:bg-primary/90 shadow-sm transition-colors cursor-pointer'
 
 const SECONDARY_ACTION =
-  'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-text-secondary border border-border-light hover:bg-hover transition-colors cursor-pointer'
+  'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-text-secondary border border-border-light hover:bg-hover transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent'
 
 export function FacilitatorView() {
   const { user } = useAuth()
@@ -50,6 +61,7 @@ export function FacilitatorView() {
   const columnMap = useColumnMap()
   const id = useBoardId()
   const { publish } = useChannel(id)
+  const setDiscussed = useSetDiscussed()
   const { openModal } = useModals()
   const { openSidebar, openGroupSidebar } = useCommentsSidebarActions()
   const boardMembers = useBoardMembers()
@@ -60,6 +72,9 @@ export function FacilitatorView() {
   const [exitingItem, setExitingItem] = useState<FacilitatorItem>()
   const skippedIdsArray = useBoardControlsState(
     s => s.boardControls.facilitatorMode.skippedIds ?? [],
+  )
+  const returnedId = useBoardControlsState(
+    s => s.boardControls.facilitatorMode.returnedId,
   )
   const { updateBoardControls, endFacilitation } = useBoardControlsActions(
     a => ({
@@ -86,17 +101,23 @@ export function FacilitatorView() {
     const undiscussed = allItems.filter(
       item => !isItemDiscussed(item, boardCards.cards),
     )
-    const base = sortItems(undiscussed, boardCards.sort, boardCards.cards)
+    const base = moveToFront(
+      sortItems(undiscussed, boardCards.sort, boardCards.cards),
+      returnedId,
+    )
     if (skippedIdsArray.length === 0) return base
     const skippedSet = new Set(skippedIdsArray)
     // Skipped items are removed from the queue entirely; once every item has
     // been skipped (or discussed) the end-of-facilitation view is shown.
     return base.filter(item => !skippedSet.has(getItemId(item)))
-  }, [allItems, boardCards.cards, boardCards.sort, skippedIdsArray])
+  }, [allItems, boardCards.cards, boardCards.sort, skippedIdsArray, returnedId])
 
   const topItem = sorted[0]
   const topId = topItem ? getItemId(topItem) : undefined
   const remainingCount = Math.max(0, sorted.length - 1)
+  const previousItem = usePreviousItem(allItems, sorted)
+  // Per item, the cards this tab's Mark Discussed marked.
+  const finishedIdsRef = useRef(new Map<string, string[]>())
 
   // Detect when the top card is discussed for exit animation
   useEffect(() => {
@@ -127,30 +148,17 @@ export function FacilitatorView() {
     scrollRef.current?.scrollTo({ top: 0 })
   }, [topId])
 
-  const handleMarkDiscussed = useCallback(async () => {
-    if (!topItem) return
-    const cardIds =
-      topItem.kind === 'card' ? [topItem.data.id] : topItem.data.cardIds
-    await Promise.all(
-      cardIds.map(cardId =>
-        fetch('/api/card/discussed', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body: JSON.stringify({ cardId, isDiscussed: true }),
-        }).then(resp => {
-          if (resp.ok) {
-            publish({
-              data: {
-                type: BoardCardsMessageType.UPDATE_CARD,
-                payload: { cardId, patch: { isDiscussed: true } },
-              },
-            })
-          }
-        }),
-      ),
-    )
-  }, [topItem, publish])
+  const handleMarkDiscussed = useCallback(
+    (event: React.MouseEvent) => {
+      if (!topItem || isRepeatClick(event)) return
+      const undiscussedIds = getItemCards(topItem, boardCards.cards)
+        .filter(card => !card.isDiscussed)
+        .map(card => card.id)
+      finishedIdsRef.current.set(getItemId(topItem), undiscussedIds)
+      setDiscussed(undiscussedIds, true)
+    },
+    [topItem, boardCards.cards, setDiscussed],
+  )
 
   const handleAddActionItem = useCallback(() => {
     if (!topItem) return
@@ -240,6 +248,51 @@ export function FacilitatorView() {
     })
   }, [topItem, skippedIdsArray, updateBoardControls])
 
+  // Undoes whatever took the item out of the queue. Naming it as the one gone
+  // back to puts it in front for everyone, even if votes or comments have
+  // changed the order since.
+  const handleBack = useCallback(
+    (event: React.MouseEvent) => {
+      if (!previousItem || isRepeatClick(event)) return
+      const itemId = getItemId(previousItem)
+      const finishedIds = finishedIdsRef.current.get(itemId) ?? []
+      finishedIdsRef.current.delete(itemId)
+      updateBoardControls({
+        facilitatorMode: {
+          isActive: true,
+          skippedIds: skippedIdsArray.filter(id => id !== itemId),
+          returnedId: itemId,
+        },
+      })
+      setDiscussed(
+        getCardIdsToReopen(previousItem, finishedIds, boardCards.cards),
+        false,
+      )
+    },
+    [
+      previousItem,
+      skippedIdsArray,
+      boardCards.cards,
+      updateBoardControls,
+      setDiscussed,
+    ],
+  )
+
+  // Disabled rather than hidden with nothing to go back to, so the other
+  // buttons don't move under the pointer after the first card.
+  const backButton = (
+    <button
+      type='button'
+      onClick={handleBack}
+      disabled={!previousItem}
+      title='Go back to the previous card'
+      className={SECONDARY_ACTION}
+    >
+      <SkipBack className='size-3.5' />
+      Back
+    </button>
+  )
+
   return (
     // Scrolls on its own (the page is locked to the viewport) so a large group
     // can be read to its last card. The stable gutter keeps the stack centered
@@ -264,7 +317,7 @@ export function FacilitatorView() {
           <div
             role='group'
             aria-label='Discussion actions'
-            className='max-w-xl mx-auto flex items-center justify-center gap-2 flex-wrap'
+            className='max-w-2xl mx-auto flex items-center justify-center gap-2 flex-wrap'
           >
             {/* The way on to the next card, so it leads the bar as the one
                 filled, larger button; the rest stay secondary. */}
@@ -293,6 +346,7 @@ export function FacilitatorView() {
               <MessageSquare className='size-3.5' />
               View Comments
             </button>
+            {backButton}
             <button
               type='button'
               onClick={handleSkip}
@@ -308,7 +362,7 @@ export function FacilitatorView() {
           outgoing item sat under the action bar. With no action bar (the last
           item leaving, or all done) the margin stands in for its top spacing. */}
       <div className={clsx('w-full max-w-lg relative', !topItem && 'mt-6')}>
-        {exitingItem && (
+        {exitingItem && getItemId(exitingItem) !== topId && (
           <ExitingOverlay
             key={getItemId(exitingItem)}
             item={exitingItem}
@@ -337,14 +391,17 @@ export function FacilitatorView() {
             <p className='text-center text-text-secondary'>
               All cards have been discussed
             </p>
-            <button
-              type='button'
-              onClick={endFacilitation}
-              className={SECONDARY_ACTION}
-            >
-              <LogOut className='size-3.5' />
-              End Facilitation
-            </button>
+            <div className='flex items-center gap-2'>
+              {backButton}
+              <button
+                type='button'
+                onClick={endFacilitation}
+                className={SECONDARY_ACTION}
+              >
+                <LogOut className='size-3.5' />
+                End Facilitation
+              </button>
+            </div>
           </div>
         )}
       </div>

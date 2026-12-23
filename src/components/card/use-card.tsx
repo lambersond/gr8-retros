@@ -5,7 +5,10 @@ import { useBoardId } from '@/hooks/use-board-id'
 import { useModals } from '@/hooks/use-modals'
 import { useCommentsSidebarActions } from '@/providers/comments-sidebar'
 import { useBoardMembers } from '@/providers/retro-board/board-settings'
-import { BoardCardsMessageType } from '@/providers/retro-board/cards'
+import {
+  BoardCardsMessageType,
+  useSetDiscussed,
+} from '@/providers/retro-board/cards'
 
 export function useCard({
   cardId,
@@ -19,6 +22,7 @@ export function useCard({
   const { publish } = useChannel(id)
   const { openSidebar } = useCommentsSidebarActions()
   const members = useBoardMembers()
+  const setDiscussed = useSetDiscussed()
 
   const assignableUsers = members.map(member => member.user)
 
@@ -45,26 +49,9 @@ export function useCard({
   }
 
   const handleDiscussed =
-    (isDiscussed: boolean) =>
-    async (event: React.MouseEvent<HTMLButtonElement>) => {
+    (isDiscussed: boolean) => (event: React.MouseEvent<HTMLButtonElement>) => {
       event.preventDefault()
-      const resp = await fetch('/api/card/discussed', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        credentials: 'include',
-        body: JSON.stringify({ cardId, isDiscussed }),
-      })
-
-      if (resp.ok) {
-        publish({
-          data: {
-            type: BoardCardsMessageType.UPDATE_CARD,
-            payload: { cardId, patch: { isDiscussed } },
-          },
-        })
-      }
+      setDiscussed([cardId], isDiscussed)
     }
 
   const handleEdit =

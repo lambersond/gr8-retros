@@ -1,6 +1,7 @@
 'use client'
 
 import clsx from 'clsx'
+import { isRepeatClick } from '@/utils/is-repeat-click'
 import type { CardActionProps } from './types'
 
 export function CardAction({
@@ -17,7 +18,9 @@ export function CardAction({
         'group/action size-6 rounded-full flex items-center justify-center items-center px-1.5 w-fit text-xs rounded-full transition-colors',
         buttonClasses,
       )}
-      onClick={onClick}
+      onClick={event => {
+        if (!isRepeatClick(event)) onClick?.(event)
+      }}
     >
       {icon}
       {amount !== undefined && (

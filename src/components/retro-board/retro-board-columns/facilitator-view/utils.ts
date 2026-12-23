@@ -6,13 +6,62 @@ export function getItemId(item: FacilitatorItem) {
   return `${item.kind}-${item.data.id}`
 }
 
+/** The card itself, or a group's cards that are still on the board. */
+export function getItemCards(
+  item: FacilitatorItem,
+  cards: Record<string, Card>,
+) {
+  if (item.kind === 'card') return [item.data]
+  return item.data.cardIds.map(id => cards[id]).filter(Boolean)
+}
+
+/**
+ * The last of `shownIds` that is still on the board but no longer waiting in
+ * the queue, i.e. it was discussed or skipped.
+ */
+export function findPreviousItem(
+  shownIds: string[],
+  items: FacilitatorItem[],
+  queue: FacilitatorItem[],
+) {
+  const waitingIds = new Set(queue.map(item => getItemId(item)))
+  const doneItems = new Map(
+    items
+      .map(item => [getItemId(item), item] as const)
+      .filter(([id]) => !waitingIds.has(id)),
+  )
+  const previousId = shownIds.findLast(id => doneItems.has(id))
+  return previousId ? doneItems.get(previousId) : undefined
+}
+
+/**
+ * The cards to un-mark so a discussed item is waiting again: the ones known to
+ * have been marked when it was finished, so cards of a group ticked off before
+ * that stay ticked. All of them when that isn't known.
+ */
+export function getCardIdsToReopen(
+  item: FacilitatorItem,
+  finishedIds: string[],
+  cards: Record<string, Card>,
+) {
+  if (!isItemDiscussed(item, cards)) return []
+  const cardIds = getItemCards(item, cards).map(card => card.id)
+  const knownIds = cardIds.filter(id => finishedIds.includes(id))
+  return knownIds.length > 0 ? knownIds : cardIds
+}
+
+/** Moves the item with this id, if it is waiting, to the front. */
+export function moveToFront(queue: FacilitatorItem[], itemId?: string) {
+  const item = queue.find(queued => getItemId(queued) === itemId)
+  return item ? [item, ...queue.filter(queued => queued !== item)] : queue
+}
+
 export function isItemDiscussed(
   item: FacilitatorItem,
   cards: Record<string, Card>,
 ) {
-  if (item.kind === 'card') return item.data.isDiscussed
-  const memberCards = item.data.cardIds.map(id => cards[id]).filter(Boolean)
-  return memberCards.length > 0 && memberCards.every(c => c.isDiscussed)
+  const itemCards = getItemCards(item, cards)
+  return itemCards.length > 0 && itemCards.every(c => c.isDiscussed)
 }
 
 function getItemSortValues(item: FacilitatorItem, cards: Record<string, Card>) {
@@ -26,7 +75,7 @@ function getItemSortValues(item: FacilitatorItem, cards: Record<string, Card>) {
       oldestAt: new Date(item.data.createdAt).getTime(),
     }
   }
-  const memberCards = item.data.cardIds.map(id => cards[id]).filter(Boolean)
+  const memberCards = getItemCards(item, cards)
   return {
     upvotes: memberCards.reduce((sum, c) => sum + c.upvotedBy.length, 0),
     votes:

@@ -1,41 +1,33 @@
-import { mockFetch, screen, useUser, waitFor, within } from '@test-utils'
+import { act, screen, useUser, waitFor, within } from '@test-utils'
 import { FacilitatorView } from './facilitator-view'
-import { BoardCardsMessageType } from '@/providers/retro-board/cards'
-import type { Card } from '@/types'
+import {
+  BoardCardsMessageType,
+  BoardCardsProvider,
+  useBoardCardsMessageHandlers,
+} from '@/providers/retro-board/cards'
+import type { Board, Card } from '@/types'
 
-const mockPublish = jest.fn()
-
-const mockCard = {
-  id: 'card-1',
-  content: 'Deploys are slow',
-  column: 'WENT_WELL',
-  isDiscussed: false,
-  upvotedBy: [],
-  createdAt: new Date('2026-01-01'),
-} as unknown as Card
-
-jest.mock('@/providers/retro-board/cards', () => {
-  const enums = jest.requireActual('@/providers/retro-board/cards/enums')
-  return {
-    ...enums,
-    useBoardCards: () => ({
-      cards: { [mockCard.id]: mockCard },
-      groups: {},
-      filter: enums.BoardCardsFilterOptions.ALL,
-      sort: enums.BoardCardsSortOptions.NONE,
-    }),
-  }
-})
+const mockPublish = jest.fn(async () => {})
+const mockUpdateBoardControls = jest.fn()
+let mockFacilitatorMode: { skippedIds: string[]; returnedId?: string }
 
 jest.mock('ably/react', () => ({
   useChannel: () => ({ publish: mockPublish }),
 }))
+jest.mock('@/server/board', () => ({}))
+jest.mock('@/utils/telemetry', () => ({ reportIssue: jest.fn() }))
+jest.mock('@/providers/retro-board/columns', () => ({}))
 
 jest.mock('@/providers/retro-board/controls', () => ({
   useBoardControlsState: (selector: (s: unknown) => unknown) =>
-    selector({ boardControls: { facilitatorMode: { skippedIds: [] } } }),
+    selector({
+      boardControls: { facilitatorMode: mockFacilitatorMode },
+    }),
   useBoardControlsActions: (selector: (a: unknown) => unknown) =>
-    selector({ updateBoardControls: jest.fn(), endFacilitation: jest.fn() }),
+    selector({
+      updateBoardControls: mockUpdateBoardControls,
+      endFacilitation: jest.fn(),
+    }),
 }))
 
 jest.mock('@/hooks/use-auth', () => ({
@@ -57,48 +49,258 @@ jest.mock('@/providers/retro-board/board-settings', () => ({
 jest.mock('@/components/column-badge', () => ({ useColumnMap: () => ({}) }))
 jest.mock('@/server/card-group/card-group-service', () => ({}))
 
-// The card's own rendering has nothing to do with the action bar.
+// The card's own rendering has nothing to do with moving through the queue.
 jest.mock('./top-card', () => ({
-  TopCard: ({ item }: { item: { data: Card } }) => item.data.content,
+  TopCard: ({
+    item,
+  }: {
+    item: { data: { content?: string; label?: string } }
+  }) => `Now: ${item.data.content ?? item.data.label}`,
 }))
+jest.mock('./exiting-overlay', () => ({ ExitingOverlay: () => 'Leaving' }))
+
+const card = (id: string, day: number, patch: Partial<Card> = {}) =>
+  ({
+    id,
+    content: id,
+    column: 'WENT_WELL',
+    isDiscussed: false,
+    upvotedBy: [],
+    createdAt: new Date(2026, 0, day),
+    ...patch,
+  }) as unknown as Card
+
+const board = {
+  id: 'board',
+  cards: [
+    card('Deploys', 1),
+    card('Flaky tests', 2, { cardGroupId: 'tests', isDiscussed: true }),
+    card('Slow tests', 3, { cardGroupId: 'tests' }),
+    card('Demos', 4),
+  ],
+  cardGroups: [{ id: 'tests', label: 'Tests', column: 'WENT_WELL' }],
+} as unknown as Board
+
+// Live messages reach the board through these.
+let receive: ReturnType<typeof useBoardCardsMessageHandlers>
+function Messages() {
+  receive = useBoardCardsMessageHandlers()
+  return <></>
+}
+
+function View() {
+  return (
+    <BoardCardsProvider board={board}>
+      <Messages />
+      <FacilitatorView />
+    </BoardCardsProvider>
+  )
+}
+
+const button = (name: string) => screen.getByRole('button', { name })
+
+const savedChanges = () =>
+  (globalThis.fetch as jest.Mock).mock.calls.map(([, init]) =>
+    JSON.parse(init.body),
+  )
 
 describe('components/retro-board/retro-board-columns/facilitator-view', () => {
+  // Saves stay unanswered until a test answers them.
+  let answerSaves: (ok: boolean) => Promise<void>
+
   beforeAll(() => {
     // jsdom has no scrolling; each new top item scrolls the view back up.
     Element.prototype.scrollTo = jest.fn()
   })
 
   beforeEach(() => {
-    mockFetch()
+    jest.clearAllMocks()
+    mockFacilitatorMode = { skippedIds: [] }
+    let waiting: ((response: Response) => void)[] = []
+    globalThis.fetch = jest.fn(
+      () => new Promise<Response>(resolve => waiting.push(resolve)),
+    )
+    answerSaves = ok =>
+      act(async () => {
+        const answered = waiting
+        waiting = []
+        for (const resolve of answered) resolve({ ok } as Response)
+      })
   })
 
-  it('leads the discussion actions with Mark Discussed, which marks the card', async () => {
-    const { user } = useUser(<FacilitatorView />)
+  // Lets the saves a test left waiting finish, so they can't reach into the
+  // next. Going back adds a second one after the first.
+  afterEach(async () => {
+    await answerSaves(true)
+    await answerSaves(true)
+  })
+
+  it('leads the discussion actions with Mark Discussed', () => {
+    useUser(<View />)
 
     const actions = within(
       screen.getByRole('group', { name: 'Discussion actions' }),
     ).getAllByRole('button')
+
     expect(actions[0]).toHaveAccessibleName('Mark Discussed')
     expect(actions[0]).toHaveAccessibleDescription(
       'Mark discussed and move to the next card',
     )
+  })
 
-    await user.click(actions[0])
+  it('moves on at once, and tells the board when the card is saved', async () => {
+    const { user } = useUser(<View />)
 
-    expect(globalThis.fetch).toHaveBeenCalledWith(
-      '/api/card/discussed',
-      expect.objectContaining({
-        method: 'POST',
-        body: JSON.stringify({ cardId: mockCard.id, isDiscussed: true }),
+    await user.click(button('Mark Discussed'))
+
+    expect(screen.getByText(/Now: Tests/)).toBeInTheDocument()
+    expect(savedChanges()).toEqual([{ cardId: 'Deploys', isDiscussed: true }])
+    expect(mockPublish).not.toHaveBeenCalled()
+
+    await answerSaves(true)
+
+    expect(mockPublish).toHaveBeenCalledWith({
+      data: {
+        type: BoardCardsMessageType.UPDATE_CARD,
+        payload: { cardId: 'Deploys', patch: { isDiscussed: true } },
+      },
+    })
+  })
+
+  it('brings the card back when it could not be saved', async () => {
+    const { user } = useUser(<View />)
+
+    await user.click(button('Mark Discussed'))
+    await answerSaves(false)
+
+    expect(screen.getByText(/Now: Deploys/)).toBeInTheDocument()
+    expect(mockPublish).not.toHaveBeenCalled()
+  })
+
+  it('moves on by one card for a double-click', async () => {
+    const { user } = useUser(<View />)
+
+    await user.dblClick(button('Mark Discussed'))
+
+    expect(screen.getByText(/Now: Tests/)).toBeInTheDocument()
+  })
+
+  it('goes back through a group and a card marked discussed', async () => {
+    const { user } = useUser(<View />)
+    expect(button('Back')).toBeDisabled()
+
+    await user.click(button('Mark Discussed'))
+    await answerSaves(true)
+    await user.click(button('Mark Discussed'))
+    await answerSaves(true)
+    expect(screen.getByText(/Now: Demos/)).toBeInTheDocument()
+
+    await user.click(button('Back'))
+    expect(screen.getByText(/Now: Tests/)).toBeInTheDocument()
+    // Flaky tests was ticked off before the group was, so it stays that way.
+    expect(savedChanges().slice(1)).toEqual([
+      { cardId: 'Slow tests', isDiscussed: true },
+      { cardId: 'Slow tests', isDiscussed: false },
+    ])
+
+    await user.click(button('Back'))
+    expect(screen.getByText(/Now: Deploys/)).toBeInTheDocument()
+    expect(button('Back')).toBeDisabled()
+  })
+
+  it('goes back one item for a double-click', async () => {
+    const { user } = useUser(<View />)
+    await user.click(button('Mark Discussed'))
+    await user.click(button('Mark Discussed'))
+
+    await user.dblClick(button('Back'))
+
+    expect(screen.getByText(/Now: Tests/)).toBeInTheDocument()
+  })
+
+  it('reopens every card of a group someone else marked discussed', async () => {
+    const { user } = useUser(<View />)
+    for (const cardId of ['Deploys', 'Slow tests']) {
+      act(() =>
+        receive.UPDATE_CARD({
+          payload: { cardId, patch: { isDiscussed: true } },
+        }),
+      )
+    }
+
+    await user.click(button('Back'))
+
+    expect(savedChanges()).toEqual([
+      { cardId: 'Flaky tests', isDiscussed: false },
+      { cardId: 'Slow tests', isDiscussed: false },
+    ])
+  })
+
+  it('stays on the card gone back to when its older change arrives late', async () => {
+    const { user } = useUser(<View />)
+    await user.click(button('Mark Discussed'))
+    await answerSaves(true)
+
+    await user.click(button('Back'))
+    act(() =>
+      receive.UPDATE_CARD({
+        payload: { cardId: 'Deploys', patch: { isDiscussed: true } },
       }),
     )
+
+    expect(screen.getByText(/Now: Deploys/)).toBeInTheDocument()
+    // Nor does the copy that was fading out cover it.
+    expect(screen.queryByText(/Leaving/)).not.toBeInTheDocument()
+  })
+
+  it('shows the card gone back to even if another has overtaken it', async () => {
+    const { user, rerender } = useUser(<View />)
+    act(() => receive.SORT_CARDS({ payload: { sort: 'BY_UPVOTES' } }))
+    await user.click(button('Mark Discussed'))
+    act(() =>
+      receive.TOGGLE_UPVOTE({
+        payload: { cardId: 'Slow tests', userId: 'someone' },
+      }),
+    )
+
+    await user.click(button('Back'))
+    mockFacilitatorMode =
+      mockUpdateBoardControls.mock.calls[0][0].facilitatorMode
+    rerender(<View />)
+
+    expect(screen.getByText(/Now: Deploys/)).toBeInTheDocument()
+  })
+
+  it('goes back to a skipped card without touching the other skips', async () => {
+    const { user, rerender } = useUser(<View />)
+    mockFacilitatorMode = { skippedIds: ['card-Demos', 'card-Deploys'] }
+    rerender(<View />)
+    expect(screen.getByText(/Now: Tests/)).toBeInTheDocument()
+
+    await user.click(button('Back'))
+
+    expect(mockUpdateBoardControls).toHaveBeenCalledWith({
+      facilitatorMode: {
+        isActive: true,
+        skippedIds: ['card-Demos'],
+        returnedId: 'card-Deploys',
+      },
+    })
+    expect(globalThis.fetch).not.toHaveBeenCalled()
+  })
+
+  it('goes back from the end of the discussion', async () => {
+    mockFacilitatorMode = { skippedIds: ['card-Deploys', 'group-tests'] }
+    const { user } = useUser(<View />)
+
+    await user.click(button('Mark Discussed'))
     await waitFor(() =>
-      expect(mockPublish).toHaveBeenCalledWith({
-        data: {
-          type: BoardCardsMessageType.UPDATE_CARD,
-          payload: { cardId: mockCard.id, patch: { isDiscussed: true } },
-        },
-      }),
+      expect(
+        screen.getByText('All cards have been discussed'),
+      ).toBeInTheDocument(),
     )
+    await user.click(button('Back'))
+
+    expect(screen.getByText(/Now: Demos/)).toBeInTheDocument()
   })
 })

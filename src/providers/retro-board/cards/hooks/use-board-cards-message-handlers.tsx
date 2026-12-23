@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { BoardCardsMessageType } from '../enums'
 import { useBoardCardsDispatch } from '../provider'
+import { isAwaitingSave } from '../save-discussed'
 
 export function useBoardCardsMessageHandlers() {
   const dispatch = useBoardCardsDispatch()
@@ -16,6 +17,13 @@ export function useBoardCardsMessageHandlers() {
 
         [BoardCardsMessageType.UPDATE_CARD]: data => {
           const { cardId, patch } = data.payload
+          // An older change arriving mid-save would flip the card back.
+          if (
+            'isDiscussed' in patch &&
+            isAwaitingSave(cardId, patch.isDiscussed)
+          ) {
+            return
+          }
           dispatch({
             type: BoardCardsMessageType.UPDATE_CARD,
             cardId,
