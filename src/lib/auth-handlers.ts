@@ -2,6 +2,7 @@ import { cookies } from 'next/headers'
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
 import { COOKIE_KEY_USER_ID, COOKIE_KEY_USER_NAME } from '@/constants'
+import { ForbiddenError } from '@/lib/errors'
 import { isAnonymousId } from '@/utils/anonymous-id'
 
 type User = {
@@ -45,7 +46,12 @@ export function withUser<T = any>(handler: AuthenticatedHandlerWithContext<T>) {
     const caller = await getCaller()
     if (!caller) return unauthorized()
 
-    return handler(req, context, { id: caller.id, name: caller.name })
+    try {
+      return await handler(req, context, { id: caller.id, name: caller.name })
+    } catch (error) {
+      if (!(error instanceof ForbiddenError)) throw error
+      return NextResponse.json({ error: error.message }, { status: 403 })
+    }
   }
 }
 

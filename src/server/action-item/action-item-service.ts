@@ -34,11 +34,3 @@ export async function deleteActionItem(actionItemId: string) {
   const actionItem = await repository.deleteActionItem(actionItemId)
   return actionItem
 }
-
-export async function deleteOwnActionItem(
-  actionItemId: string,
-  userId: string,
-) {
-  const actionItem = await repository.deleteOwnActionItem(actionItemId, userId)
-  return actionItem
-}

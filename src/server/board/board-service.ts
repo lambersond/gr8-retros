@@ -4,6 +4,7 @@ import * as repository from './board-repository'
 import { BoardRole } from '@/enums'
 import { getSessionUserIdOrCookie } from '@/lib/auth-handlers'
 import { hasMinimumRole } from '@/lib/roles'
+import { canOpenBoard } from '@/server/board-access/utils'
 import { boardAccessRequestService } from '@/server/board-access-request'
 import { userService } from '@/server/user'
 import type { CreateBoardProps } from './types'
@@ -16,28 +17,21 @@ export async function getBoardById(id: string) {
     member => member.role === 'OWNER',
   )?.user.paymentTier
 
-  if (board.settings?.isPrivate && !board.settings.privateOpenAccess) {
-    const isMember =
-      board.settings.ownerId === userId ||
-      board.settings?.members.some(member => member?.user.id === userId)
+  if (board.settings && !canOpenBoard(board.settings, userId)) {
+    const requestStatus = await boardAccessRequestService.getUserRequestStatus(
+      userId,
+      board.settings.id,
+    )
 
-    if (!isMember) {
-      const requestStatus =
-        await boardAccessRequestService.getUserRequestStatus(
-          userId,
-          board.settings.id,
-        )
-
-      return {
-        authorized: false,
-        board: undefined,
-        access: {
-          settingsId: board.settings.id,
-          boardId: id,
-          boardName: board.name ?? id,
-          requestStatus,
-        },
-      }
+    return {
+      authorized: false,
+      board: undefined,
+      access: {
+        settingsId: board.settings.id,
+        boardId: id,
+        boardName: board.name ?? id,
+        requestStatus,
+      },
     }
   }
 
@@ -93,7 +87,11 @@ export async function updateBoardName(
   }
 
   try {
-    const updated = await repository.updateBoardName(boardId, trimmed)
+    const updated = await repository.updateBoardName(
+      boardId,
+      settingsId,
+      trimmed,
+    )
     return { name: updated.name }
   } catch {
     return { error: 'UPDATE_FAILED', message: 'Failed to update board name' }

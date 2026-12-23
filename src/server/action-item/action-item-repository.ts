@@ -66,12 +66,3 @@ export async function deleteActionItem(actionItemId: string) {
     where: { id: actionItemId },
   })
 }
-
-export async function deleteOwnActionItem(
-  actionItemId: string,
-  userId: string,
-) {
-  return prisma.actionItem.delete({
-    where: { id: actionItemId, createdBy: userId },
-  })
-}

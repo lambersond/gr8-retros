@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from 'next/server'
 import { withUser } from '@/lib/auth-handlers'
 import { actionItemService } from '@/server/action-item'
+import { boardAccessService } from '@/server/board-access'
 import type { WithUserUser } from '@/types'
 
 export const POST = withUser(
@@ -17,6 +18,7 @@ export const POST = withUser(
     user: WithUserUser,
   ) => {
     const [body, { boardId, cardId }] = await Promise.all([req.json(), params])
+    await boardAccessService.requireCardAccess([cardId], user.id)
 
     const newActionItem = await actionItemService.createActionItem({
       boardId,

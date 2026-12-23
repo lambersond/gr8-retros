@@ -55,6 +55,7 @@ jest.mock('@/providers/retro-board/board-settings', () => ({
   useBoardMembers: () => [],
 }))
 jest.mock('@/components/column-badge', () => ({ useColumnMap: () => ({}) }))
+jest.mock('@/server/card-group/card-group-service', () => ({}))
 
 // The card's own rendering has nothing to do with the action bar.
 jest.mock('./top-card', () => ({

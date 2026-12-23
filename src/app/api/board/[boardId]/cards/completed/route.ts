@@ -1,7 +1,9 @@
 import { type NextRequest, NextResponse } from 'next/server'
 import { withUser } from '@/lib/auth-handlers'
+import { boardAccessService } from '@/server/board-access'
 import { cardService } from '@/server/card'
 import { cardGroupService } from '@/server/card-group'
+import type { WithUserUser } from '@/types'
 
 export const DELETE = withUser(
   async (
@@ -13,8 +15,10 @@ export const DELETE = withUser(
         boardId: string
       }>
     },
+    user: WithUserUser,
   ) => {
     const { boardId } = await params
+    await boardAccessService.requireFacilitatorActions(boardId, user.id)
 
     const deletedCards =
       await cardService.deleteCompletedCardsByBoardId(boardId)

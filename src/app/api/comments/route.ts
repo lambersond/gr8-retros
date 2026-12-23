@@ -1,15 +1,19 @@
 import { type NextRequest, NextResponse } from 'next/server'
 import { withUser } from '@/lib/auth-handlers'
+import { boardAccessService } from '@/server/board-access'
 import { commentService } from '@/server/comment'
 
-export const GET = withUser(async (req: NextRequest) => {
-  const params = req.nextUrl.searchParams
-  const cardId = params.get('cardId')
+export const GET = withUser(
+  async (req: NextRequest, _unused: any, user: { id: string }) => {
+    const params = req.nextUrl.searchParams
+    const cardId = params.get('cardId')
+    if (cardId) await boardAccessService.requireCardAccess([cardId], user.id)
 
-  const comments = await commentService.getCommentsByCardId(cardId)
+    const comments = await commentService.getCommentsByCardId(cardId)
 
-  return NextResponse.json(comments)
-})
+    return NextResponse.json(comments)
+  },
+)
 
 export const POST = withUser(
   async (
@@ -18,6 +22,7 @@ export const POST = withUser(
     user: { id: string; name: string },
   ) => {
     const body = await req.json()
+    await boardAccessService.requireCardAccess([body.cardId], user.id)
 
     const editedCard = await commentService.addComment({
       content: body.content,
@@ -37,6 +42,7 @@ export const PUT = withUser(
     user: { id: string; name: string },
   ) => {
     const body = await req.json()
+    await boardAccessService.requireCommentAccess(body.id, user.id)
 
     const editedComment = await commentService.updateComment(
       body.id,
@@ -55,6 +61,7 @@ export const DELETE = withUser(
     user: { id: string; name: string },
   ) => {
     const body = await req.json()
+    await boardAccessService.requireCommentAccess(body.id, user.id)
 
     const deletedComment = await commentService.deleteCommentByIdAndCreatorId(
       body.id,
