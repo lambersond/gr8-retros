@@ -1,6 +1,7 @@
 /**
  * @jest-environment node
  */
+import * as guidedRetro from '../board/[boardId]/guided-retro/route'
 import * as boardName from '../board/[boardId]/name/route'
 import * as board from '../board/route'
 import * as accessRequest from '../board-settings/[settingsId]/access-request/route'
@@ -23,6 +24,7 @@ jest.mock('@/server/board', () => ({}))
 jest.mock('@/server/board-access-request', () => ({}))
 jest.mock('@/server/board-invite', () => ({}))
 jest.mock('@/server/board-settings', () => ({}))
+jest.mock('@/server/guided-retro', () => ({}))
 
 let mockUserId: string
 jest.mock('next/headers', () => ({
@@ -49,6 +51,8 @@ const ROUTES: [string, Route][] = [
   ['transfer a board', transfer.POST],
   ['rename a board', boardName.PUT],
   ['create an owned board', board.POST],
+  ['see what a guided retro takes', guidedRetro.GET],
+  ['start a guided retro', guidedRetro.POST],
   ['accept an invite', acceptInvite.GET],
   ['create an invite link', invite.POST],
   ['open billing', billing.POST],

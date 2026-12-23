@@ -1,3 +1,4 @@
+import { FREE_GUIDED_RETROS } from './tier-data-limits'
 import type { PaymentTier } from '@/enums'
 
 export interface PlanFeature {
@@ -86,6 +87,7 @@ export const PLANS = new Map<PlanId, Plan>([
         { label: 'Assign Member & Facilitator roles' },
         { label: 'Restrict comments, actions, music & timer based on roles' },
         { label: 'Facilitator Mode (Single-Card Stacked View)' },
+        { label: `${FREE_GUIDED_RETROS} guided retros to try` },
         { label: 'Assign action items to board members' },
         { label: 'Boards retained for 60 days' },
         { label: 'Cards retained for 14 days' },
@@ -128,7 +130,7 @@ export const PLANS = new Map<PlanId, Plan>([
         { label: 'Assign admin roles' },
         { label: 'Group cards via drag-and-drop' },
         { label: 'Export as PDF' },
-        { label: 'Guided mode for structured retrospectives' },
+        { label: 'Unlimited guided retros' },
         { label: 'Boards retained for 180 days' },
         { label: 'Cards retained for 30 days' },
         { label: 'Sleep well knowing you are supporting a tool you love' },

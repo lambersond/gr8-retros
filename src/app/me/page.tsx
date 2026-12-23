@@ -9,6 +9,7 @@ import {
   MyInfo,
 } from '@/components/pages/me'
 import { boardAccessRequestService } from '@/server/board-access-request'
+import { guidedRetroService } from '@/server/guided-retro'
 import { userService } from '@/server/user'
 
 export default async function Me() {
@@ -27,6 +28,7 @@ export default async function Me() {
   }
 
   const userInfo = userService.getUserInfo(session.user.id)
+  const guidedRetrosLeft = guidedRetroService.getFreeRetrosLeft(session.user.id)
   const userBoards = userService.getUserBoards(session.user.id)
   const userActionItems = userService.getUserActionItems(session.user.id)
   const actionableRequests = boardAccessRequestService.getActionableRequests(
@@ -41,7 +43,7 @@ export default async function Me() {
       <div className='relative max-w-[1440px] mx-auto px-4 py-14 flex flex-col gap-5'>
         <MeAccessRequestRefresher userId={session.user.id} />
         <Suspense fallback={<Skeleton />}>
-          <MyInfo myInfo={userInfo} />
+          <MyInfo myInfo={userInfo} guidedRetrosLeft={guidedRetrosLeft} />
         </Suspense>
         <div className='flex flex-col lg:flex-row gap-5'>
           <div className='lg:flex-[1]'>
@@ -49,6 +51,7 @@ export default async function Me() {
               <MyBoards
                 myBoards={userBoards}
                 userInfo={userInfo}
+                guidedRetrosLeft={guidedRetrosLeft}
                 myPendingRequests={pendingRequests}
               />
             </Suspense>

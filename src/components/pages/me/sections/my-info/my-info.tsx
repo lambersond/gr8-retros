@@ -6,10 +6,14 @@ import { initials } from './utils'
 import { PaymentTierBadge } from '@/components/badges'
 import { SectionCard } from '@/components/section-card'
 import { PaymentTier } from '@/enums'
+import { describeFreeGuidedRetros } from '@/utils/guided-retros'
 import type { MyInfoProps } from './types'
 
-export async function MyInfo({ myInfo }: Readonly<MyInfoProps>) {
-  const data = await myInfo
+export async function MyInfo({
+  myInfo,
+  guidedRetrosLeft,
+}: Readonly<MyInfoProps>) {
+  const [data, retrosLeft] = await Promise.all([myInfo, guidedRetrosLeft])
   const tier = data?.paymentTier || PaymentTier.FREE
   return (
     <SectionCard className='relative flex items-center gap-5'>
@@ -53,6 +57,11 @@ export async function MyInfo({ myInfo }: Readonly<MyInfoProps>) {
         <p className='text-sm text-text-secondary truncate mt-0.5'>
           {data?.email}
         </p>
+        {retrosLeft !== undefined && (
+          <p className='text-sm text-text-secondary mt-0.5'>
+            {describeFreeGuidedRetros(retrosLeft)}
+          </p>
+        )}
         <LinkedAccounts />
       </div>
     </SectionCard>

@@ -62,6 +62,8 @@ export type VoteSubmissions = Record<string, string[]>
 
 export type RetroBoardControlsState = {
   boardControls: RetroBoardControls
+  /** The shared controls have loaded; until then changes to them are lost. */
+  isReady: boolean
   formatted: string
   isRunning: boolean
   secondsLeft: number
@@ -112,7 +114,8 @@ export type RetroBoardControlsActions = {
   endFacilitation: () => void
 
   // Guided (Parabol-style) mode
-  startGuidedRetro: () => void
+  /** Rejects if it could not be shared with the board. */
+  startGuidedRetro: () => Promise<void>
   /**
    * `votingConfig` only applies when entering Vote, in the same write that
    * opens the vote.

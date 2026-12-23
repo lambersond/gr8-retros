@@ -1,10 +1,10 @@
 'use client'
 
-import { Vote } from 'lucide-react'
+import { Vote, Waypoints } from 'lucide-react'
 import { Popover } from '../common'
 import { BoardControlItem } from './board-control-item'
 import { FacilitateSessionButton } from './facilitate'
-import { StartGuidedRetroButton } from './guided'
+import { StartGuidedRetroButton, isGuidedRetroAvailable } from './guided'
 import {
   MusicStatus,
   TimeRemaining,
@@ -49,7 +49,7 @@ export function BoardControls() {
   const {
     user: { id: userId },
   } = useAuth()
-  const { settings } = useBoardSettings()
+  const { settings, boardTier } = useBoardSettings()
   const {
     isFacilitatorMode,
     votingState,
@@ -63,11 +63,8 @@ export function BoardControls() {
     guidedPhase: s.boardControls.guided?.phase,
     chosenFacilitatorId: s.boardControls.chosenFacilitatorId,
   }))
-  const { toggleFacilitatorMode, startGuidedRetro } = useBoardControlsActions(
-    a => ({
-      toggleFacilitatorMode: a.toggleFacilitatorMode,
-      startGuidedRetro: a.startGuidedRetro,
-    }),
+  const toggleFacilitatorMode = useBoardControlsActions(
+    a => a.toggleFacilitatorMode,
   )
   const canFacilitate = user.hasFacilitator
   const isVotingOpen = votingState === VotingState.OPEN
@@ -116,7 +113,7 @@ export function BoardControls() {
     canFacilitate &&
     !isVotingOpen &&
     !isFacilitatorMode &&
-    settings.guidedMode.enabled
+    isGuidedRetroAvailable(settings.guidedMode.enabled, boardTier)
   const shouldRender =
     settings.timer.enabled ||
     settings.music.enabled ||
@@ -136,6 +133,12 @@ export function BoardControls() {
   // Keep the pill from rendering empty for the session lead before the vote
   // opens (e.g. timer and music both off): show an idle vote icon to open it.
   const showIdleVoteIcon = showGuidedVoteConfig && !showVotesRemaining
+  // Something to click when nothing else is shown there.
+  const showGuidedIcon =
+    showGuided &&
+    !showVotesRemaining &&
+    !settings.timer.enabled &&
+    !settings.music.enabled
 
   if (!shouldRender) return
   return (
@@ -193,7 +196,7 @@ export function BoardControls() {
               )}
               {showGuided && (
                 <BoardControlItem className='flex items-center gap-2'>
-                  <StartGuidedRetroButton onStart={startGuidedRetro} />
+                  <StartGuidedRetroButton />
                 </BoardControlItem>
               )}
             </div>
@@ -205,6 +208,12 @@ export function BoardControls() {
           >
             {showVotesRemaining && <VotesRemaining />}
             {showIdleVoteIcon && <Vote className='text-text-secondary' />}
+            {showGuidedIcon && (
+              <Waypoints
+                aria-label='Guided retro'
+                className='text-text-secondary'
+              />
+            )}
             {showGuidedVoteCount && <VotesSubmitted />}
             {settings.timer.enabled && <TimeRemaining />}
             {settings.music.enabled && <MusicStatus />}

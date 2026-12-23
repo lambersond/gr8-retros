@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
+import { useAutoStartGuidedRetro } from '@/components/board-controls'
 import { VotingState } from '@/enums'
 import {
   BoardCardsInternalActionType,
@@ -17,6 +18,7 @@ import { useBoardControlsState } from '@/providers/retro-board/controls'
  *   listen to changes in the relevant providers and trigger side effects accordingly.
  */
 export function SideEffectsHandler() {
+  useAutoStartGuidedRetro()
   const cardDispatcher = useBoardCardsDispatch()
   const { votingState, votingResults } = useBoardControlsState(s => ({
     votingState: s.boardControls.voting.state,

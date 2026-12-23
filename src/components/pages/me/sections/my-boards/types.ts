@@ -19,6 +19,7 @@ export interface MyBoardsProps {
       }
     }[]
   } | null>
+  guidedRetrosLeft: Promise<number | undefined>
   myPendingRequests: Promise<
     {
       settings: {
@@ -31,4 +32,6 @@ export interface MyBoardsProps {
 export interface NewBoardButtonProps {
   boardLimit: number
   ownedCount: number
+  /** Undefined for someone whose plan includes guided retros. */
+  guidedRetrosLeft?: number
 }

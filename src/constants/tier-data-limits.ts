@@ -7,6 +7,11 @@ export const MAX_BOARDS_PER_SUBSCRIPTION = {
   [PaymentTier.CHAMPION]: 50, // Unlimited boards within their organization
 }
 
+/** Guided retros a free account can start, in total. */
+export const FREE_GUIDED_RETROS = 3
+/** How long starting again on the same board stays free. */
+export const GUIDED_RETRO_RESTART_HOURS = 24
+
 export const MAX_CARD_RETENTION: Record<PaymentTier, number> = {
   [PaymentTier.FREE]: 14,
   [PaymentTier.SUPPORTER]: 30,

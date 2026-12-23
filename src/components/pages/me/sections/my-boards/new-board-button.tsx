@@ -9,6 +9,7 @@ import type { NewBoardButtonProps } from './types'
 export function NewBoardButton({
   boardLimit,
   ownedCount,
+  guidedRetrosLeft,
 }: Readonly<NewBoardButtonProps>) {
   const { openModal } = useModals()
   const isAtLimit = ownedCount >= boardLimit
@@ -16,6 +17,7 @@ export function NewBoardButton({
 
   const handleClick = () => {
     openModal('CreateBoardModal', {
+      guidedRetrosLeft,
       onSubmit: async ({ boardId }: { boardId: string }) => {
         await ensureBoardInCache(boardId)
       },

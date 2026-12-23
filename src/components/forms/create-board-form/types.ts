@@ -1,5 +1,9 @@
+import type { CreateBoardFields } from './schema'
+
 export type CreateBoardFormProps = {
-  onSubmit({ boardName }: { boardName: string }): void
+  onSubmit(fields: CreateBoardFields): void
+  /** Undefined for someone whose plan includes guided retros. */
+  guidedRetrosLeft?: number
 }
 
 export type Availability = 'available' | 'unavailable' | 'checking' | 'idle'

@@ -10,6 +10,7 @@ import {
   Waypoints,
 } from 'lucide-react'
 import { BoardRoleBadge, PaymentTierBadge } from '@/components/badges'
+import { FREE_GUIDED_RETROS, GUIDED_RETRO_RESTART_HOURS } from '@/constants'
 import { BoardRole, PaymentTier } from '@/enums'
 
 export default function GuidedMode() {
@@ -35,17 +36,48 @@ export default function GuidedMode() {
       </p>
 
       <p className='text-sm text-text-secondary italic'>
-        Note: Guided Mode requires the board owner to be on the{' '}
+        Note: Guided retros are unlimited when the board owner is on the{' '}
         <PaymentTierBadge tier={PaymentTier.SUPPORTER} /> plan or above. Every
-        other participant can take part without a subscription.
+        other participant can take part without a subscription. On a free board,
+        everyone with an account has {FREE_GUIDED_RETROS} guided retros to try.
+      </p>
+
+      <h2>Free Guided Retros</h2>
+      <p>
+        With a free account you can start {FREE_GUIDED_RETROS} guided retros in
+        total. There is nothing to turn on: on a free board where you are a{' '}
+        <BoardRoleBadge variant='simple' role={BoardRole.FACILITATOR} /> or
+        above, choose <strong>Start Guided Retro</strong> in the Board Controls
+        panel. The quickest way in is <strong>New Board</strong> on your profile
+        page: switch on <strong>Start as a guided retro</strong> and the board
+        opens on the Reflect phase.
+      </p>
+      <ul>
+        <li>
+          One is used when the retro starts, and it comes off the person who
+          starts it. Joining one never uses any.
+        </li>
+        <li>
+          Starting again on the same board is free for{' '}
+          {GUIDED_RETRO_RESTART_HOURS} hours, so ending one by accident costs
+          nothing.
+        </li>
+        <li>
+          Nothing is used if the board owner or the person starting is on the{' '}
+          <PaymentTierBadge tier={PaymentTier.SUPPORTER} /> plan or above.
+        </li>
+      </ul>
+      <p>
+        How many you have left shows under <strong>Start Guided Retro</strong>,
+        when you create a board, and on your profile page.
       </p>
 
       <h2>Enabling Guided Mode</h2>
       <p>
-        Turn on <strong>Guided Mode</strong> from the Board Settings sidebar.
-        Like other feature toggles, it can be enabled by an{' '}
-        <BoardRoleBadge variant='simple' role={BoardRole.ADMIN} /> and above.
-        Once enabled, any{' '}
+        On a board with a paid plan, turn on <strong>Guided Mode</strong> from
+        the Board Settings sidebar. Like other feature toggles, it can be
+        enabled by an <BoardRoleBadge variant='simple' role={BoardRole.ADMIN} />{' '}
+        and above. Once enabled, any{' '}
         <BoardRoleBadge variant='simple' role={BoardRole.FACILITATOR} /> can
         start a guided session.
       </p>

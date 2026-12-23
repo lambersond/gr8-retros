@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { createBoardResolver, type CreateBoardFields } from './schema'
-import { Form } from '@/components/common'
+import { Form, Switch } from '@/components/common'
 import { EmojiInput } from '@/components/emoji-completion'
+import { describeFreeGuidedRetros } from '@/utils/guided-retros'
 import type { Availability, CreateBoardFormProps } from './types'
 
-export function CreateBoardForm({ onSubmit }: Readonly<CreateBoardFormProps>) {
+export function CreateBoardForm({
+  onSubmit,
+  guidedRetrosLeft,
+}: Readonly<CreateBoardFormProps>) {
   const [availability, setAvailability] = useState<Availability>('idle')
 
   const {
@@ -17,6 +21,7 @@ export function CreateBoardForm({ onSubmit }: Readonly<CreateBoardFormProps>) {
     watch,
   } = useForm<CreateBoardFields>({
     resolver: createBoardResolver,
+    defaultValues: { boardName: '', isGuided: false },
   })
 
   const {
@@ -48,7 +53,7 @@ export function CreateBoardForm({ onSubmit }: Readonly<CreateBoardFormProps>) {
 
   const handleOnSubmit = useCallback(
     (data: CreateBoardFields) => {
-      onSubmit({ boardName: data.boardName })
+      onSubmit(data)
       reset()
       setAvailability('idle')
     },
@@ -73,6 +78,19 @@ export function CreateBoardForm({ onSubmit }: Readonly<CreateBoardFormProps>) {
         error={errors.boardName?.message}
         hint={<AvailabilityHint availability={availability} />}
       />
+
+      <div className='mb-4'>
+        <Switch
+          {...register('isGuided')}
+          label='Start as a guided retro'
+          disabled={guidedRetrosLeft === 0}
+        />
+        {guidedRetrosLeft !== undefined && (
+          <p className='text-xs text-text-secondary'>
+            {describeFreeGuidedRetros(guidedRetrosLeft)}
+          </p>
+        )}
+      </div>
 
       <div className='flex justify-end'>
         <button
