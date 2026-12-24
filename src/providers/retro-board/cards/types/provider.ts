@@ -23,4 +23,6 @@ export type BoardCardsState = {
   groups: Record<string, CardGroupState>
   sort: BoardCardsSortOptions
   filter: BoardCardsFilterOptions
+  /** Who voted for each card and group, once voting has closed. */
+  votingResults?: Record<string, string[]>
 }

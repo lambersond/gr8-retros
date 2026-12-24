@@ -9,10 +9,25 @@ import { boardAccessRequestService } from '@/server/board-access-request'
 import { userService } from '@/server/user'
 import type { CreateBoardProps } from './types'
 
-export async function getBoardById(id: string) {
-  const userId = await getSessionUserIdOrCookie()
-  const board = await repository.getOrCreateBoardById(id)
+type OpenedBoard = NonNullable<
+  Awaited<ReturnType<typeof repository.findBoardById>>
+>
 
+export async function getBoardById(id: string) {
+  return openBoard(id, await repository.getOrCreateBoardById(id))
+}
+
+/**
+ * For a tab that has the board open already. If it was deleted meanwhile this
+ * returns nothing, where `getBoardById` would make a new, empty one.
+ */
+export async function getOpenBoardAgain(id: string) {
+  const board = await repository.findBoardById(id)
+  return board ? openBoard(id, board) : undefined
+}
+
+async function openBoard(id: string, board: OpenedBoard) {
+  const userId = await getSessionUserIdOrCookie()
   const boardTier = board.settings?.members.find(
     member => member.role === 'OWNER',
   )?.user.paymentTier
