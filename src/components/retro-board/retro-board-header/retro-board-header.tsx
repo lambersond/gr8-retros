@@ -44,14 +44,17 @@ export function RetroBoardHeader({ id }: Readonly<{ id: string }>) {
       <div className='flex items-center gap-3'>
         <div className='flex-1 min-w-0'>
           <h1 className='truncate font-semibold text-text-primary'>
-            <span className='text-text-secondary mr-1'>Retro Session:</span>
+            {/* Phones have no room for the label and the name. */}
+            <span className='text-text-secondary mr-1 hidden md:inline'>
+              Retro Session:
+            </span>
             {boardName}
           </h1>
         </div>
-        <div className='flex-1 flex justify-center min-w-0'>
-          <BoardControls />
-        </div>
-        <div className='flex-1 flex justify-end'>
+        <BoardControls />
+        {/* Only as wide as its icon on phones, which leaves the name the rest
+            of the row; from md up it balances the name to center the pill. */}
+        <div className='md:flex-1 flex justify-end'>
           <BoardSettingsButton />
         </div>
       </div>

@@ -55,7 +55,7 @@ export function PhaseTimeline({
           <li key={phase} className='flex items-center gap-1 sm:gap-2'>
             <div
               className={clsx(
-                'flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm font-semibold transition-colors',
+                'flex items-center gap-1.5 rounded-full px-2 sm:px-2.5 py-1 text-sm font-semibold transition-colors',
                 isCurrent && 'bg-primary text-text-primary',
                 isDone && 'text-success',
                 !isCurrent && !isDone && 'text-text-secondary',
@@ -68,12 +68,7 @@ export function PhaseTimeline({
               )}
               {/* Only the current step is named below xl, so the header's
                   second row keeps room for the lead's controls. */}
-              <span
-                className={clsx(
-                  'hidden',
-                  isCurrent ? 'md:inline' : 'xl:inline',
-                )}
-              >
+              <span className={clsx(!isCurrent && 'hidden xl:inline')}>
                 {GUIDED_PHASE_LABELS[phase]}
               </span>
               {isVoting && (

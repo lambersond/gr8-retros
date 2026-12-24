@@ -90,7 +90,7 @@ export default function GuidedMode() {
         switches into the guided layout, beginning on the Reflect phase. A phase
         timeline appears in the board header showing where the group is; the
         active phase carries an info icon with a short hint about what to do. On
-        narrower screens the phases show as icons only.
+        narrower screens only the current phase shows its name.
       </p>
 
       <h2>Who Drives the Flow</h2>

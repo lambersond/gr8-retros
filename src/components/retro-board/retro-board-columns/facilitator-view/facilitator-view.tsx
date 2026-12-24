@@ -50,10 +50,10 @@ import { isRepeatClick } from '@/utils/is-repeat-click'
 import type { FacilitatorItem } from './types'
 
 const PRIMARY_ACTION =
-  'flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-text-primary bg-primary/85 hover:bg-primary dark:text-white dark:hover:bg-primary/90 shadow-sm transition-colors cursor-pointer'
+  'flex items-center gap-2 rounded-lg px-4 py-2 text-sm 2xl:text-base font-semibold text-text-primary bg-primary/85 hover:bg-primary dark:text-white dark:hover:bg-primary/90 shadow-sm transition-colors cursor-pointer'
 
 const SECONDARY_ACTION =
-  'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-text-secondary border border-border-light hover:bg-hover transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent'
+  'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs 2xl:text-sm font-medium text-text-secondary border border-border-light hover:bg-hover transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent'
 
 export function FacilitatorView() {
   const { user } = useAuth()
@@ -360,8 +360,17 @@ export function FacilitatorView() {
       )}
       {/* The exiting overlay is pinned to this box's top, i.e. right where the
           outgoing item sat under the action bar. With no action bar (the last
-          item leaving, or all done) the margin stands in for its top spacing. */}
-      <div className={clsx('w-full max-w-lg relative', !topItem && 'mt-6')}>
+          item leaving, or all done) the margin stands in for its top spacing.
+          It grows on big screens, where the whole team may be reading it, but
+          only as far as the open comments sidebar leaves room for. As a
+          size container it lets the card text grow with it, which the same
+          cards never do in a (much narrower) board column. */}
+      <div
+        className={clsx(
+          '@container w-full max-w-lg 2xl:max-w-3xl relative',
+          !topItem && 'mt-6',
+        )}
+      >
         {exitingItem && getItemId(exitingItem) !== topId && (
           <ExitingOverlay
             key={getItemId(exitingItem)}

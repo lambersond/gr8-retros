@@ -84,7 +84,7 @@ export function TransferBoardModal({
         <div className='flex justify-end gap-2'>
           <button
             onClick={onClose}
-            className='px-4 py-2 text-border-light border-2 border-border-light hover:text-text-primary/70 hover:border-text-primary/70 cursor-pointer rounded-lg text-lg font-bold uppercase'
+            className='px-4 py-2 text-text-primary border-2 border-border-dark hover:border-text-primary hover:bg-hover cursor-pointer rounded-lg text-lg font-bold uppercase'
           >
             Cancel
           </button>
