@@ -3,13 +3,14 @@ import { type ContentFields, contentResolver } from './schema'
 import { Form } from '@/components/common'
 import { EmojiTextArea } from '@/components/emoji-completion'
 import { SubmitButton } from '@/components/submit-button'
+import type { ContentFormProps } from './types'
 
 export function ContentForm({
-  title,
   onSubmit,
   defaultContent,
   placeholder = 'We did a great job!',
-}: Readonly<any>) {
+  isSaving = false,
+}: Readonly<ContentFormProps>) {
   const { formState, handleSubmit, register, setValue } =
     useForm<ContentFields>({
       resolver: contentResolver,
@@ -23,7 +24,7 @@ export function ContentForm({
   }
 
   return (
-    <Form title={title} onSubmit={handleSubmit(handleOnSubmit)}>
+    <Form onSubmit={handleSubmit(handleOnSubmit)}>
       <EmojiTextArea
         {...rhfRest}
         ref={rhfRef}
@@ -32,6 +33,7 @@ export function ContentForm({
         rows={5}
         maxLength={256}
         tabIndex={0}
+        readOnly={isSaving}
         error={formState.errors.content?.message}
         defaultValue={defaultContent}
         onChange={rhfOnChange}
@@ -49,7 +51,7 @@ export function ContentForm({
         }}
         autoFocus
       />
-      <SubmitButton />
+      <SubmitButton isSaving={isSaving} />
     </Form>
   )
 }

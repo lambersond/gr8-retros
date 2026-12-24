@@ -1,11 +1,13 @@
 import { useRouter } from 'next/navigation'
+import { useSaveInModal } from '../use-save-in-modal'
 import { Modal } from '@/components/common'
 import {
   CreateBoardForm,
   type CreateBoardFields,
 } from '@/components/forms/create-board-form'
-import { useModals } from '@/hooks/use-modals'
+import { SaveFailedMessage } from '@/components/save-failed-message'
 import { requestGuidedStart } from '@/utils/guided-retros'
+import { saveJson } from '@/utils/save-json'
 import type { CreateBoardModalProps } from './types'
 
 export function CreateBoardModal({
@@ -13,34 +15,39 @@ export function CreateBoardModal({
   onSubmit,
   guidedRetrosLeft,
 }: Readonly<CreateBoardModalProps>) {
-  const { closeModal } = useModals()
+  const { isSaving, hasFailed, save, close } =
+    useSaveInModal('CreateBoardModal')
   const router = useRouter()
 
-  const onClose = () => {
-    closeModal('CreateBoardModal')
-  }
-
-  const handleConfirm = async ({ boardName, isGuided }: CreateBoardFields) => {
-    const resp = await fetch('/api/board', {
-      method: 'POST',
-      body: JSON.stringify({ boardName }),
-    })
-
-    const body = await resp.json()
+  const createBoard = async (boardName: string): Promise<string> => {
+    const { id } = await saveJson('/api/board', 'POST', { boardName })
 
     if (onSubmit) {
-      await onSubmit({ boardId: body.id })
+      await onSubmit({ boardId: id })
     }
 
-    if (isGuided) requestGuidedStart(body.id)
-    router.push(`/retro/${body.id}`)
-    onClose()
+    return id
   }
 
+  const handleSubmit = ({ boardName, isGuided }: CreateBoardFields) =>
+    save(
+      () => createBoard(boardName),
+      id => {
+        if (isGuided) requestGuidedStart(id)
+        router.push(`/retro/${id}`)
+      },
+    )
+
   return (
-    <Modal title='Create New Board' isOpen={open} onClose={onClose}>
+    <Modal
+      title='Create New Board'
+      subtitle={hasFailed && <SaveFailedMessage />}
+      isOpen={open}
+      onClose={close}
+    >
       <CreateBoardForm
-        onSubmit={handleConfirm}
+        onSubmit={handleSubmit}
+        isSaving={isSaving}
         guidedRetrosLeft={guidedRetrosLeft}
       />
     </Modal>

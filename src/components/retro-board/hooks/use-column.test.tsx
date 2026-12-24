@@ -36,10 +36,10 @@ describe('components/retro-board/hooks/use-column', () => {
     })
   })
 
-  it('does not share a refusal as if it were a card', async () => {
+  it('tells the modal about a refusal instead of sharing it as a card', async () => {
     mockFetch({ status: 401, responseData: { error: 'Unauthorized' } })
 
-    await addCard()
+    await expect(addCard()).rejects.toThrow('401')
 
     expect(mockPublish).not.toHaveBeenCalled()
   })

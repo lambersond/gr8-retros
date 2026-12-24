@@ -48,6 +48,7 @@ import {
   useBoardControlsState,
 } from '@/providers/retro-board/controls'
 import { isRepeatClick } from '@/utils/is-repeat-click'
+import { saveJson } from '@/utils/save-json'
 import type { FacilitatorItem } from './types'
 
 export function FacilitatorView() {
@@ -150,24 +151,17 @@ export function FacilitatorView() {
     const sharedSubmit =
       (targetCardId: string) =>
       async (data: { content: string; assignedToId?: string }) => {
-        const resp = await fetch(
+        const newActionItem = await saveJson(
           `/api/board/${id}/card/${targetCardId}/action-item`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            credentials: 'include',
-            body: JSON.stringify(data),
-          },
+          'POST',
+          data,
         )
-        if (resp.ok) {
-          const newActionItem = await resp.json()
-          publish({
-            data: {
-              type: BoardCardsMessageType.ADD_ACTION_ITEM,
-              payload: { cardId: targetCardId, actionItem: newActionItem },
-            },
-          })
-        }
+        publish({
+          data: {
+            type: BoardCardsMessageType.ADD_ACTION_ITEM,
+            payload: { cardId: targetCardId, actionItem: newActionItem },
+          },
+        })
       }
 
     if (topItem.kind === 'card') {
@@ -194,17 +188,9 @@ export function FacilitatorView() {
       placeholder: 'Hupperduke will email client getting clarity on...',
       cardOptions,
       cardSelectionLabel: 'Assign to card',
-      onSubmit: (data: {
-        content: string
-        assignedToId?: string
-        cardId?: string
-      }) => {
-        if (!data.cardId) return
-        sharedSubmit(data.cardId)({
-          content: data.content,
-          assignedToId: data.assignedToId,
-        })
-      },
+      // The form doesn't submit until a card is picked.
+      onSubmit: ({ content, assignedToId, cardId = '' }) =>
+        sharedSubmit(cardId)({ content, assignedToId }),
     })
   }, [topItem, openModal, assignableUsers, id, publish, boardCards.cards])
 

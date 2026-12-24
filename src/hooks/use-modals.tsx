@@ -8,7 +8,7 @@ export const useModals = () => {
   // Memoized so consumers can safely list these in effect dependency arrays
   // without re-firing on every render (dispatch from useReducer is stable).
   const openModal = useCallback(
-    (modal: Modal, props: Parameters<ModalMap[typeof modal]>[0]) =>
+    <M extends Modal>(modal: M, props: Parameters<ModalMap[M]>[0]) =>
       dispatch?.({ type: 'open', modal, props }),
     [dispatch],
   )

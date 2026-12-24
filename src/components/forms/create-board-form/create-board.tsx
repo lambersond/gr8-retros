@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { createBoardResolver, type CreateBoardFields } from './schema'
 import { Form, Switch } from '@/components/common'
@@ -8,6 +8,7 @@ import type { Availability, CreateBoardFormProps } from './types'
 
 export function CreateBoardForm({
   onSubmit,
+  isSaving = false,
   guidedRetrosLeft,
 }: Readonly<CreateBoardFormProps>) {
   const [availability, setAvailability] = useState<Availability>('idle')
@@ -16,7 +17,6 @@ export function CreateBoardForm({
     formState: { errors },
     handleSubmit,
     register,
-    reset,
     setValue,
     watch,
   } = useForm<CreateBoardFields>({
@@ -51,19 +51,10 @@ export function CreateBoardForm({
     return () => clearTimeout(timeout)
   }, [boardName])
 
-  const handleOnSubmit = useCallback(
-    (data: CreateBoardFields) => {
-      onSubmit(data)
-      reset()
-      setAvailability('idle')
-    },
-    [onSubmit, reset],
-  )
-
-  const isSubmitDisabled = availability !== 'available'
+  const isSubmitDisabled = availability !== 'available' || isSaving
 
   return (
-    <Form onSubmit={handleSubmit(handleOnSubmit)}>
+    <Form onSubmit={handleSubmit(fields => onSubmit(fields))}>
       <EmojiInput
         {...rhfRest}
         ref={rhfRef}
@@ -98,7 +89,7 @@ export function CreateBoardForm({
           disabled={isSubmitDisabled}
           type='submit'
         >
-          Create board
+          {isSaving ? 'Creating…' : 'Create board'}
         </button>
       </div>
     </Form>

@@ -1,4 +1,5 @@
 export type AddCommentFormProps = {
-  onSubmit(content: string | undefined, cardId?: string): void
+  /** Rejects when it wasn't saved, which keeps what was typed. */
+  onSubmit(content: string | undefined, cardId?: string): Promise<unknown>
   memberCards?: { id: string; content: string }[]
 }
