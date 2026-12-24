@@ -248,7 +248,7 @@ export const BASE_SETTINGS: BoardSettingsWithPermissionsNoIcons = {
   guidedMode: {
     render: true,
     canEdit: false,
-    enabled: false,
+    enabled: true,
     isUnlocked: false,
     key: 'isGuidedModeEnabled',
     title: 'Guided Mode',

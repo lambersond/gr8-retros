@@ -21,7 +21,7 @@ export function GuidedModeSettings() {
       title={setting.title}
       Icon={setting.icon}
       canEdit={setting.canEdit}
-      isEnabled={setting.enabled}
+      isEnabled={isUnlocked && setting.enabled}
       isUnlocked={isUnlocked}
       hint={
         <span className='text-sm text-text-primary flex items-center gap-1'>

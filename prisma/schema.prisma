@@ -177,7 +177,7 @@ model BoardSettings {
   isFacilitatorModeEnabled Boolean    @default(false) // TIER = BELIEVER
   isFacilitateSessionEnabled Boolean @default(true)
 
-  isGuidedModeEnabled      Boolean    @default(false) // TIER = SUPPORTER
+  isGuidedModeEnabled      Boolean    @default(true) // TIER = SUPPORTER
 
   // Not implemented yet
   isAiSummaryEnabled       Boolean    @default(false) // TIER = SUPPORTER

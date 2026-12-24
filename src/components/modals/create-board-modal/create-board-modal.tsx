@@ -23,7 +23,7 @@ export function CreateBoardModal({
   const handleConfirm = async ({ boardName, isGuided }: CreateBoardFields) => {
     const resp = await fetch('/api/board', {
       method: 'POST',
-      body: JSON.stringify({ boardName, isGuided }),
+      body: JSON.stringify({ boardName }),
     })
 
     const body = await resp.json()

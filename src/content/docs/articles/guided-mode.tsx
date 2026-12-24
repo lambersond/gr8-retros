@@ -72,14 +72,15 @@ export default function GuidedMode() {
         when you create a board, and on your profile page.
       </p>
 
-      <h2>Enabling Guided Mode</h2>
+      <h2>Turning Guided Mode Off</h2>
       <p>
-        On a board with a paid plan, turn on <strong>Guided Mode</strong> from
-        the Board Settings sidebar. Like other feature toggles, it can be
-        enabled by an <BoardRoleBadge variant='simple' role={BoardRole.ADMIN} />{' '}
-        and above. Once enabled, any{' '}
-        <BoardRoleBadge variant='simple' role={BoardRole.FACILITATOR} /> can
-        start a guided session.
+        Guided Mode is on from the start, so any{' '}
+        <BoardRoleBadge variant='simple' role={BoardRole.FACILITATOR} /> and
+        above can start a guided session. On a board with a paid plan, an{' '}
+        <BoardRoleBadge variant='simple' role={BoardRole.ADMIN} /> and above can
+        turn <strong>Guided Mode</strong> off in the Board Settings sidebar,
+        which takes <strong>Start Guided Retro</strong> out of the Board
+        Controls panel.
       </p>
 
       <h2>Starting a Session</h2>
