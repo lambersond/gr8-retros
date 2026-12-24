@@ -1,4 +1,4 @@
-import { mockFetch, screen, useUser, waitFor } from '@test-utils'
+import { mockFetch, render, screen, useUser, waitFor } from '@test-utils'
 import { CreateBoardForm } from './create-board'
 
 describe('components/forms/create-board-form', () => {
@@ -10,7 +10,7 @@ describe('components/forms/create-board-form', () => {
     )
 
     expect(screen.getByText('0 of 3 free guided retros left')).toBeVisible()
-    expect(screen.getByRole('checkbox')).toBeDisabled()
+    expect(screen.getByRole('radio', { name: 'Guided retro' })).toBeDisabled()
 
     await user.type(screen.getByLabelText('Board Name'), 'Sprint 12')
     const submit = screen.getByRole('button', { name: 'Create board' })
@@ -19,7 +19,23 @@ describe('components/forms/create-board-form', () => {
 
     expect(onSubmit).toHaveBeenCalledWith({
       boardName: 'Sprint 12',
-      isGuided: false,
+      boardType: 'standard',
     })
+  })
+
+  it.each([
+    ['locked, with the plan it takes', false],
+    ['there to pick with a plan', true],
+  ])('has the canvas %s', (_, includesCanvas) => {
+    render(
+      <CreateBoardForm onSubmit={jest.fn()} includesCanvas={includesCanvas} />,
+    )
+
+    const canvas = screen.getByRole<HTMLInputElement>('radio', {
+      name: 'Canvas',
+    })
+    expect(canvas.disabled).toBe(!includesCanvas)
+    const plan = screen.queryByRole('link', { name: 'Supporter' })
+    expect(!!plan).toBe(!includesCanvas)
   })
 })

@@ -48,7 +48,7 @@ describe('message-orchestrator/use-board-reload', () => {
     const { result } = renderHook(() => useBoardReload('board-1'))
     getBoard
       .mockImplementationOnce(async () => {
-        result.current()
+        result.current.noteMessage()
         return saved('Too old')
       })
       .mockResolvedValueOnce(saved('Latest'))

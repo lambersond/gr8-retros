@@ -29,7 +29,7 @@ import {
 
 export function BoardSettingsSidebar() {
   const { closeSidebar } = useBoardSettingsActions()
-  const { sidebarOpen, boardTier } = useBoardSettings()
+  const { sidebarOpen, boardTier, isCanvas } = useBoardSettings()
 
   return (
     <Sidebar
@@ -51,6 +51,12 @@ export function BoardSettingsSidebar() {
           </SidebarItem>
         </section>
         <ClaimBoard />
+        {isCanvas && (
+          <p className='pb-4 text-sm text-text-secondary'>
+            Voting, guided retros, comments, upvotes and action items work once
+            this canvas has been turned into columns.
+          </p>
+        )}
         <section className='flex flex-col gap-4 pb-4'>
           <BoardMembers />
           <PrivateSettings />

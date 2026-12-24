@@ -21,6 +21,7 @@ export enum BoardCardsMessageType {
   UPDATE_CARD_GROUP = 'UPDATE_CARD_GROUP',
   UPDATE_GROUP_POSITION = 'UPDATE_GROUP_POSITION',
   DELETE_ORPHANED_CARDS = 'DELETE_ORPHANED_CARDS',
+  MOVE_ITEMS = 'MOVE_ITEMS',
 }
 
 export enum BoardCardsInternalActionType {

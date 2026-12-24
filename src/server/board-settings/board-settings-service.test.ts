@@ -56,6 +56,9 @@ describe('server/board-settings/board-settings-service', () => {
   })
 
   it('resets to Guided Mode on', async () => {
+    prismaMock.boardSettings.update.mockResolvedValue({
+      isCanvas: false,
+    } as never)
     prismaMock.boardSettings.findUniqueOrThrow.mockResolvedValue({
       members: [],
     } as never)

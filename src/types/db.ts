@@ -1,3 +1,5 @@
+import type { Places, Point } from './canvas'
+
 interface CardId {
   cardId: string
 }
@@ -62,6 +64,8 @@ interface MovedCardParams {
   boardId: string
   cardId: string
   fromGroupId?: string
+  /** On a canvas: where to put what this leaves on its own. */
+  places?: Places
 }
 
 export interface GroupCardsParams extends MovedCardParams {
@@ -71,13 +75,17 @@ export interface GroupCardsParams extends MovedCardParams {
   column: string
   position: number
   label?: string
+  /** The same on a canvas, where it isn't up to the column. */
+  at?: Point
 }
 
 export interface JoinCardGroupParams extends MovedCardParams {
   cardGroupId: string
 }
 
-export type LeaveCardGroupParams = Required<MovedCardParams>
+export interface LeaveCardGroupParams extends MovedCardParams {
+  fromGroupId: string
+}
 
 export interface MergeCardGroupsParams {
   boardId: string

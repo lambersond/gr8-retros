@@ -1,5 +1,6 @@
 import { useChannel } from 'ably/react'
 import { useBoardReload } from './use-board-reload'
+import { useCanvasCheck } from './use-canvas-check'
 import { useBoardAccessRequestsMessageHandlers } from '@/providers/retro-board/board-access-requests'
 import { useBoardSettingsMessageHandlers } from '@/providers/retro-board/board-settings'
 import { useBoardCardsMessageHandlers } from '@/providers/retro-board/cards'
@@ -12,25 +13,28 @@ export function useMessageOrchestrator(channelId: string) {
   const columnsMessageHandlers = useBoardColumnsMessageHandlers()
   const accessRequestsMessageHandlers = useBoardAccessRequestsMessageHandlers()
 
-  const noteMessage = useBoardReload(channelId)
+  const { reload, noteMessage } = useBoardReload(channelId)
 
   const handlers = {
     ...settingsMessageHandlers,
     ...cardsMessageHandlers,
     ...columnsMessageHandlers,
     ...accessRequestsMessageHandlers,
+    // A canvas became columns: see `canvas-service`.
+    BOARD_CHANGED: reload,
   }
 
   const onMessage = (msg: unknown) => {
-    noteMessage()
     const { data } = msg as WSMessage<string, { type: string }>
+    noteMessage()
     const handler = handlers[data.type as keyof typeof handlers]
     if (handler) {
-      handler(data)
+      void handler(data)
     } else {
       console.warn(`No handler found for message type: ${data.type}`)
     }
   }
 
-  useChannel({ channelName: channelId }, onMessage)
+  const { channel } = useChannel({ channelName: channelId }, onMessage)
+  useCanvasCheck(channel, reload)
 }

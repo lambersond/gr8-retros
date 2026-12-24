@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
+import { BoardTypePicker } from './board-type-picker'
 import { createBoardResolver, type CreateBoardFields } from './schema'
-import { Form, Switch } from '@/components/common'
+import { Form } from '@/components/common'
 import { EmojiInput } from '@/components/emoji-completion'
-import { describeFreeGuidedRetros } from '@/utils/guided-retros'
 import type { Availability, CreateBoardFormProps } from './types'
 
 export function CreateBoardForm({
   onSubmit,
   isSaving = false,
   guidedRetrosLeft,
+  includesCanvas,
 }: Readonly<CreateBoardFormProps>) {
   const [availability, setAvailability] = useState<Availability>('idle')
 
@@ -21,7 +22,7 @@ export function CreateBoardForm({
     watch,
   } = useForm<CreateBoardFields>({
     resolver: createBoardResolver,
-    defaultValues: { boardName: '', isGuided: false },
+    defaultValues: { boardName: '', boardType: 'standard' },
   })
 
   const {
@@ -70,18 +71,11 @@ export function CreateBoardForm({
         hint={<AvailabilityHint availability={availability} />}
       />
 
-      <div className='mb-4'>
-        <Switch
-          {...register('isGuided')}
-          label='Start as a guided retro'
-          disabled={guidedRetrosLeft === 0}
-        />
-        {guidedRetrosLeft !== undefined && (
-          <p className='text-xs text-text-secondary'>
-            {describeFreeGuidedRetros(guidedRetrosLeft)}
-          </p>
-        )}
-      </div>
+      <BoardTypePicker
+        registration={register('boardType')}
+        guidedRetrosLeft={guidedRetrosLeft}
+        includesCanvas={includesCanvas}
+      />
 
       <div className='flex justify-end'>
         <button

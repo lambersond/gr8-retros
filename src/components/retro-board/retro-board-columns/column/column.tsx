@@ -2,9 +2,9 @@ import clsx from 'clsx'
 import { Info, Plus } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import { IconButton, Tooltip } from '../../../common'
+import { GroupingProblemMessage } from '../../grouping-problem-message'
 import { useColumn } from '../../hooks/use-column'
 import { useColumnDragDrop } from '../../hooks/use-column-drag-drop'
-import { GroupingProblemMessage } from '../grouping-problem-message'
 import { getTitleStyles, getWrapperStyles } from './utils'
 import {
   Card,
@@ -81,10 +81,12 @@ export function Column({ type, columnConfig }: Readonly<ColumnProps>) {
       onDrop={handleDrop}
     >
       <p
-        className='text-xl tracking-tight font-semibold w-full text-left p-3 rounded-t-md'
+        className='text-xl tracking-tight font-semibold w-full text-left p-3 pr-10 rounded-t-md'
         style={getTitleStyles(colors)}
       >
-        {label}
+        <span className='line-clamp-2 wrap-anywhere' title={label}>
+          {label}
+        </span>
       </p>
       <div className='absolute top-1 right-1'>
         {isVotingIdle ? (

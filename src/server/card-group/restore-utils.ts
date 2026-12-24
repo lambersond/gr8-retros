@@ -30,7 +30,11 @@ function resolveRestoreColumn(
 }
 
 // The next position after every standalone card and group in a column.
-async function getTailPosition(tx: Tx, retroSessionId: string, column: string) {
+export async function getTailPosition(
+  tx: Tx,
+  retroSessionId: string,
+  column: string,
+) {
   const [cardMaxResult, groupMaxResult] = await Promise.all([
     tx.card.aggregate({
       where: { retroSessionId, column, cardGroupId: null },

@@ -57,7 +57,7 @@ export function BoardControls() {
   const {
     user: { id: userId },
   } = useAuth()
-  const { settings, boardTier } = useBoardSettings()
+  const { settings, boardTier, isCanvas } = useBoardSettings()
   const {
     isFacilitatorMode,
     votingState,
@@ -82,7 +82,9 @@ export function BoardControls() {
   // enabled, and always during the guided Vote phase — that phase forces a
   // voting session open regardless of the board's voting setting, so the
   // controls follow it rather than the (possibly disabled) setting.
+  // None of it is for a canvas: that has to become columns first.
   const showVoting =
+    !isCanvas &&
     !isFacilitatorMode &&
     (inGuidedVote || (!guidedActive && settings.voting.enabled))
   // The manual open/close/config popover belongs to the non-guided flow only.
@@ -112,11 +114,13 @@ export function BoardControls() {
     (!!chosenFacilitatorId && chosenFacilitatorId === userId)
   const showGuidedVoteCount = inGuidedVote && isVotingOpen && canAdvanceGuided
   const showFacilitate =
+    !isCanvas &&
     !guidedActive &&
     canFacilitate &&
     !isVotingOpen &&
     isFacilitateSessionAvailable(settings)
   const showGuided =
+    !isCanvas &&
     !guidedActive &&
     canFacilitate &&
     !isVotingOpen &&

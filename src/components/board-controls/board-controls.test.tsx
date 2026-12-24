@@ -5,6 +5,7 @@ import { VotingState } from '@/enums'
 
 let mockCanRunTimer: boolean
 let mockVotingState: VotingState
+let mockIsCanvas: boolean
 
 jest.mock('@/hooks/use-auth', () => ({
   useAuth: () => ({ user: { id: 'me' } }),
@@ -18,6 +19,7 @@ jest.mock('@/providers/retro-board/board-settings', () => ({
     },
   }),
   useBoardSettings: () => ({
+    isCanvas: mockIsCanvas,
     settings: {
       timer: { enabled: true },
       music: { enabled: false },
@@ -54,6 +56,7 @@ describe('components/board-controls', () => {
   beforeEach(() => {
     mockCanRunTimer = true
     mockVotingState = VotingState.IDLE
+    mockIsCanvas = false
   })
 
   it('opens from the keyboard, named with the time left', async () => {
@@ -83,5 +86,16 @@ describe('components/board-controls', () => {
       screen.getByRole('button', { name: 'Cast My Votes' }),
     ).toBeInTheDocument()
     expect(within(pill()!).queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('has no voting on a canvas', () => {
+    mockVotingState = VotingState.OPEN
+    mockIsCanvas = true
+    render(<BoardControls />)
+
+    expect(pill()).toHaveTextContent('05:00')
+    expect(
+      screen.queryByRole('button', { name: 'Cast My Votes' }),
+    ).not.toBeInTheDocument()
   })
 })

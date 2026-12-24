@@ -148,6 +148,23 @@ const amber = {
   darkTitleText: '#fbbf24',
 }
 
+/** For columns nobody picked a color for. Green and red are last: they judge. */
+export const COLUMN_PALETTES = [
+  blue,
+  purple,
+  teal,
+  amber,
+  rose,
+  indigo,
+  orange,
+  sky,
+  yellow,
+  green,
+  red,
+]
+export const NOTE_PALETTE = yellow
+export const LEFTOVER_PALETTE = slate
+
 // ---------------------------------------------------------------------------
 // Themes
 // ---------------------------------------------------------------------------

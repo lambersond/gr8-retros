@@ -4,6 +4,7 @@ import { BoardRole } from '@/components/badges/board-role'
 import { SectionCard } from '@/components/section-card'
 import { MAX_BOARDS_PER_SUBSCRIPTION } from '@/constants'
 import { PaymentTier } from '@/enums'
+import { isPaidTier } from '@/utils/payment-tier'
 import type { MyBoardsProps } from './types'
 
 export async function MyBoards({
@@ -29,6 +30,7 @@ export async function MyBoards({
             boardLimit={boardLimit}
             ownedCount={ownedCount}
             guidedRetrosLeft={await guidedRetrosLeft}
+            includesCanvas={isPaidTier(userInfoData?.paymentTier)}
           />
         </div>
       }

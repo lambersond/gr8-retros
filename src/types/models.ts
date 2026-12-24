@@ -14,6 +14,7 @@ export type Board = {
     boardTier: PaymentTier
     isActionItemsEnabled: boolean
     isAiSummaryEnabled: boolean
+    isCanvas: boolean
     isCardAuthoringEnabled: boolean
     isCommentsEnabled: boolean
     isDragAndDropEnabled: boolean
@@ -96,6 +97,8 @@ export type Board = {
     upvotedBy: string[]
     votes: number
     position: number | null | undefined
+    canvasX: number | null
+    canvasY: number | null
     createdBy: string
     cardGroupId: string | null
     comments: {
@@ -133,6 +136,8 @@ export type Board = {
     label: string
     column: string
     position: number
+    canvasX: number | null
+    canvasY: number | null
     retroSessionId: string
     createdAt: Date
     updatedAt: Date

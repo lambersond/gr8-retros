@@ -1,4 +1,5 @@
-import { RETRO_THEMES } from '@/constants'
+import { NOTE_PALETTE, RETRO_THEMES } from '@/constants'
+import { NOTES_COLUMN } from '@/utils/canvas/constants'
 import type { Column } from '@/types'
 
 const standardTheme = RETRO_THEMES.find(t => t.id === 'standard')!
@@ -9,6 +10,14 @@ export function buildDefaultColumnData() {
     ...col,
   }))
 }
+
+/** The one column a canvas starts with. Exports and notes use it like any other. */
+export const buildNotesColumn = () => ({
+  index: 0,
+  columnType: NOTES_COLUMN,
+  label: 'Notes',
+  ...NOTE_PALETTE,
+})
 
 export function toColumnConfig(column: Column) {
   return {

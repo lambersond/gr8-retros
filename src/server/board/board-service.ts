@@ -6,6 +6,7 @@ import { getSessionUserIdOrCookie } from '@/lib/auth-handlers'
 import { hasMinimumRole } from '@/lib/roles'
 import { canOpenBoard } from '@/server/board-access/utils'
 import { boardAccessRequestService } from '@/server/board-access-request'
+import { canvasService } from '@/server/canvas'
 import { userService } from '@/server/user'
 import type { CreateBoardProps } from './types'
 
@@ -79,6 +80,7 @@ export async function checkBoardAvailability(boardId: string) {
 }
 
 export async function createBoard(data: CreateBoardProps) {
+  if (data.isCanvas) await canvasService.requireCanvasPlan(data.ownerId)
   return repository.createBoard(data)
 }
 

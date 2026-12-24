@@ -6,6 +6,7 @@ import type {
 } from '../enums'
 import type { BoardCardsState, CardGroupState } from './provider'
 import type { ActionItem, Board, Card, Comment } from '@/types'
+import type { Places } from '@/utils/canvas/types'
 
 export type ActionHandler<
   A extends BoardCardsReducerAction = BoardCardsReducerAction,
@@ -118,6 +119,10 @@ export type BoardCardsReducerAction =
       type: BoardCardsMessageType.DELETE_ORPHANED_CARDS
       cardIds: string[]
       groupIds: string[]
+    }
+  | {
+      type: BoardCardsMessageType.MOVE_ITEMS
+      places: Places
     }
   | {
       type: BoardCardsInternalActionType.FILTER_CARDS

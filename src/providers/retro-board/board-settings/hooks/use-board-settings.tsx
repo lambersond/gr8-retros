@@ -1,7 +1,9 @@
 import { useBoardSettingsState } from '../provider'
+import { isPaidTier } from '@/utils/payment-tier'
 
 export function useBoardSettings() {
   const ctx = useBoardSettingsState()
+  const { isCanvas, boardTier } = ctx.settings
   return {
     boardId: ctx.settings.retroSessionId,
     boardName: ctx.boardName,
@@ -9,7 +11,10 @@ export function useBoardSettings() {
     isClaimed: !!ctx.settings.ownerId,
     id: ctx.settings.id,
     ownerId: ctx.settings.ownerId,
-    boardTier: ctx.settings.boardTier,
+    boardTier,
+    isCanvas,
+    /** Its owner has no plan (any more): it can be seen, but not changed. */
+    isCanvasLocked: isCanvas && !isPaidTier(boardTier),
     isAiSummaryEnabled: ctx.settings.isAiSummaryEnabled,
     settings: ctx.boardSettingsWithPermissions,
     invite: ctx.settings.invite,

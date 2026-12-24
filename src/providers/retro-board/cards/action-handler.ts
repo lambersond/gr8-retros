@@ -15,6 +15,8 @@ export const boardCardActionHandlers: {
   >
 } = {
   [BoardCardsMessageType.ADD_CARD]: (state, action) => {
+    // Heard of before. This is how it was when it was added, which may be old.
+    if (state.cards[action.card.id]) return state
     return {
       ...state,
       cards: { ...state.cards, [action.card.id]: action.card },
@@ -319,6 +321,11 @@ export const boardCardActionHandlers: {
 
     return { ...state, cards: newCards, groups: newGroups }
   },
+  [BoardCardsMessageType.MOVE_ITEMS]: (state, { places }) => ({
+    ...state,
+    cards: utils.withPlaces(state.cards, places),
+    groups: utils.withPlaces(state.groups, places),
+  }),
   [BoardCardsInternalActionType.RESYNC_CARDS]: (state, action) => {
     const fresh = utils.createInitialState(
       action.board,
