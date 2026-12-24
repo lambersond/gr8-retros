@@ -11,3 +11,9 @@ export async function toWritePromise(
 ): Promise<void> {
   await write()
 }
+
+/** Ably's code for why a write failed, for reporting it. */
+export function writeErrorCode(error: unknown) {
+  const code = (error as { code?: unknown } | undefined)?.code
+  return typeof code === 'number' ? code : undefined
+}

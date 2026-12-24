@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { GuidedPhase, VotingMode, VotingState } from '@/enums'
 import { useLiveObjectsRoot } from '@/hooks/use-live-objects-root'
+import { CANVAS_POSITIONS_KEY } from '@/providers/retro-board/controls/constants'
 import { clampVotingLimit } from '@/providers/retro-board/controls/utils'
-import { toWritePromise } from '@/utils/live-object-writes'
+import { toWritePromise, writeErrorCode } from '@/utils/live-object-writes'
 import { createLiveMap } from '@/utils/live-objects'
 import { reportIssue } from '@/utils/telemetry'
 import type {
@@ -55,7 +56,8 @@ function readVoteSubmissions(root: LivePath): VoteSubmissions {
   return (submissions as VoteSubmissions | undefined) ?? {}
 }
 
-// Creates whichever of the two keys a new (or pre-votes-map) board lacks.
+// Creates whichever of the keys a new board, or one from before they existed,
+// lacks.
 // Votes a board already holds in voting.collectedVotes stay there: they are
 // counted from there (see voteSubmissions in the hook), so they keep following
 // the tabs that still write them.
@@ -65,7 +67,8 @@ async function initializeMissingKeys(
 ) {
   const hasControls = root.get(BOARD_CONTROLS_KEY).compact() !== undefined
   const hasSubmissions = root.get(VOTE_SUBMISSIONS_KEY).compact() !== undefined
-  if (hasControls && hasSubmissions) return
+  const hasPositions = root.get(CANVAS_POSITIONS_KEY).compact() !== undefined
+  if (hasControls && hasSubmissions && hasPositions) return
 
   await root.batch(context => {
     // collectedVotes: {} keeps tabs still on the pre-deploy code working on
@@ -77,12 +80,8 @@ async function initializeMissingKeys(
       })
     }
     if (!hasSubmissions) context.set(VOTE_SUBMISSIONS_KEY, createLiveMap())
+    if (!hasPositions) context.set(CANVAS_POSITIONS_KEY, createLiveMap())
   })
-}
-
-function errorCode(error: unknown) {
-  const code = (error as { code?: unknown } | undefined)?.code
-  return typeof code === 'number' ? code : undefined
 }
 
 // Reports a failed board-controls write once, here, and hands the write back
@@ -97,7 +96,7 @@ function reportFailedWrite(
     reportIssue('board_controls_write_failed', {
       keys: Object.keys(updates).toSorted().join(','),
       resetsVotes,
-      code: errorCode(error),
+      code: writeErrorCode(error),
     })
   })
   return write
@@ -148,7 +147,9 @@ export function useBoardControlsLiveMap({
 
     initializeMissingKeys(root, initialControlsRef.current)
       .catch((error_: Error) => {
-        reportIssue('board_controls_init_failed', { code: errorCode(error_) })
+        reportIssue('board_controls_init_failed', {
+          code: writeErrorCode(error_),
+        })
         if (isCurrent) setError(error_)
       })
       .finally(() => {
@@ -196,11 +197,17 @@ export function useBoardControlsLiveMap({
   // still on the old code (voting.collectedVotes) are emptied in the same
   // write, so none of them carries into the new round, nor into an old tab's
   // tally of it.
+  //
+  // A guided retro starting also gets an empty canvas, again in this one
+  // message: cards left over from the last retro go back to their columns.
   const updateBoardControlsAndResetVotes = useCallback(
     (updates: Partial<RetroBoardControls>) => {
       if (!root) return Promise.resolve()
       const write = toWritePromise(() => {
-        const next = { ...readBoardControls(root), ...updates }
+        const current = readBoardControls(root)
+        const next = { ...current, ...updates }
+        const startsGuidedRetro =
+          next.guided?.isActive && !current.guided?.isActive
         next.voting = {
           ...next.voting,
           roundId: crypto.randomUUID(),
@@ -209,6 +216,9 @@ export function useBoardControlsLiveMap({
         return root.batch(context => {
           context.set(BOARD_CONTROLS_KEY, next)
           context.set(VOTE_SUBMISSIONS_KEY, createLiveMap())
+          if (startsGuidedRetro) {
+            context.set(CANVAS_POSITIONS_KEY, createLiveMap())
+          }
         })
       })
       return reportFailedWrite(write, updates, true)
