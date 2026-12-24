@@ -76,6 +76,8 @@ export type RetroBoardControlsState = {
   selectedTrackOption: DropdownOption
   /** The local picks until cast; afterwards what was recorded. */
   votes: string[]
+  /** How many picks the last vote closed without counting. */
+  uncountedPicks: number
   voteSubmissions: VoteSubmissions
   /** The current user's votes are recorded (from shared state). */
   hasVoted: boolean

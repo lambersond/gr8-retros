@@ -90,6 +90,7 @@ jest.mock('@/hooks/use-music', () => ({
 jest.mock('@/hooks/use-voting', () => ({
   useVoting: () => ({
     votes: [],
+    uncountedPicks: 0,
     hasVoted: false,
     canVote: true,
     isSubmitting: false,

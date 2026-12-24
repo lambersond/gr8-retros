@@ -50,6 +50,7 @@ export function useVoting({
   mode,
   limit,
   submitted,
+  isCounted,
   onSubmit,
 }: Readonly<{
   state: VotingState
@@ -59,6 +60,8 @@ export function useVoting({
   limit: number
   /** What the shared state holds for this user; undefined until they cast. */
   submitted: string[] | undefined
+  /** The published results include this user's votes. */
+  isCounted: boolean
   /**
    * Writes the votes into the submissions of `roundId`, the round they were
    * cast in. Resolves false, writing nothing, when the shared state has
@@ -69,14 +72,19 @@ export function useVoting({
   const [picks, setPicks] = useState<string[]>([])
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitFailed, setSubmitFailed] = useState(false)
+  const [uncountedPicks, setUncountedPicks] = useState(0)
   const [round, setRound] = useState({ state, roundId })
 
   // Leaving an open vote (closed, reset, the guided phase moved on) or the
   // submissions starting over ends the round: drop the picks and any failure
-  // from it.
+  // from it. When it closed without them, keep how many there were. That goes
+  // by the results, not by whether the votes were cast: a cast can arrive just
+  // after the count.
   const startedOver = round.roundId !== roundId
   if (round.state !== state || startedOver) {
     setRound({ state, roundId })
+    const closedWithoutThem = state === VotingState.CLOSED && !isCounted
+    setUncountedPicks(closedWithoutThem ? (submitted ?? picks).length : 0)
     if (state !== VotingState.OPEN || startedOver) {
       setPicks([])
       setSubmitFailed(false)
@@ -116,6 +124,7 @@ export function useVoting({
 
   const clearMyVotes = useCallback(() => {
     setPicks([])
+    setUncountedPicks(0)
     setSubmitFailed(false)
   }, [])
 
@@ -140,6 +149,7 @@ export function useVoting({
 
   return {
     votes: submitted ?? picks,
+    uncountedPicks,
     hasVoted,
     canVote,
     isSubmitting,

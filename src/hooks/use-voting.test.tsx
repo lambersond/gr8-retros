@@ -17,6 +17,7 @@ function setup(overrides: Partial<Props> = {}) {
     mode: VotingMode.MULTI,
     limit: 3,
     submitted: undefined,
+    isCounted: false,
     onSubmit: jest.fn(async () => true),
     ...overrides,
   }
@@ -64,6 +65,31 @@ describe('hooks/use-voting', () => {
       expect(result.current.hasVoted).toBe(hasVoted)
       expect(result.current.canVote).toBe(!hasVoted)
       expect(result.current.votes).toEqual(votes)
+    },
+  )
+
+  it.each([
+    ['picks that were never cast', ['card-1', 'card-2'], {}, 2],
+    [
+      'a cast that came after the count',
+      ['card-1'],
+      { submitted: ['card-1'] },
+      1,
+    ],
+    ['votes that were counted', ['card-1'], { isCounted: true }, 0],
+    ['votes taken back in another tab', ['card-1'], { submitted: [] }, 0],
+    ['no picks', [], {}, 0],
+  ])(
+    'tells how many picks the vote closed without: %s',
+    (_, picked, atClose: Partial<Props>, uncounted) => {
+      const { result, rerender, props, pick } = setup()
+      pick(...picked)
+
+      rerender({ ...props, state: VotingState.CLOSED, ...atClose })
+      expect(result.current.uncountedPicks).toBe(uncounted)
+
+      rerender({ ...props, state: VotingState.OPEN, roundId: 'round-2' })
+      expect(result.current.uncountedPicks).toBe(0)
     },
   )
 

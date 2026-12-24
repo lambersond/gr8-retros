@@ -19,7 +19,7 @@ export function ActiveVote() {
     } else {
       openModal('ConfirmModal', {
         title: 'Close Voting Early?',
-        message: `Only ${voted} out of ${votingMembers} have voted. Are you sure you want to close the vote?`,
+        message: `Only ${voted} out of ${votingMembers} have voted. Picks that haven't been cast won't count. Are you sure you want to close the vote?`,
         confirmButtonText: 'Yes, close it',
         color: 'danger',
         cancelButtonText: 'No, keep it open',

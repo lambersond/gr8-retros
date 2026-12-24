@@ -160,11 +160,14 @@ export default function GuidedMode() {
       </h3>
       <p>
         A fresh voting session opens so the team can prioritize what to discuss.
-        Cast your votes on cards, then click <strong>Cast My Votes</strong> to
-        submit your ballot. A progress indicator shows how many participants
-        have submitted, and whoever can move the session on also sees the exact
-        count (for example <strong>3/8</strong>) beside the vote icon in the
-        board controls. Changed your mind? Use{' '}
+        Click a card to pick it. It shows <strong>Picked</strong> until you
+        press the green <strong>Cast</strong> button at the top, which says how
+        many of your votes you have picked, and <strong>Voted</strong> after
+        that. Picks you haven&rsquo;t cast don&rsquo;t count: if voting closes
+        first, a note in the header tells you so. A progress indicator shows how
+        many participants have submitted, and whoever can move the session on
+        also sees the exact count (for example <strong>3/8</strong>) beside the
+        vote icon in the board controls. Changed your mind? Use{' '}
         <Eraser size={16} className='inline-block align-text-bottom' />{' '}
         <strong>Reset my votes</strong> to clear your submission and vote again.
         If the facilitator tries to advance before everyone has voted, they are

@@ -84,7 +84,7 @@ export function GuidedControls() {
     if (phase === GuidedPhase.VOTE && voted < votingMembers) {
       openModal('ConfirmModal', {
         title: 'Not everyone has voted',
-        message: `Only ${voted} of ${votingMembers} have submitted their votes. Move on to Discuss anyway?`,
+        message: `Only ${voted} of ${votingMembers} have submitted their votes. Picks that haven't been cast won't count. Move on to Discuss anyway?`,
         confirmButtonText: 'Yes, continue',
         cancelButtonText: 'Keep voting',
         color: 'danger',

@@ -18,6 +18,7 @@ import {
   clampVotingLimit,
   elapsedSeconds,
   getVoteSubmission,
+  isInResults,
   tallyVotes,
 } from './utils'
 import { GuidedPhase, VotingMode, VotingState } from '@/enums'
@@ -121,6 +122,7 @@ export function RetroBoardControlsProvider({
 
   const {
     votes,
+    uncountedPicks,
     hasVoted,
     canVote,
     isSubmitting: isSubmittingVotes,
@@ -135,6 +137,7 @@ export function RetroBoardControlsProvider({
     mode: boardControls.voting.mode,
     limit: boardControls.voting.limit,
     submitted: getVoteSubmission(voteSubmissions, userId),
+    isCounted: isInResults(boardControls.voting.results, userId),
     onSubmit: handleVoteSubmit,
   })
 
@@ -665,6 +668,7 @@ export function RetroBoardControlsProvider({
       dingRef,
       selectedTrackOption,
       votes,
+      uncountedPicks,
       voteSubmissions,
       hasVoted,
       canVote,
@@ -714,6 +718,7 @@ export function RetroBoardControlsProvider({
       dingRef,
       selectedTrackOption,
       votes,
+      uncountedPicks,
       voteSubmissions,
       hasVoted,
       canVote,
@@ -732,6 +737,7 @@ export function RetroBoardControlsProvider({
     dingRef,
     selectedTrackOption,
     votes,
+    uncountedPicks,
     voteSubmissions,
     hasVoted,
     canVote,

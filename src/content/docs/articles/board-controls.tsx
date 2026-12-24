@@ -146,15 +146,21 @@ export default function BoardControls() {
       <p>While voting is open:</p>
       <ul>
         <li>
-          Participants click cards to cast votes. A badge shows how many votes
-          they have placed on each card.
+          Participants click cards to pick them. A <strong>Picked</strong> badge
+          shows how many of their votes are on each card.
         </li>
         <li>
-          Votes can be removed before submitting by clicking the card again.
+          <strong>Clear</strong> takes your picks off a card again until you
+          have cast them.
         </li>
         <li>
-          Once all votes are placed, click <strong>Submit</strong> to lock in
-          the ballot.
+          Press the green <strong>Cast</strong> button at the top to submit your
+          votes. It says how many you have picked, and you don&rsquo;t have to
+          use them all. The badges then change to <strong>Voted</strong>.
+        </li>
+        <li>
+          Picks you haven&rsquo;t cast don&rsquo;t count. If voting closes
+          first, a note in the header tells you so.
         </li>
         <li>
           A progress bar in the controls shows how many participants have
