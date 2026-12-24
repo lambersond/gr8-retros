@@ -5,6 +5,7 @@ import * as Ably from 'ably'
 import { LiveObjects } from 'ably/liveobjects'
 import { AblyProvider as AProvider } from 'ably/react'
 import PropTypes from 'prop-types'
+import { onReconnect } from './on-reconnect'
 import { saveRecoveryKey, takeRecoveryKey } from './recovery'
 import { getOrCreateAnonymousId } from '@/utils/anonymous-user'
 
@@ -46,24 +47,15 @@ export function AblyProvider({ children }) {
       saveRecoveryKey(client.connection.createRecoveryKey())
     }
 
-    const handleConnected = stateChange => {
-      const wasOffline =
-        stateChange.previous === 'disconnected' ||
-        stateChange.previous === 'suspended'
-
-      if (wasOffline) {
-        globalThis.dispatchEvent(new CustomEvent(ABLY_RECONNECTED_EVENT))
-        console.warn('Ably reconnected after being offline')
-      }
-    }
-
-    client.connection.on('connected', handleConnected)
+    const stopListening = onReconnect(client.connection, () => {
+      globalThis.dispatchEvent(new CustomEvent(ABLY_RECONNECTED_EVENT))
+    })
     document.addEventListener('visibilitychange', handleVisibilityChange)
     globalThis.addEventListener('online', reconnectIfNeeded)
     window.addEventListener('beforeunload', handleBeforeUnload)
 
     return () => {
-      client.connection.off('connected', handleConnected)
+      stopListening()
       document.removeEventListener('visibilitychange', handleVisibilityChange)
       globalThis.removeEventListener('online', reconnectIfNeeded)
       window.removeEventListener('beforeunload', handleBeforeUnload)

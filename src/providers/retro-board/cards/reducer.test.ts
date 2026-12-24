@@ -133,4 +133,19 @@ describe('providers/retro-board/cards/reducer', () => {
     const groupIds = mapValues(state.cards, card => card.cardGroupId)
     expect(pickBy(groupIds)).toEqual(grouped)
   })
+
+  it('keeps vote results when the board is loaded again', () => {
+    const shown = reducer(createInitialState(board), {
+      type: BoardCardsInternalActionType.CLOSE_VOTING_RESULTS,
+      votingResults: { 'card-1': ['ann'] },
+    })
+
+    const { cards, filter } = reducer(shown, {
+      type: BoardCardsInternalActionType.RESYNC_CARDS,
+      board: { ...board, cards: [...board.cards, { id: 'new' }] } as Board,
+    })
+
+    expect(mapValues(cards, 'votes')).toEqual({ 'card-1': 1, new: 0 })
+    expect(filter).toBe(BoardCardsFilterOptions.WITH_VOTES)
+  })
 })

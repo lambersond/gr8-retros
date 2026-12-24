@@ -1,4 +1,5 @@
 import { useChannel } from 'ably/react'
+import { useBoardReload } from './use-board-reload'
 import { useBoardAccessRequestsMessageHandlers } from '@/providers/retro-board/board-access-requests'
 import { useBoardSettingsMessageHandlers } from '@/providers/retro-board/board-settings'
 import { useBoardCardsMessageHandlers } from '@/providers/retro-board/cards'
@@ -11,6 +12,8 @@ export function useMessageOrchestrator(channelId: string) {
   const columnsMessageHandlers = useBoardColumnsMessageHandlers()
   const accessRequestsMessageHandlers = useBoardAccessRequestsMessageHandlers()
 
+  const noteMessage = useBoardReload(channelId)
+
   const handlers = {
     ...settingsMessageHandlers,
     ...cardsMessageHandlers,
@@ -19,6 +22,7 @@ export function useMessageOrchestrator(channelId: string) {
   }
 
   const onMessage = (msg: unknown) => {
+    noteMessage()
     const { data } = msg as WSMessage<string, { type: string }>
     const handler = handlers[data.type as keyof typeof handlers]
     if (handler) {

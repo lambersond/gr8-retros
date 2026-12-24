@@ -321,11 +321,23 @@ export const boardCardActionHandlers: {
     return { ...state, cards: newCards, groups: newGroups }
   },
   [BoardCardsInternalActionType.RESYNC_CARDS]: (state, action) => {
-    const newState = utils.createInitialState(
+    const fresh = utils.createInitialState(
       action.board,
       state.sort,
       state.filter,
     )
-    return newState
+    // Results are only ever counted on screen, never saved. Without them a board
+    // that shows what was voted for would go blank.
+    return {
+      ...fresh,
+      cards: mapValues(fresh.cards, card => ({
+        ...card,
+        votes: state.cards[card.id]?.votes ?? 0,
+      })),
+      groups: mapValues(fresh.groups, group => ({
+        ...group,
+        votes: state.groups[group.id]?.votes ?? 0,
+      })),
+    }
   },
 }
