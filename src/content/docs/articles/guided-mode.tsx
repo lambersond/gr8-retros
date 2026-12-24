@@ -148,10 +148,31 @@ export default function GuidedMode() {
         <Combine size={18} className='inline-block align-text-bottom' /> Group
       </h3>
       <p>
-        All reflections are now visible. Drag similar cards together to group
-        related ideas so the team can vote on themes rather than duplicates.
-        Cards grouped across columns stay labeled with the column they came
-        from. Card grouping and drag-and-drop are enabled automatically for this
+        All reflections are now visible. On a tablet or a computer they are laid
+        out on a canvas you can move around and zoom. Each card has the color of
+        the column it came from. Drag a card onto another to group them, onto a
+        group to add it, or out of a group to take it out. On a touch screen,
+        tap a card first, then drag it. Anyone can do this, and everyone sees
+        the result when the card is dropped.
+      </p>
+      <p>
+        A new group is named after the card it was started on, or by AI if AI
+        Group Naming is on. Click the name to change it. Voting shows a group by
+        its name, so it is worth a look before moving on.
+      </p>
+      <p>
+        To add a card, press the name of its column above the canvas. Click one
+        of your own cards to edit it, or to delete it if it isn&rsquo;t in a
+        group. Cards that have already been discussed are left out.
+      </p>
+      <p>
+        <strong>Show columns</strong> in the header swaps the canvas for the
+        columns, where cards also have their upvotes, comments, and action
+        items. Only your own board changes, and your choice is remembered in
+        your browser. Phones always show the columns. Both show the same groups.
+      </p>
+      <p>
+        Card grouping and drag-and-drop are enabled automatically for this
         phase, even if those board settings are otherwise off.
       </p>
 
