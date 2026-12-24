@@ -6,7 +6,7 @@ import type { Prisma } from '@prisma/client'
 
 type Tx = Prisma.TransactionClient
 
-export async function getBoardColumnTypes(tx: Tx, retroSessionId: string) {
+async function getBoardColumnTypes(tx: Tx, retroSessionId: string) {
   const columns = await tx.boardColumn.findMany({
     where: { settings: { retroSessionId } },
     select: { columnType: true },
@@ -18,7 +18,7 @@ export async function getBoardColumnTypes(tx: Tx, retroSessionId: string) {
 // column decides where the group shows), so leaving a group sends it back
 // there. If that column has since been removed, it stays where the group was
 // rather than becoming orphaned.
-export function resolveRestoreColumn(
+function resolveRestoreColumn(
   cardColumn: string,
   groupColumn: string,
   validColumnTypes: Set<string>,
@@ -30,23 +30,14 @@ export function resolveRestoreColumn(
 }
 
 // The next position after every standalone card and group in a column.
-export async function getTailPosition(
-  tx: Tx,
-  retroSessionId: string,
-  column: string,
-  excludeGroupId?: string,
-) {
+async function getTailPosition(tx: Tx, retroSessionId: string, column: string) {
   const [cardMaxResult, groupMaxResult] = await Promise.all([
     tx.card.aggregate({
       where: { retroSessionId, column, cardGroupId: null },
       _max: { position: true },
     }),
     tx.cardGroup.aggregate({
-      where: {
-        retroSessionId,
-        column,
-        ...(excludeGroupId && { id: { not: excludeGroupId } }),
-      },
+      where: { retroSessionId, column },
       _max: { position: true },
     }),
   ])
@@ -64,7 +55,7 @@ export async function getTailPosition(
 // the end of that column.
 export async function restoreGroupCards(
   tx: Tx,
-  group: { id: string; column: string; retroSessionId: string },
+  group: { column: string; retroSessionId: string },
   cards: { id: string; column: string }[],
 ): Promise<RestoredCard[]> {
   const validColumnTypes = await getBoardColumnTypes(tx, group.retroSessionId)
@@ -79,7 +70,7 @@ export async function restoreGroupCards(
     )
     const position =
       nextPositions.get(column) ??
-      (await getTailPosition(tx, group.retroSessionId, column, group.id))
+      (await getTailPosition(tx, group.retroSessionId, column))
     nextPositions.set(column, position + 1)
 
     await tx.card.update({

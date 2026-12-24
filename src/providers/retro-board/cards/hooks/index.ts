@@ -1,5 +1,6 @@
 export { useBoardCardsByColumn } from './use-board-cards-by-column'
 export { useBoardCardsMessageHandlers } from './use-board-cards-message-handlers'
 export { useColumnItems } from './use-column-items'
+export { useGroupActions } from './use-group-actions'
 export { useOrphanedItems } from './use-orphaned-items'
 export { useSetDiscussed } from './use-set-discussed'

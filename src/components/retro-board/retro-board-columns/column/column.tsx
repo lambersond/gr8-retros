@@ -4,6 +4,7 @@ import { useTheme } from 'next-themes'
 import { IconButton, Tooltip } from '../../../common'
 import { useColumn } from '../../hooks/use-column'
 import { useColumnDragDrop } from '../../hooks/use-column-drag-drop'
+import { GroupingProblemMessage } from '../grouping-problem-message'
 import { getTitleStyles, getWrapperStyles } from './utils'
 import {
   Card,
@@ -58,6 +59,7 @@ export function Column({ type, columnConfig }: Readonly<ColumnProps>) {
 
   const {
     dropState,
+    problem,
     bodyRef,
     handleDragOver,
     handleDragLeave,
@@ -103,6 +105,11 @@ export function Column({ type, columnConfig }: Readonly<ColumnProps>) {
           </Tooltip>
         )}
       </div>
+      {problem && (
+        <div className='px-3 pt-3'>
+          <GroupingProblemMessage problem={problem} />
+        </div>
+      )}
       <div
         ref={bodyRef}
         className='flex-1 min-h-0 flex flex-col gap-3 p-3 overflow-y-auto scrollbar-thin scrollbar-thumb-rounded scrollbar-thumb-gray-700/10 scrollbar-track-transparent'

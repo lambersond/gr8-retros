@@ -1,5 +1,5 @@
-'use server'
-
+// Deliberately NOT a 'use server' module: every export of one becomes a server
+// action clients can call, and this one would put any text to a paid model.
 import { createOpenAI } from '@ai-sdk/openai'
 import { generateText } from 'ai'
 

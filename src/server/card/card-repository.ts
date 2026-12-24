@@ -3,17 +3,10 @@
 
 import prisma from '@/clients/prisma'
 import { decodeBoardId } from '@/lib/board-id'
-import {
-  getBoardColumnTypes,
-  getTailPosition,
-  resolveRestoreColumn,
-} from '@/server/card-group/restore-utils'
 import type {
-  AddCardToGroupParams,
   CreateCardParams,
   EditCardContentParams,
   MarkCardDiscussedParams,
-  RemoveCardFromGroupParams,
   UpdateCardPositionParams,
   UpvoteCardParams,
 } from '@/types'
@@ -206,52 +199,5 @@ export async function updateCardPosition(params: UpdateCardPositionParams) {
     where: { id: params.cardId },
     data: { position: params.position, column: params.column },
     include: { actionItems: true },
-  })
-}
-
-export async function addCardToGroup(params: AddCardToGroupParams) {
-  return prisma.card.update({
-    where: { id: params.cardId },
-    data: { cardGroupId: params.cardGroupId, position: null },
-    include: { actionItems: true },
-  })
-}
-
-export async function removeCardFromGroup(params: RemoveCardFromGroupParams) {
-  return prisma.$transaction(async tx => {
-    let { column, position } = params
-
-    if (column === undefined || position === undefined) {
-      const card = await tx.card.findUnique({
-        where: { id: params.cardId },
-        select: {
-          retroSessionId: true,
-          column: true,
-          cardGroup: { select: { column: true } },
-        },
-      })
-      if (card) {
-        // Unless told otherwise, a card leaving its group goes back to the
-        // column it came from (or the group's, if that column is gone).
-        column ??= resolveRestoreColumn(
-          card.column,
-          card.cardGroup?.column ?? card.column,
-          await getBoardColumnTypes(tx, card.retroSessionId),
-        )
-        if (position === undefined) {
-          position = await getTailPosition(tx, card.retroSessionId, column)
-        }
-      }
-    }
-
-    return tx.card.update({
-      where: { id: params.cardId },
-      data: {
-        cardGroupId: null,
-        position,
-        ...(column && { column }),
-      },
-      include: { actionItems: true },
-    })
   })
 }

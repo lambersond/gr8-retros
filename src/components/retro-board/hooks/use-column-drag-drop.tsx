@@ -10,21 +10,11 @@ import {
   BoardCardsMessageType,
   useBoardCards,
   useBoardCardsDispatch,
-  type CardGroupState,
+  useGroupActions,
 } from '@/providers/retro-board/cards'
 import { useBoardControlsState } from '@/providers/retro-board/controls'
-import { generateGroupLabel } from '@/server/ai/generate-group-label'
-import {
-  addCardToGroup,
-  removeCardFromGroup,
-  updateCardPosition,
-} from '@/server/card/card-service'
-import {
-  createCardGroup,
-  deleteCardGroup,
-  editCardGroup,
-} from '@/server/card-group/card-group-service'
-import type { RestoredCard } from '@/types'
+import { updateCardPosition } from '@/server/card/card-service'
+import { editCardGroup } from '@/server/card-group/card-group-service'
 
 type DropZone =
   { type: 'insert'; index: number } | { type: 'merge'; targetId: string }
@@ -138,92 +128,10 @@ export function useColumnDragDrop(columnType: string) {
   const groupingEnabled =
     settings.dragAndDrop.subsettings.grouping.enabled || isGuidedGroup
   const aiNamingEnabled = settings.dragAndDrop.subsettings.aiNaming.enabled
+  const { problem, groupCards, joinGroup, leaveGroup, mergeGroups } =
+    useGroupActions()
   const [dropState, setDropState] = useState<DropState>()
   const bodyRef = useRef<HTMLDivElement | null>(null)
-
-  // --- Broadcast helpers ---
-
-  const broadcastAddToGroup = async (cardId: string, groupId: string) => {
-    await addCardToGroup({ cardId, cardGroupId: groupId })
-    dispatch({
-      type: BoardCardsMessageType.ADD_CARD_TO_GROUP,
-      cardId,
-      groupId,
-    })
-    publish({
-      data: {
-        type: BoardCardsMessageType.ADD_CARD_TO_GROUP,
-        payload: { cardId, groupId },
-      },
-    })
-  }
-
-  const broadcastGroupCreate = (
-    group: CardGroupState,
-    cardIds: [string, string],
-  ) => {
-    dispatch({
-      type: BoardCardsMessageType.CREATE_CARD_GROUP,
-      group,
-      cardIds,
-    })
-    publish({
-      data: {
-        type: BoardCardsMessageType.CREATE_CARD_GROUP,
-        payload: { group, cardIds },
-      },
-    })
-  }
-
-  // The server decides where cards leaving a group land (back in the column
-  // each came from), so these mirror its result rather than guessing locally.
-  const broadcastGroupDissolve = (
-    groupId: string,
-    restoredCards: RestoredCard[],
-  ) => {
-    dispatch({
-      type: BoardCardsMessageType.DELETE_CARD_GROUP,
-      groupId,
-      restoredCards,
-    })
-    publish({
-      data: {
-        type: BoardCardsMessageType.DELETE_CARD_GROUP,
-        payload: { groupId, restoredCards },
-      },
-    })
-  }
-
-  const broadcastRemoveFromGroup = async (cardId: string, groupId: string) => {
-    const card = await removeCardFromGroup({ cardId })
-    const payload = {
-      cardId,
-      groupId,
-      position: card.position ?? 0,
-      column: card.column,
-    }
-    dispatch({ type: BoardCardsMessageType.REMOVE_CARD_FROM_GROUP, ...payload })
-    publish({
-      data: { type: BoardCardsMessageType.REMOVE_CARD_FROM_GROUP, payload },
-    })
-  }
-
-  const broadcastGroupPatch = (
-    groupId: string,
-    patch: Record<string, unknown>,
-  ) => {
-    dispatch({
-      type: BoardCardsMessageType.UPDATE_CARD_GROUP,
-      groupId,
-      patch,
-    })
-    publish({
-      data: {
-        type: BoardCardsMessageType.UPDATE_CARD_GROUP,
-        payload: { groupId, patch },
-      },
-    })
-  }
 
   // --- Drag event handlers ---
 
@@ -290,281 +198,98 @@ export function useColumnDragDrop(columnType: string) {
     [columnType],
   )
 
-  // --- Group manipulation ---
+  // --- Grouping ---
 
-  const detachFromGroup = async (cardId: string, groupId: string) => {
-    const group = boardCards.groups[groupId]
-    if (!group) return
-
-    if (group.cardIds.length <= 2) {
-      // Dissolves the group. The restored cards include this one, so its
-      // cardGroupId clears too (otherwise it stays hidden until a refresh);
-      // a drag then re-places it via handleReorder or handleMerge.
-      broadcastGroupDissolve(groupId, await deleteCardGroup(groupId))
-    } else {
-      await broadcastRemoveFromGroup(cardId, groupId)
-    }
-  }
-
-  // --- Merge sub-handlers ---
-
-  const mergeCardIntoGroup = async (
-    srcId: string,
-    targetGroup: CardGroupState,
+  // Without AI naming, a name is asked for first. The pop-up stays open, with
+  // what was typed, if the group can't be saved.
+  const saveWithLabel = (
+    saveGroup: (label?: string) => ReturnType<typeof groupCards>,
   ) => {
-    await broadcastAddToGroup(srcId, targetGroup.id)
+    if (aiNamingEnabled) return saveGroup()
 
-    if (!aiNamingEnabled) return
-
-    dispatch({
-      type: BoardCardsMessageType.UPDATE_CARD_GROUP,
-      groupId: targetGroup.id,
-      patch: { isGeneratingLabel: true },
-    })
-    const allCardIds = [...targetGroup.cardIds, srcId]
-    const contents = allCardIds
-      .map(id => boardCards.cards[id]?.content)
-      .filter(Boolean)
-    const label = await generateGroupLabel(contents)
-    if (label) {
-      await editCardGroup({ cardGroupId: targetGroup.id, label })
-      broadcastGroupPatch(targetGroup.id, { label, isGeneratingLabel: false })
-    } else {
-      dispatch({
-        type: BoardCardsMessageType.UPDATE_CARD_GROUP,
-        groupId: targetGroup.id,
-        patch: { isGeneratingLabel: false },
-      })
-    }
-  }
-
-  const createGroupFromCards = async (
-    srcId: string,
-    srcContent: string,
-    targetId: string,
-    targetPosition: number,
-    targetContent: string,
-  ) => {
-    if (!aiNamingEnabled) {
-      openModal('CreateCardGroupModal', {
-        onSubmit: async (label: string) => {
-          const result = await createCardGroup({
-            boardId,
-            column: columnType,
-            label,
-            cardId1: targetId,
-            cardId2: srcId,
-            position: targetPosition,
-          })
-          if (!result) return
-          broadcastGroupCreate(
-            {
-              id: result.id,
-              label: result.label,
-              column: result.column,
-              position: result.position,
-              retroSessionId: result.retroSessionId,
-              createdAt: result.createdAt,
-              updatedAt: result.updatedAt,
-              cardIds: [targetId, srcId],
-            },
-            [targetId, srcId],
-          )
-        },
-      })
-      return
-    }
-
-    const result = await createCardGroup({
-      boardId,
-      column: columnType,
-      label: '',
-      cardId1: targetId,
-      cardId2: srcId,
-      position: targetPosition,
-    })
-    if (!result) return
-
-    broadcastGroupCreate(
-      {
-        id: result.id,
-        label: result.label,
-        column: result.column,
-        position: result.position,
-        retroSessionId: result.retroSessionId,
-        createdAt: result.createdAt,
-        updatedAt: result.updatedAt,
-        cardIds: [targetId, srcId],
-        isGeneratingLabel: true,
-      },
-      [targetId, srcId],
-    )
-
-    const label =
-      (await generateGroupLabel([targetContent, srcContent])) ?? 'Grouped Cards'
-    await editCardGroup({ cardGroupId: result.id, label })
-    broadcastGroupPatch(result.id, { label, isGeneratingLabel: false })
-  }
-
-  const mergeGroupOntoCard = async (
-    srcGroup: CardGroupState,
-    targetId: string,
-    targetPosition: number,
-  ) => {
-    await broadcastAddToGroup(targetId, srcGroup.id)
-
-    const newPosition = targetPosition ?? 1
-    await editCardGroup({
-      cardGroupId: srcGroup.id,
-      position: newPosition,
-      column: columnType,
-    })
-    dispatch({
-      type: BoardCardsMessageType.UPDATE_GROUP_POSITION,
-      groupId: srcGroup.id,
-      position: newPosition,
-      column: columnType,
-    })
-    publish({
-      data: {
-        type: BoardCardsMessageType.UPDATE_GROUP_POSITION,
-        payload: {
-          groupId: srcGroup.id,
-          position: newPosition,
-          column: columnType,
-        },
+    openModal('CreateCardGroupModal', {
+      onSubmit: async (label: string) => {
+        if ((await saveGroup(label)) === 'failed') {
+          throw new Error('The group was not saved')
+        }
       },
     })
   }
 
-  const mergeTwoGroups = async (
-    srcGroup: CardGroupState,
-    targetGroup: CardGroupState,
-  ) => {
-    const performMerge = async (label: string) => {
-      await Promise.all(
-        srcGroup.cardIds.map(cardId =>
-          broadcastAddToGroup(cardId, targetGroup.id),
-        ),
-      )
-      // Every card has moved to the target group, so nothing is restored.
-      broadcastGroupDissolve(srcGroup.id, await deleteCardGroup(srcGroup.id))
-      await editCardGroup({ cardGroupId: targetGroup.id, label })
-      broadcastGroupPatch(targetGroup.id, { label })
-    }
-
-    if (!aiNamingEnabled) {
-      openModal('CreateCardGroupModal', { onSubmit: performMerge })
-      return
-    }
-
-    dispatch({
-      type: BoardCardsMessageType.UPDATE_CARD_GROUP,
-      groupId: targetGroup.id,
-      patch: { isGeneratingLabel: true },
-    })
-    const allCardIds = [...targetGroup.cardIds, ...srcGroup.cardIds]
-    const contents = allCardIds
-      .map(id => boardCards.cards[id]?.content)
-      .filter(Boolean)
-    const label = (await generateGroupLabel(contents)) ?? 'Grouped Cards'
-    await performMerge(label)
-    dispatch({
-      type: BoardCardsMessageType.UPDATE_CARD_GROUP,
-      groupId: targetGroup.id,
-      patch: { isGeneratingLabel: false },
-    })
-  }
-
-  // --- Main merge dispatcher ---
-
-  const handleMerge = async (
-    srcId: string,
-    srcKind: string,
+  const handleMergeCard = (
+    cardId: string,
     targetId: string,
     fromGroupId?: string,
   ) => {
-    if (srcKind === 'card') {
-      const srcCard = boardCards.cards[srcId]
-      if (!srcCard) return
-      if (fromGroupId) await detachFromGroup(srcId, fromGroupId)
-
-      const targetGroup = boardCards.groups[targetId]
-      if (targetGroup) return mergeCardIntoGroup(srcId, targetGroup)
-
-      const targetCard = boardCards.cards[targetId]
-      if (targetCard) {
-        return createGroupFromCards(
-          srcId,
-          srcCard.content,
-          targetId,
-          targetCard.position ?? 0,
-          targetCard.content,
-        )
-      }
-      return
+    if (boardCards.groups[targetId]) {
+      return joinGroup({ cardId, cardGroupId: targetId, fromGroupId })
     }
 
-    const srcGroup = boardCards.groups[srcId]
-    if (!srcGroup) return
+    const position = boardCards.cards[targetId]?.position ?? 0
+    return saveWithLabel(label =>
+      groupCards({
+        cardId,
+        targetCardId: targetId,
+        fromGroupId,
+        column: columnType,
+        position,
+        label,
+      }),
+    )
+  }
 
-    const targetCard = boardCards.cards[targetId]
-    if (targetCard) {
-      return mergeGroupOntoCard(srcGroup, targetId, targetCard.position ?? 0)
+  const handleMergeGroup = async (groupId: string, targetId: string) => {
+    if (boardCards.groups[targetId]) {
+      return saveWithLabel(label =>
+        mergeGroups({ sourceGroupId: groupId, targetGroupId: targetId, label }),
+      )
     }
 
-    const targetGroup = boardCards.groups[targetId]
-    if (targetGroup) return mergeTwoGroups(srcGroup, targetGroup)
+    // The group takes the card in, and its place.
+    const position = boardCards.cards[targetId]?.position ?? 0
+    const outcome = await joinGroup({ cardId: targetId, cardGroupId: groupId })
+    if (outcome === 'saved') await moveGroup(groupId, position)
   }
 
   // --- Drop + Reorder ---
 
-  const handleDrop = useCallback(
-    async (e: React.DragEvent) => {
-      e.preventDefault()
-      setDropState(undefined)
+  const handleDrop = async (e: React.DragEvent) => {
+    e.preventDefault()
+    setDropState(undefined)
 
-      let dragData: { id: string; kind: string; fromGroupId?: string }
-      try {
-        dragData = JSON.parse(e.dataTransfer.getData('text/plain'))
-      } catch {
-        return
-      }
+    let dragData: { id: string; kind: string; fromGroupId?: string }
+    try {
+      dragData = JSON.parse(e.dataTransfer.getData('text/plain'))
+    } catch {
+      return
+    }
 
-      const { id: dragId, kind: dragKind, fromGroupId } = dragData
-      const body = bodyRef.current
-      const { rects, draggingFullIndex } = body
-        ? snapshotItemRects(body)
-        : { rects: [] as CachedItemRect[], draggingFullIndex: -1 }
-      const rawZone =
-        rects.length > 0
-          ? getDropZoneFromRects(e.clientY, rects)
-          : { type: 'insert' as const, index: 0 }
+    const { id: dragId, kind: dragKind, fromGroupId } = dragData
+    const body = bodyRef.current
+    const { rects, draggingFullIndex } = body
+      ? snapshotItemRects(body)
+      : { rects: [] as CachedItemRect[], draggingFullIndex: -1 }
+    const rawZone =
+      rects.length > 0
+        ? getDropZoneFromRects(e.clientY, rects)
+        : { type: 'insert' as const, index: 0 }
 
-      if (rawZone.type === 'merge' && groupingEnabled) {
-        if (dragId === rawZone.targetId) return
-        // Don't merge back into the same group
-        if (fromGroupId && rawZone.targetId === fromGroupId) return
-        await handleMerge(dragId, dragKind, rawZone.targetId, fromGroupId)
-      } else {
-        const rawIndex =
-          rawZone.type === 'insert'
-            ? rawZone.index
-            : mergeZoneToInsertIndex(rects, rawZone.targetId)
-        const index = toFullIndex(rawIndex, draggingFullIndex)
-        await handleReorder(dragId, dragKind, index, fromGroupId)
-      }
-    },
-    [
-      aiNamingEnabled,
-      boardCards,
-      boardId,
-      columnType,
-      dispatch,
-      groupingEnabled,
-      publish,
-    ],
-  )
+    if (rawZone.type === 'merge' && groupingEnabled) {
+      const { targetId } = rawZone
+      // Dropped on itself, or back on the group it came from.
+      if (dragId === targetId || fromGroupId === targetId) return
+      await (dragKind === 'card'
+        ? handleMergeCard(dragId, targetId, fromGroupId)
+        : handleMergeGroup(dragId, targetId))
+    } else {
+      const rawIndex =
+        rawZone.type === 'insert'
+          ? rawZone.index
+          : mergeZoneToInsertIndex(rects, rawZone.targetId)
+      const index = toFullIndex(rawIndex, draggingFullIndex)
+      await handleReorder(dragId, dragKind, index, fromGroupId)
+    }
+  }
 
   const handleReorder = async (
     dragId: string,
@@ -576,7 +301,8 @@ export function useColumnDragDrop(columnType: string) {
 
     if (dragKind === 'card') {
       if (fromGroupId) {
-        await detachFromGroup(dragId, fromGroupId)
+        const outcome = await leaveGroup({ cardId: dragId, fromGroupId })
+        if (outcome !== 'saved') return
       }
 
       const card = boardCards.cards[dragId]
@@ -613,39 +339,30 @@ export function useColumnDragDrop(columnType: string) {
       if (group?.position === newPosition && group?.column === columnType)
         return
 
-      dispatch({
-        type: BoardCardsMessageType.UPDATE_GROUP_POSITION,
-        groupId: dragId,
-        position: newPosition,
-        column: columnType,
-      })
-      await editCardGroup({
-        cardGroupId: dragId,
-        position: newPosition,
-        column: columnType,
-      })
-      publish({
-        data: {
-          type: BoardCardsMessageType.UPDATE_GROUP_POSITION,
-          payload: {
-            groupId: dragId,
-            position: newPosition,
-            column: columnType,
-          },
-        },
-      })
+      await moveGroup(dragId, newPosition)
     }
+  }
+
+  const moveGroup = async (groupId: string, position: number) => {
+    const place = { groupId, position, column: columnType }
+    dispatch({ type: BoardCardsMessageType.UPDATE_GROUP_POSITION, ...place })
+    await editCardGroup({ cardGroupId: groupId, position, column: columnType })
+    publish({
+      data: {
+        type: BoardCardsMessageType.UPDATE_GROUP_POSITION,
+        payload: place,
+      },
+    })
   }
 
   // The × on a grouped card: the same as dragging it out, minus the drop, so
   // the card goes back to the column it came from.
-  const handleRemoveFromGroup = useCallback(
-    (groupId: string, cardId: string) => detachFromGroup(cardId, groupId),
-    [boardCards, dispatch, publish],
-  )
+  const handleRemoveFromGroup = (groupId: string, cardId: string) =>
+    void leaveGroup({ cardId, fromGroupId: groupId })
 
   return {
     dropState,
+    problem,
     bodyRef,
     handleDragStart,
     handleDragEnd,

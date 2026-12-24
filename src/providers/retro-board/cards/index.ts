@@ -7,8 +7,14 @@ export {
   useBoardCardsByColumn,
   useBoardCardsMessageHandlers,
   useColumnItems,
+  useGroupActions,
   useOrphanedItems,
   useSetDiscussed,
 } from './hooks'
-export type { CardGroupState } from './types'
+export type {
+  BoardCardsState,
+  CardGroupState,
+  GroupingOutcome,
+  GroupingProblem,
+} from './types'
 export * from './enums'

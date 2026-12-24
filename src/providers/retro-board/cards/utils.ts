@@ -1,4 +1,4 @@
-import { cloneDeep } from 'lodash'
+import { cloneDeep, mapValues } from 'lodash'
 import { BoardCardsFilterOptions, BoardCardsSortOptions } from './enums'
 import type { BoardCardsState } from './types'
 import type { Board, Card } from '@/types'
@@ -20,15 +20,28 @@ export function createInitialState(
   }
 
   for (const group of board.cardGroups) {
-    base.groups[group.id] = {
-      ...group,
-      cardIds: board.cards
-        .filter(card => card.cardGroupId === group.id)
-        .map(card => card.id),
-    }
+    base.groups[group.id] = { ...group, cardIds: [] }
   }
 
-  return base
+  return withGroupMembers(base)
+}
+
+/**
+ * Lists each group's cards: the ones that say they are in it, oldest first. A
+ * card is only ever in one group, and in the same place for everyone, whatever
+ * order the changes arrived in.
+ */
+export function withGroupMembers(state: BoardCardsState): BoardCardsState {
+  const cards = Object.values(state.cards)
+  return {
+    ...state,
+    groups: mapValues(state.groups, group => ({
+      ...group,
+      cardIds: cards
+        .filter(card => card.cardGroupId === group.id)
+        .map(card => card.id),
+    })),
+  }
 }
 
 export function updateCard(
