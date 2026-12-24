@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { useBoardControlsLiveMap } from './use-channel-state'
-import { GuidedPhase, VotingMode, VotingState } from '@/enums'
+import { VotingMode, VotingState } from '@/enums'
 import { FakeLiveObjectsServer } from '@/mocks/fake-live-objects'
 import { reportIssue } from '@/utils/telemetry'
 import type {
@@ -332,33 +332,6 @@ describe('hooks/use-channel-state', () => {
     await expect(write).resolves.toBe(false)
     expect(roundOf(facilitator)).toBe(round)
     expect(facilitator.current.voteSubmissions).toEqual({})
-  })
-
-  it('empties the canvas when a guided retro starts, and not when it changes phase', async () => {
-    const server = new FakeLiveObjectsServer()
-    const facilitator = await connect(server)
-    const { root } = server.connect()
-    const positions = () => root.get('canvasPositionsV1')
-    const enter = async (phase: GuidedPhase, isActive = true) => {
-      const write = facilitator.current.updateBoardControlsAndResetVotes({
-        guided: { isActive, phase },
-      })
-      await deliver(server)
-      await write
-    }
-
-    await enter(GuidedPhase.REFLECT)
-    void positions().set('card-1', { x: 10, y: 20 })
-    await deliver(server)
-
-    await enter(GuidedPhase.VOTE)
-    await enter(GuidedPhase.GROUP)
-    await enter(GuidedPhase.REFLECT)
-    expect(positions().compact()).toEqual({ 'card-1': { x: 10, y: 20 } })
-
-    await enter(GuidedPhase.REFLECT, false)
-    await enter(GuidedPhase.REFLECT)
-    expect(positions().compact()).toEqual({})
   })
 
   describe('when Ably refuses writes synchronously (channel detached)', () => {

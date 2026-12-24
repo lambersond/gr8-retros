@@ -3,7 +3,6 @@
 import clsx from 'clsx'
 import { Settings } from 'lucide-react'
 import {
-  GroupViewSwitch,
   GuidedControls,
   GuidedResetVotesButton,
   PhaseTimeline,
@@ -85,7 +84,6 @@ export function RetroBoardHeader({ id }: Readonly<{ id: string }>) {
         <div className='flex-1 flex justify-end items-center gap-2'>
           {isGuided ? (
             <>
-              <GroupViewSwitch />
               <FacilitatorActions id={id} />
               <GuidedControls />
             </>

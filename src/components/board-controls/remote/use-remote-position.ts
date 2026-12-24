@@ -10,17 +10,54 @@ import {
   type RemoteBounds,
   type RemotePosition,
 } from './utils'
-import { createBrowserPreference } from '@/utils/browser-preference'
 
 // Where this facilitator has moved the remote to. Like whether it's shown,
 // it's a personal view preference, so it lives in this browser (across boards
 // and tabs) rather than in the shared board state. Nothing stored (or an empty
 // string) means the default corner.
-const preference = createBrowserPreference('facilitator-remote:position')
+const STORAGE_KEY = 'facilitator-remote:position'
+const listeners = new Set<() => void>()
+// Keeps moves working for this page when storage is unavailable.
+let fallback = ''
+
+// The raw string is the snapshot: a primitive, so it compares equal between
+// reads and useSyncExternalStore doesn't loop. It's parsed once per change.
+function readStored() {
+  try {
+    return localStorage.getItem(STORAGE_KEY) ?? fallback
+  } catch {
+    return fallback
+  }
+}
 
 // Omitting the position clears it, back to the default corner.
 function writeStored(position?: RemotePosition) {
-  preference.write(position ? JSON.stringify(position) : '')
+  const raw = position ? JSON.stringify(position) : ''
+  try {
+    if (raw) localStorage.setItem(STORAGE_KEY, raw)
+    else localStorage.removeItem(STORAGE_KEY)
+    // Storage has it, so drop the fallback: left over, it would stand in for
+    // the key once another tab resets (removes) it, and this tab wouldn't
+    // follow the reset.
+    fallback = ''
+  } catch {
+    // Storage unavailable (private mode / disabled): the position just won't
+    // outlive this page.
+    fallback = raw
+  }
+  for (const listener of listeners) listener()
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener)
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === STORAGE_KEY) listener()
+  }
+  globalThis.addEventListener('storage', onStorage)
+  return () => {
+    listeners.delete(listener)
+    globalThis.removeEventListener('storage', onStorage)
+  }
 }
 
 const NUDGE_STEP = 10
@@ -68,11 +105,7 @@ export function useRemotePosition() {
   const remoteRef = useRef<HTMLFieldSetElement>(null)
   // The server has no storage, so it (and hydration) render the default
   // corner, same as a browser that has never moved the remote.
-  const stored = useSyncExternalStore(
-    preference.subscribe,
-    preference.read,
-    () => '',
-  )
+  const stored = useSyncExternalStore(subscribe, readStored, () => '')
   const storedPosition = useMemo(() => parsePosition(stored), [stored])
   const [dragPosition, setDragPosition] = useState<RemotePosition>()
   const dragRef = useRef<DragSession>(undefined)

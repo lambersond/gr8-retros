@@ -124,18 +124,11 @@ export function useGroupActions() {
   return {
     problem,
 
-    /**
-     * Puts a card together with the one it was dropped on. `beforeShared` gets
-     * the group once it is saved, before anyone hears of it.
-     */
-    groupCards: (
-      params: Omit<GroupCardsParams, 'boardId'>,
-      beforeShared?: (group: CardGroupState) => void,
-    ) =>
+    /** Puts a card together with the one it was dropped on. */
+    groupCards: (params: Omit<GroupCardsParams, 'boardId'>) =>
       perform(
         () => groupCards({ boardId, ...params }),
         saved => {
-          beforeShared?.(saved.group)
           shareGroup(saved, [params.cardId, params.targetCardId])
           if (!params.label) void nameWithAi(saved.group)
         },

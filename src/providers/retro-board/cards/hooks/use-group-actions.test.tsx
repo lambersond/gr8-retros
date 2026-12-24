@@ -102,20 +102,6 @@ describe('providers/retro-board/cards/hooks/use-group-actions', () => {
     },
   )
 
-  it('gives a new group a place before anyone hears of it', async () => {
-    const { group } = saved()
-    service.groupCards.mockResolvedValue({ group, ended: undefined })
-    const { result } = setUp()
-    const place = jest.fn()
-
-    await act(() => result.current.groupCards(DROP, place))
-
-    expect(place).toHaveBeenCalledWith(group)
-    expect(place.mock.invocationCallOrder[0]).toBeLessThan(
-      mockPublish.mock.invocationCallOrder[0],
-    )
-  })
-
   // `x` was in the group when this was saved, but may have been taken out since.
   it.each([
     [
