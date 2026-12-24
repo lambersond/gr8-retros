@@ -4,36 +4,36 @@ import { useForm } from 'react-hook-form'
 import { type ContentFields, contentResolver } from './schema'
 import { IconButton } from '@/components/common/button/icon-button'
 import { EmojiTextArea } from '@/components/emoji-completion'
+import { SaveFailedMessage } from '@/components/save-failed-message'
+import { useSave } from '@/hooks/use-save'
 import type { AddCommentFormProps } from './types'
 
 export function AddCommentForm({
   onSubmit,
   memberCards,
 }: Readonly<AddCommentFormProps>) {
-  const [selectedCardId, setSelectedCardId] = useState(
-    memberCards?.[0]?.id ?? '',
-  )
-  const { handleSubmit, register, reset, setValue, trigger, getValues } =
-    useForm<ContentFields>({
-      resolver: contentResolver,
-    })
+  const [selectedCardId, setSelectedCardId] = useState<string>()
+  // The first card until another is picked, or once the picked one is gone.
+  const targetCard =
+    memberCards?.find(card => card.id === selectedCardId) ?? memberCards?.[0]
+  const { handleSubmit, register, reset, setValue } = useForm<ContentFields>({
+    resolver: contentResolver,
+  })
+  const { status, save } = useSave('AddCommentForm')
 
   const { ref: rhfRef, onChange: rhfOnChange, ...rhfRest } = register('content')
 
   const handleOnSubmit = (data: ContentFields) => {
-    onSubmit(data.content, memberCards ? selectedCardId : undefined)
-    reset()
+    save(
+      () => onSubmit(data.content, targetCard?.id),
+      () => reset(),
+    )
   }
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
-      trigger().then(isValid => {
-        if (isValid) {
-          handleOnSubmit({ content: getValues('content') })
-          reset()
-        }
-      })
+      handleSubmit(handleOnSubmit)()
     }
   }
 
@@ -44,7 +44,7 @@ export function AddCommentForm({
     >
       {memberCards && memberCards.length > 0 && (
         <select
-          value={selectedCardId}
+          value={targetCard?.id}
           onChange={e => setSelectedCardId(e.target.value)}
           className='mr-12 mt-2 pr-4 py-1 text-xs rounded border border-tertiary bg-page text-text-primary truncate'
         >
@@ -66,6 +66,7 @@ export function AddCommentForm({
           placeholder='Add a comment...'
           className='w-full pr-10 focus:outline-none resize-none'
           rows={3}
+          readOnly={status === 'saving'}
           onChange={rhfOnChange}
           onValueChange={value =>
             setValue('content', value, {
@@ -79,6 +80,7 @@ export function AddCommentForm({
           <IconButton icon={SendHorizonal} intent='text-secondary' />
         </div>
       </div>
+      {status === 'failed' && <SaveFailedMessage />}
     </form>
   )
 }

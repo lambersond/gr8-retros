@@ -3,3 +3,10 @@ export const PRIMARY_ACTION =
 
 export const SECONDARY_ACTION =
   'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs 2xl:text-sm font-medium text-text-secondary border border-border-light hover:bg-hover transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent'
+
+/** Why something wasn't discussed, in the order they are counted up. */
+export const LEFTOVER_REASONS = [
+  'skipped',
+  'without votes',
+  'hidden by your filter',
+] as const

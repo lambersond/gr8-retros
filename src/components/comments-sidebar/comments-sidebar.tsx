@@ -4,6 +4,7 @@ import { Comment } from '../comment'
 import { Sidebar, SidebarItem } from '../common'
 import { AddCommentForm } from '../forms/add-comment-form'
 import { useCardComments, useGroupComments } from '../retro-board'
+import { useAuth } from '@/hooks/use-auth'
 import {
   useCommentsActions,
   useCommentsSidebar,
@@ -20,6 +21,7 @@ export function CommentsSidebar() {
   const { comments: groupComments, memberCards } = useGroupComments(groupId)
   const { addComment } = useCommentsActions()
   const { userPermissions } = useBoardPermissions()
+  const { user } = useAuth()
   const canComment = userPermissions['comments.restricted.canComment']
 
   const isGroupMode = !!groupId
@@ -77,10 +79,8 @@ export function CommentsSidebar() {
     }
   }, [sidebarOpen, cardId, groupId])
 
-  const handleAddComment = (content: string, targetCardId?: string) => {
-    const resolvedCardId = targetCardId ?? cardId
-    addComment(content, resolvedCardId)
-  }
+  const handleAddComment = (content: string, targetCardId?: string) =>
+    addComment(content, targetCardId ?? cardId)
 
   return (
     <Sidebar
@@ -109,7 +109,11 @@ export function CommentsSidebar() {
           className='flex flex-col gap-2 overflow-y-auto'
         >
           {comments?.map(comment => (
-            <Comment key={comment.id} comment={comment} />
+            <Comment
+              key={comment.id}
+              comment={comment}
+              hasEdit={comment.creatorId === user.id}
+            />
           ))}
           {comments?.length === 0 && (
             <p className='text-center text-text-secondary mt-4'>

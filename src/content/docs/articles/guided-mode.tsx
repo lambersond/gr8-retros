@@ -229,10 +229,11 @@ export default function GuidedMode() {
         only the guided flow ends, and the votes are cleared.
       </p>
       <p>
-        After the last topic, the Discuss screen says how many were not
-        discussed and whether they were skipped or got no votes. Anyone can end
-        the session from there with <strong>End Retro</strong>, or use{' '}
-        <strong>Back</strong> to return to the last topic.
+        After the last topic, the Discuss screen lists the open action items and
+        the topics that were not discussed because they were skipped or got no
+        votes, so you can still bring one up with <strong>Discuss Now</strong>.
+        Anyone can end the session from there with <strong>End Retro</strong>,
+        or use <strong>Back</strong> to return to the last topic.
       </p>
 
       <p className='text-sm text-text-secondary italic'>

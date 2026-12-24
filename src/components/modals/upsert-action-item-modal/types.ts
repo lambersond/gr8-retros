@@ -11,13 +11,14 @@ export interface UpsertActionItemModalProps extends ModalProps {
   placeholder?: string
   title?: string
   onDelete?(): void
-  onSubmit: (data: ActionItemSubmissionData) => void
+  /** Rejects when it wasn't saved, which keeps the modal open. */
+  onSubmit: (data: ActionItemSubmissionData) => Promise<unknown>
   cardOptions?: { id: string; label: string }[]
   defaultCardId?: string
   cardSelectionLabel?: string
 }
 
-type ActionItemSubmissionData = {
+export type ActionItemSubmissionData = {
   content: string
   assignedToId?: string
   cardId?: string

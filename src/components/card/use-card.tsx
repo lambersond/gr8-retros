@@ -9,6 +9,7 @@ import {
   BoardCardsMessageType,
   useSetDiscussed,
 } from '@/providers/retro-board/cards'
+import { saveJson } from '@/utils/save-json'
 
 export function useCard({
   cardId,
@@ -59,7 +60,18 @@ export function useCard({
       event.preventDefault()
       openModal('UpsertContentModal', {
         defaultContent: content,
-        onSubmit: (data: string) => handleEditCardSubmit(data, cardId, publish),
+        onSubmit: async newContent => {
+          const editedCard = await saveJson('/api/card/edit', 'PUT', {
+            cardId,
+            content: newContent,
+          })
+          publish({
+            data: {
+              type: BoardCardsMessageType.UPDATE_CARD,
+              payload: { cardId, patch: { content: editedCard.content } },
+            },
+          })
+        },
         title: 'Edit Card',
       })
     }
@@ -99,28 +111,18 @@ export function useCard({
       assignableUsers,
       title: 'Add Action Item',
       placeholder: 'Hupperduke will email client getting clarity on...',
-      onSubmit: async (data: any) => {
-        const resp = await fetch(
+      onSubmit: async data => {
+        const newActionItem = await saveJson(
           `/api/board/${id}/card/${cardId}/action-item`,
-          {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            credentials: 'include',
-            body: JSON.stringify(data),
-          },
+          'POST',
+          data,
         )
-
-        if (resp.ok) {
-          const newActionItem = await resp.json()
-          publish({
-            data: {
-              type: BoardCardsMessageType.ADD_ACTION_ITEM,
-              payload: { cardId, actionItem: newActionItem },
-            },
-          })
-        }
+        publish({
+          data: {
+            type: BoardCardsMessageType.ADD_ACTION_ITEM,
+            payload: { cardId, actionItem: newActionItem },
+          },
+        })
       },
     })
   }
@@ -159,14 +161,19 @@ export function useCard({
         placeholder: 'Hupperduke will edit the email getting clarity on...',
         defaultContent,
         assignedToId,
-        onSubmit: (data: any) =>
-          handleEditActionItemSubmit(
-            data,
-            cardId,
-            actionItemId,
+        onSubmit: async data => {
+          const patch = await saveJson(
             `/api/board/${id}/card/${cardId}/action-item/${actionItemId}`,
-            publish,
-          ),
+            'PUT',
+            data,
+          )
+          publish({
+            data: {
+              type: BoardCardsMessageType.UPDATE_ACTION_ITEM,
+              payload: { cardId, actionItemId, patch },
+            },
+          })
+        },
         onDelete: () => {
           fetch('/api/action-item', {
             method: 'DELETE',
@@ -202,61 +209,5 @@ export function useCard({
     handleToggleDoneActionItem,
     handleUpdateActionItem,
     openCommentsSidebar,
-  }
-}
-
-async function handleEditCardSubmit(
-  data: string,
-  cardId: string,
-  publish: (message: any) => void,
-) {
-  const resp = await fetch('/api/card/edit', {
-    method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    credentials: 'include',
-    body: JSON.stringify({ cardId, content: data }),
-  })
-  if (resp.ok) {
-    const editedCard = await resp.json()
-    if (editedCard) {
-      publish({
-        data: {
-          type: BoardCardsMessageType.UPDATE_CARD,
-          payload: { cardId, patch: { content: editedCard.content } },
-        },
-      })
-    }
-  }
-}
-
-async function handleEditActionItemSubmit(
-  data: string,
-  cardId: string,
-  actionItemId: string,
-  apiPath: string,
-  publish: (message: any) => void,
-) {
-  const resp = await fetch(apiPath, {
-    method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    credentials: 'include',
-    body: JSON.stringify(data),
-  })
-  if (resp.ok) {
-    const patch = await resp.json()
-    publish({
-      data: {
-        type: BoardCardsMessageType.UPDATE_ACTION_ITEM,
-        payload: {
-          cardId,
-          actionItemId,
-          patch,
-        },
-      },
-    })
   }
 }

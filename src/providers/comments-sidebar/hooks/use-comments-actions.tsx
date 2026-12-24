@@ -1,51 +1,39 @@
 import { useChannel } from 'ably/react'
 import { useCommentsSidebar } from '../comments-sidebar-provider'
 import { BoardCardsMessageType } from '@/providers/retro-board/cards'
+import { saveJson } from '@/utils/save-json'
 
 export function useCommentsActions() {
   const { boardId } = useCommentsSidebar()
   const { publish } = useChannel(boardId)
 
+  /** Rejects when it wasn't saved, as does updating one. */
   async function addComment(content: string, cardId?: string) {
-    if (!cardId) return
+    if (!cardId) throw new Error('There is no card to comment on')
 
-    const resp = await fetch('/api/comments', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ content, cardId }),
+    const newComment = await saveJson('/api/comments', 'POST', {
+      content,
+      cardId,
     })
-
-    if (resp.ok) {
-      const newComment = await resp.json()
-      publish({
-        data: {
-          type: BoardCardsMessageType.ADD_CARD_COMMENT,
-          payload: { newComment },
-        },
-      })
-    }
+    publish({
+      data: {
+        type: BoardCardsMessageType.ADD_CARD_COMMENT,
+        payload: { newComment },
+      },
+    })
   }
 
   async function updateComment(id: string, content: string) {
-    const resp = await fetch('/api/comments', {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ id, content }),
+    const updatedComment = await saveJson('/api/comments', 'PUT', {
+      id,
+      content,
     })
-
-    if (resp.ok) {
-      const updatedComment = await resp.json()
-      publish({
-        data: {
-          type: BoardCardsMessageType.UPDATE_CARD_COMMENT,
-          payload: { updatedComment },
-        },
-      })
-    }
+    publish({
+      data: {
+        type: BoardCardsMessageType.UPDATE_CARD_COMMENT,
+        payload: { updatedComment },
+      },
+    })
   }
 
   async function deleteComment(id: string, cardId: string) {

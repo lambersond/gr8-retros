@@ -1,7 +1,8 @@
 import type { ModalProps } from '../types'
 
 export interface UpsertContentModalProps extends ModalProps {
-  onSubmit: (data: string) => Promise<void> | void
+  /** Rejects when it wasn't saved, which keeps the modal open. */
+  onSubmit: (data: string) => Promise<unknown>
   defaultContent?: string
   title?: string
   placeholder?: string

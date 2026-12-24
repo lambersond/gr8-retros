@@ -37,6 +37,8 @@ export type RetroBoardControls = {
     skippedIds: string[]
     /** The item last gone back to; first in the queue while it waits there. */
     returnedId?: string
+    /** Items brought back by hand, which the filter no longer leaves out. */
+    addedIds?: string[]
   }
   guided: {
     isActive: boolean

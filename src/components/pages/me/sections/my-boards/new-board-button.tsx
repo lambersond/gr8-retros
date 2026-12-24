@@ -1,6 +1,7 @@
 'use client'
 
 import { PlusIcon } from 'lucide-react'
+import { useRouter } from 'next/navigation'
 import { Tooltip } from '@/components/common'
 import { useModals } from '@/hooks/use-modals'
 import { useBoardMemberships } from '@/providers/board-memberships'
@@ -12,6 +13,7 @@ export function NewBoardButton({
   guidedRetrosLeft,
 }: Readonly<NewBoardButtonProps>) {
   const { openModal } = useModals()
+  const router = useRouter()
   const isAtLimit = ownedCount >= boardLimit
   const { ensureBoardInCache } = useBoardMemberships()
 
@@ -20,6 +22,8 @@ export function NewBoardButton({
       guidedRetrosLeft,
       onSubmit: async ({ boardId }: { boardId: string }) => {
         await ensureBoardInCache(boardId)
+        // Lists the board for someone who closed the form and stays here.
+        router.refresh()
       },
     })
   }

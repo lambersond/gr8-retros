@@ -3,6 +3,7 @@ import { useAuth } from '@/hooks/use-auth'
 import { useBoardId } from '@/hooks/use-board-id'
 import { useModals } from '@/hooks/use-modals'
 import { useColumnItems } from '@/providers/retro-board/cards'
+import { saveJson } from '@/utils/save-json'
 
 export function useColumn(
   columnType: string,
@@ -17,25 +18,12 @@ export function useColumn(
 
   const handleAddCard = () => {
     openModal('UpsertContentModal', {
-      onSubmit: (data: string) => {
-        fetch(`/api/board/${id}/content`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          credentials: 'include',
-          body: JSON.stringify({ content: data, type: columnType }),
+      onSubmit: async content => {
+        const newCard = await saveJson(`/api/board/${id}/content`, 'POST', {
+          content,
+          type: columnType,
         })
-          .then(resp => (resp.ok ? resp.json() : undefined))
-          .then(newCard => {
-            if (!newCard) return
-            publish({
-              data: {
-                type: 'ADD_CARD',
-                payload: newCard,
-              },
-            })
-          })
+        publish({ data: { type: 'ADD_CARD', payload: newCard } })
       },
       title,
       placeholder,

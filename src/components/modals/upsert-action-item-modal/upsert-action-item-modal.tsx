@@ -1,6 +1,8 @@
 import Image from 'next/image'
+import { useSaveInModal } from '../use-save-in-modal'
 import { Modal } from '@/components/common'
 import { UpsertActionItemForm } from '@/components/forms/upsert-action-item-form'
+import { SaveFailedMessage } from '@/components/save-failed-message'
 import { useModals } from '@/hooks/use-modals'
 import type { UpsertActionItemModalProps } from './types'
 
@@ -17,11 +19,10 @@ export function UpsertActionItemModal({
   defaultCardId,
   cardSelectionLabel,
 }: Readonly<UpsertActionItemModalProps>) {
-  const { closeModal, openModal } = useModals()
-
-  const onClose = () => {
-    closeModal('UpsertActionItemModal')
-  }
+  const { openModal } = useModals()
+  const { isSaving, hasFailed, save, close } = useSaveInModal(
+    'UpsertActionItemModal',
+  )
 
   const formatedAssignableUsers = assignableUsers.map(user => ({
     id: user.id,
@@ -54,8 +55,7 @@ export function UpsertActionItemModal({
     assignedToId: string,
     cardId?: string,
   ) => {
-    onSubmit({ content, assignedToId, cardId })
-    onClose()
+    save(() => onSubmit({ content, assignedToId, cardId }))
   }
 
   const handleOnDelete = (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -70,13 +70,18 @@ export function UpsertActionItemModal({
       message: 'Are you sure you want to delete this action item?',
       onConfirm: () => {
         onDelete()
-        onClose()
+        close()
       },
     })
   }
 
   return (
-    <Modal title={title} isOpen={open} onClose={onClose}>
+    <Modal
+      title={title}
+      subtitle={hasFailed && <SaveFailedMessage />}
+      isOpen={open}
+      onClose={close}
+    >
       <UpsertActionItemForm
         defaultContent={defaultContent}
         onSubmit={handleSubmit}
@@ -88,6 +93,7 @@ export function UpsertActionItemModal({
         cardSelectionLabel={cardSelectionLabel}
         showDelete={Boolean(onDelete)}
         onDelete={handleOnDelete}
+        isSaving={isSaving}
       />
     </Modal>
   )

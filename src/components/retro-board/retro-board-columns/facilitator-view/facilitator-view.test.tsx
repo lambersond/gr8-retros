@@ -5,19 +5,27 @@ import {
   BoardCardsProvider,
   useBoardCardsMessageHandlers,
 } from '@/providers/retro-board/cards'
-import type { Board, Card } from '@/types'
+import type { ActionItem, Board, Card } from '@/types'
 
 const mockPublish = jest.fn(async () => {})
 const mockUpdateBoardControls = jest.fn()
 const mockEndRetro = jest.fn()
-let mockFacilitatorMode: { skippedIds: string[]; returnedId?: string }
+let mockFacilitatorMode: {
+  skippedIds: string[]
+  returnedId?: string
+  addedIds?: string[]
+}
+const mockOpenModal = jest.fn()
+let mockHasFacilitator = true
 
 jest.mock('ably/react', () => ({
   useChannel: () => ({ publish: mockPublish }),
 }))
 jest.mock('@/server/board', () => ({}))
 jest.mock('@/utils/telemetry', () => ({ reportIssue: jest.fn() }))
-jest.mock('@/providers/retro-board/columns', () => ({}))
+jest.mock('@/providers/retro-board/columns', () => ({
+  useBoardColumns: () => ({ columns: [] }),
+}))
 
 jest.mock('@/providers/retro-board/controls', () => ({
   isSessionLead: () => true,
@@ -37,7 +45,7 @@ jest.mock('@/hooks/use-auth', () => ({
 }))
 jest.mock('@/hooks/use-board-id', () => ({ useBoardId: () => 'board' }))
 jest.mock('@/hooks/use-modals', () => ({
-  useModals: () => ({ openModal: jest.fn() }),
+  useModals: () => ({ openModal: mockOpenModal }),
 }))
 jest.mock('@/providers/comments-sidebar', () => ({
   useCommentsSidebarActions: () => ({
@@ -47,7 +55,11 @@ jest.mock('@/providers/comments-sidebar', () => ({
 }))
 jest.mock('@/providers/retro-board/board-settings', () => ({
   useBoardMembers: () => [],
-  useBoardPermissions: () => ({ user: { hasFacilitator: true } }),
+  useBoardSettings: () => ({ isClaimed: true }),
+  useBoardPermissions: () => ({
+    user: { hasFacilitator: mockHasFacilitator },
+    userPermissions: { 'actionItems.restricted.canManage': true },
+  }),
 }))
 jest.mock('@/components/column-badge', () => ({ useColumnMap: () => ({}) }))
 jest.mock('@/server/card-group/card-group-service', () => ({}))
@@ -73,12 +85,23 @@ const card = (id: string, day: number, patch: Partial<Card> = {}) =>
     ...patch,
   }) as unknown as Card
 
+const actionItem = (content: string, patch = {}) =>
+  ({ id: content, content, isDone: false, ...patch }) as ActionItem
+
 const board = {
   id: 'board',
   cards: [
-    card('Deploys', 1),
+    card('Deploys', 1, {
+      actionItems: [
+        actionItem('Write a runbook', { assignedTo: { name: 'Sam' } }),
+        actionItem('Already done', { isDone: true }),
+      ],
+    }),
     card('Flaky tests', 2, { cardGroupId: 'tests', isDiscussed: true }),
-    card('Slow tests', 3, { cardGroupId: 'tests' }),
+    card('Slow tests', 3, {
+      cardGroupId: 'tests',
+      actionItems: [actionItem('Split the test job')],
+    }),
     card('Demos', 4),
   ],
   cardGroups: [{ id: 'tests', label: 'Tests', column: 'WENT_WELL' }],
@@ -119,6 +142,7 @@ describe('components/retro-board/retro-board-columns/facilitator-view', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     mockFacilitatorMode = { skippedIds: [] }
+    mockHasFacilitator = true
     let waiting: ((response: Response) => void)[] = []
     globalThis.fetch = jest.fn(
       () => new Promise<Response>(resolve => waiting.push(resolve)),
@@ -287,6 +311,7 @@ describe('components/retro-board/retro-board-columns/facilitator-view', () => {
         isActive: true,
         skippedIds: ['card-Demos'],
         returnedId: 'card-Deploys',
+        addedIds: ['card-Deploys'],
       },
     })
     expect(globalThis.fetch).not.toHaveBeenCalled()
@@ -307,5 +332,60 @@ describe('components/retro-board/retro-board-columns/facilitator-view', () => {
     await user.click(button('Back'))
 
     expect(screen.getByText(/Now: Demos/)).toBeInTheDocument()
+  })
+
+  it('brings a leftover up for everyone, and keeps it when that is skipped', async () => {
+    const skippedIds = ['card-Deploys', 'group-tests', 'card-Demos']
+    mockFacilitatorMode = { skippedIds }
+    const { user, rerender } = useUser(<View />)
+
+    await user.click(button('Discuss Now: Tests'))
+    mockFacilitatorMode =
+      mockUpdateBoardControls.mock.lastCall[0].facilitatorMode
+    rerender(<View />)
+    expect(screen.getByText(/Now: Tests/)).toBeInTheDocument()
+
+    await user.click(button('Skip'))
+    expect(mockUpdateBoardControls).toHaveBeenLastCalledWith({
+      facilitatorMode: {
+        isActive: true,
+        skippedIds: ['card-Deploys', 'card-Demos', 'group-tests'],
+        addedIds: ['group-tests'],
+      },
+    })
+  })
+
+  it('ends with the open action items, who has them, and the report', async () => {
+    mockFacilitatorMode = {
+      skippedIds: ['card-Deploys', 'group-tests', 'card-Demos'],
+    }
+    const { user } = useUser(<View />)
+
+    expect(button('Write a runbook Sam')).toBeInTheDocument()
+    expect(screen.queryByText('Already done')).not.toBeInTheDocument()
+    await user.click(button('Split the test job Unassigned'))
+    expect(mockOpenModal).toHaveBeenLastCalledWith(
+      'UpsertActionItemModal',
+      expect.objectContaining({ defaultContent: 'Split the test job' }),
+    )
+
+    await user.click(button('Report'))
+    expect(mockOpenModal).toHaveBeenLastCalledWith(
+      'PDFPreviewerModal',
+      expect.objectContaining({ type: 'ReportDetails' }),
+    )
+  })
+
+  it('offers the report only to facilitators on a claimed board', () => {
+    mockHasFacilitator = false
+    mockFacilitatorMode = {
+      skippedIds: ['card-Deploys', 'group-tests', 'card-Demos'],
+    }
+    useUser(<View />)
+
+    expect(button('End Retro')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Report' }),
+    ).not.toBeInTheDocument()
   })
 })

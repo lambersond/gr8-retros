@@ -2,11 +2,10 @@
 
 import { createContext, useCallback, useEffect, useMemo, useRef } from 'react'
 import {
-  isItemDiscussed,
-  sortItems,
+  getDiscussion,
+  getItemId,
 } from '@/components/retro-board/retro-board-columns/facilitator-view/utils'
 import { useBoardCards } from '@/providers/retro-board/cards'
-import { filterCardsBy } from '@/providers/retro-board/cards/utils'
 import { useBoardControlsState } from '@/providers/retro-board/controls'
 import { useViewingMembers } from '@/providers/viewing-members'
 import type {
@@ -15,7 +14,6 @@ import type {
   SessionParticipant,
   SessionStatsContextType,
 } from './types'
-import type { FacilitatorItem } from '@/components/retro-board/retro-board-columns/facilitator-view/types'
 
 const TWO_HOURS_MS = 2 * 60 * 60 * 1000
 const SAVE_INTERVAL_MS = 30_000
@@ -58,8 +56,8 @@ export function SessionStatsProvider({
 }: Readonly<{ boardId: string; children: React.ReactNode }>) {
   const boardCards = useBoardCards()
   const { viewingMembers } = useViewingMembers()
-  const isFacilitatorActive = useBoardControlsState(
-    s => s.boardControls.facilitatorMode.isActive,
+  const discussionState = useBoardControlsState(
+    s => s.boardControls.facilitatorMode,
   )
 
   // Persistent refs — survive re-renders without causing them
@@ -95,30 +93,12 @@ export function SessionStatsProvider({
     }
   }, [viewingMembers])
 
-  // Compute the current top facilitator item (same logic as FacilitatorView)
+  // The item everyone is discussing: the one FacilitatorView has at the front.
   const topItemId = useMemo(() => {
-    if (!isFacilitatorActive) return
-
-    const standaloneCards = Object.values(boardCards.cards).filter(
-      card => !card.cardGroupId,
-    )
-    const filteredCards = filterCardsBy(standaloneCards, boardCards.filter)
-    const allGroups = Object.values(boardCards.groups)
-
-    const allItems: FacilitatorItem[] = [
-      ...filteredCards.map(card => ({ kind: 'card' as const, data: card })),
-      ...allGroups.map(group => ({ kind: 'group' as const, data: group })),
-    ]
-
-    const undiscussed = allItems.filter(
-      item => !isItemDiscussed(item, boardCards.cards),
-    )
-    const sorted = sortItems(undiscussed, boardCards.sort, boardCards.cards)
-    if (sorted.length === 0) return
-
-    const top = sorted[0]
-    return `${top.kind}-${top.data.id}`
-  }, [isFacilitatorActive, boardCards])
+    if (!discussionState.isActive) return
+    const [topItem] = getDiscussion(boardCards, discussionState).queue
+    return topItem && getItemId(topItem)
+  }, [discussionState, boardCards])
 
   // Helper to get item label + column for timing records
   const getItemMeta = useCallback(

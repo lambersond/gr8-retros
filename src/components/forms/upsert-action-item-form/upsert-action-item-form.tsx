@@ -1,4 +1,3 @@
-import clsx from 'clsx'
 import { noop } from 'lodash'
 import { Controller, useForm } from 'react-hook-form'
 import { type UpsertActionItemFields, upsertActionItemResolver } from './schema'
@@ -18,6 +17,7 @@ export function UpsertActionItemForm({
   cardSelectionLabel = 'link to card',
   showDelete = false,
   onDelete,
+  isSaving = false,
 }: Readonly<UpsertActionItemFormProps>) {
   const { control, formState, handleSubmit, register, setValue, watch } =
     useForm<UpsertActionItemFields>({
@@ -73,6 +73,7 @@ export function UpsertActionItemForm({
         rows={5}
         maxLength={256}
         tabIndex={0}
+        readOnly={isSaving}
         error={formState.errors.content?.message}
         defaultValue={defaultContent}
         onChange={rhfOnChange}
@@ -122,22 +123,7 @@ export function UpsertActionItemForm({
             Delete
           </button>
         )}
-        {requireCardSelection ? (
-          <button
-            type='submit'
-            disabled={isCardSelectionMissing}
-            className={clsx(
-              'w-full p-4 rounded-lg text-text-primary font-bold uppercase text-xl',
-              isCardSelectionMissing
-                ? 'bg-primary/40 cursor-not-allowed'
-                : 'bg-primary/85 hover:bg-primary cursor-pointer',
-            )}
-          >
-            Submit
-          </button>
-        ) : (
-          <SubmitButton />
-        )}
+        <SubmitButton disabled={isCardSelectionMissing} isSaving={isSaving} />
       </div>
     </Form>
   )

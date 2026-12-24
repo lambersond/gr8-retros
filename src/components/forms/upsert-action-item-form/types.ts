@@ -10,6 +10,7 @@ export type UpsertActionItemFormProps = {
   placeholder?: string
   onDelete?(event: React.MouseEvent<HTMLButtonElement>): void
   showDelete?: boolean
+  isSaving?: boolean
   availableUsers?: {
     id: string
     label: React.ReactNode

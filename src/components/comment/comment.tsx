@@ -4,7 +4,7 @@ import { useModals } from '@/hooks/use-modals'
 import { useCommentsActions } from '@/providers/comments-sidebar'
 import type { CommentProps } from './types'
 
-export function Comment({ comment, hasEdit = true }: Readonly<CommentProps>) {
+export function Comment({ comment, hasEdit }: Readonly<CommentProps>) {
   const { openModal } = useModals()
   const { updateComment, deleteComment } = useCommentsActions()
 
@@ -12,9 +12,7 @@ export function Comment({ comment, hasEdit = true }: Readonly<CommentProps>) {
     openModal('UpsertContentModal', {
       title: 'Edit Comment',
       defaultContent: comment.content,
-      onSubmit: (content: string) => {
-        updateComment(comment.id, content)
-      },
+      onSubmit: content => updateComment(comment.id, content),
     })
   }
 
