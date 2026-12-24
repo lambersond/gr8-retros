@@ -4,6 +4,56 @@ import { CreateBoardProps } from './types'
 import prisma from '@/clients/prisma'
 import { decodeBoardId } from '@/lib/board-id'
 import { buildDefaultColumnData } from '@/utils/column-utils'
+import type { Prisma } from '@prisma/client'
+
+// Everything the board's page shows.
+const BOARD_CONTENT = {
+  settings: {
+    include: {
+      columns: { orderBy: { index: 'asc' } },
+      members: {
+        select: {
+          permissionMask: true,
+          role: true,
+          user: {
+            select: {
+              id: true,
+              name: true,
+              image: true,
+              paymentTier: true,
+            },
+          },
+        },
+      },
+      invite: {
+        select: {
+          token: true,
+          expiresAt: true,
+        },
+      },
+    },
+  },
+  cards: {
+    orderBy: { createdAt: 'asc' },
+    include: {
+      actionItems: {
+        include: {
+          assignedTo: {
+            select: {
+              id: true,
+              name: true,
+              image: true,
+            },
+          },
+        },
+      },
+      comments: true,
+    },
+  },
+  cardGroups: {
+    orderBy: { position: 'asc' },
+  },
+} satisfies Prisma.RetroSessionInclude
 
 export async function getOrCreateBoardById(rawId: string) {
   const id = decodeBoardId(rawId)
@@ -29,53 +79,7 @@ export async function getOrCreateBoardById(rawId: string) {
       },
       updatedAt: new Date(),
     },
-    include: {
-      settings: {
-        include: {
-          columns: { orderBy: { index: 'asc' } },
-          members: {
-            select: {
-              permissionMask: true,
-              role: true,
-              user: {
-                select: {
-                  id: true,
-                  name: true,
-                  image: true,
-                  paymentTier: true,
-                },
-              },
-            },
-          },
-          invite: {
-            select: {
-              token: true,
-              expiresAt: true,
-            },
-          },
-        },
-      },
-      cards: {
-        orderBy: { createdAt: 'asc' },
-        include: {
-          actionItems: {
-            include: {
-              assignedTo: {
-                select: {
-                  id: true,
-                  name: true,
-                  image: true,
-                },
-              },
-            },
-          },
-          comments: true,
-        },
-      },
-      cardGroups: {
-        orderBy: { position: 'asc' },
-      },
-    },
+    include: BOARD_CONTENT,
   })
 
   // Seed default columns for existing boards that have none
@@ -93,6 +97,13 @@ export async function getOrCreateBoardById(rawId: string) {
   }
 
   return board
+}
+
+export async function findBoardById(rawId: string) {
+  return prisma.retroSession.findUnique({
+    where: { id: decodeBoardId(rawId) },
+    include: BOARD_CONTENT,
+  })
 }
 
 export async function deleteBoardsOlderThanDate(cutoffDate: Date) {

@@ -1,4 +1,10 @@
-import type { ConnectionStateChange, Realtime } from 'ably'
+import type { ConnectionState, ConnectionStateChange, Realtime } from 'ably'
+
+const LOST_STATES = new Set<ConnectionState>([
+  'disconnected',
+  'suspended',
+  'closed',
+])
 
 type Connection = Pick<Realtime['connection'], 'on' | 'off'>
 
@@ -10,7 +16,7 @@ type Connection = Pick<Realtime['connection'], 'on' | 'off'>
 export function onReconnect(connection: Connection, callback: () => void) {
   let isLost = false
   const handleChange = ({ current }: ConnectionStateChange) => {
-    if (current === 'disconnected' || current === 'suspended') isLost = true
+    if (LOST_STATES.has(current)) isLost = true
     if (current !== 'connected' || !isLost) return
     isLost = false
     callback()

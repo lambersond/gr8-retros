@@ -3,12 +3,20 @@ import { useBoardReload } from './use-board-reload'
 import { boardService } from '@/server/board'
 
 const mockShowCards = jest.fn()
-const mockRefresh = jest.fn()
+const mockRouter = { refresh: jest.fn(), push: jest.fn() }
+const mockFetchBoards = jest.fn()
+const mockFetchRequests = jest.fn()
 
 jest.mock('next/navigation', () => ({
-  useRouter: () => ({ refresh: mockRefresh }),
+  useRouter: () => mockRouter,
 }))
 jest.mock('@/providers/ably', () => ({ ABLY_RECONNECTED_EVENT: 'reconnected' }))
+jest.mock('@/providers/board-memberships', () => ({
+  useBoardMemberships: () => ({ fetchBoards: mockFetchBoards }),
+}))
+jest.mock('@/providers/retro-board/board-access-requests', () => ({
+  useBoardAccessRequests: () => ({ refetch: mockFetchRequests }),
+}))
 jest.mock('@/providers/retro-board/board-settings', () => ({
   ...jest.requireActual('@/providers/retro-board/board-settings/enums'),
   useBoardSettingsDispatch: () => jest.fn(),
@@ -22,11 +30,11 @@ jest.mock('@/providers/retro-board/columns', () => ({
   useBoardColumnsDispatch: () => jest.fn(),
 }))
 jest.mock('@/server/board', () => ({
-  boardService: { getBoardById: jest.fn() },
+  boardService: { getOpenBoardAgain: jest.fn() },
 }))
 jest.mock('@/utils/telemetry')
 
-const getBoard = jest.mocked(boardService.getBoardById)
+const getBoard = jest.mocked(boardService.getOpenBoardAgain)
 const saved = (name: string) =>
   ({ board: { id: 'board-1', name, settings: { columns: [] } } }) as never
 
@@ -72,7 +80,18 @@ describe('message-orchestrator/use-board-reload', () => {
 
     await reconnect()
 
-    expect(mockRefresh).toHaveBeenCalledTimes(1)
+    expect(mockRouter.refresh).toHaveBeenCalledTimes(1)
     expect(mockShowCards).not.toHaveBeenCalled()
+  })
+
+  it('leaves a board that was deleted, without loading its page', async () => {
+    renderHook(() => useBoardReload('board-1'))
+    getBoard.mockResolvedValueOnce(undefined as never)
+
+    await reconnect()
+
+    expect(mockRouter.push).toHaveBeenCalledWith('/')
+    expect(mockFetchBoards).toHaveBeenCalledWith(true)
+    expect(mockRouter.refresh).not.toHaveBeenCalled()
   })
 })

@@ -97,7 +97,7 @@ export const boardCardActionHandlers: {
     const { cardId, actionItem } = action
     return utils.updateCard(state, cardId, card => ({
       ...card,
-      actionItems: [...card.actionItems, actionItem],
+      actionItems: utils.addOnce(card.actionItems, actionItem),
     }))
   },
   [BoardCardsMessageType.UPDATE_ACTION_ITEM]: (state, action) => {
@@ -119,13 +119,10 @@ export const boardCardActionHandlers: {
   [BoardCardsMessageType.ADD_CARD_COMMENT]: (state, action) => {
     const { comment, cardId } = action
 
-    return utils.updateCard(state, cardId, card => {
-      const comments = card?.comments || []
-      return {
-        ...card,
-        comments: [...comments, comment],
-      }
-    })
+    return utils.updateCard(state, cardId, card => ({
+      ...card,
+      comments: utils.addOnce(card.comments ?? [], comment),
+    }))
   },
   [BoardCardsMessageType.UPDATE_CARD_COMMENT]: (state, action) => {
     const { patch, cardId } = action
@@ -167,6 +164,7 @@ export const boardCardActionHandlers: {
     const hasVotes = Object.keys(action.votingResults).length > 0
     return {
       ...state,
+      votingResults: action.votingResults,
       cards: newStateCards,
       groups: newStateGroups,
       filter: hasVotes
@@ -188,6 +186,7 @@ export const boardCardActionHandlers: {
     }
     return {
       ...state,
+      votingResults: undefined,
       cards: newStateCards,
       groups: newStateGroups,
       filter: BoardCardsFilterOptions.ALL,
@@ -327,16 +326,21 @@ export const boardCardActionHandlers: {
       state.filter,
     )
     // Results are only ever counted on screen, never saved. Without them a board
-    // that shows what was voted for would go blank.
+    // that shows what was voted for would go blank. This tab may have heard them
+    // before it had all of the cards they are for.
+    const { votingResults } = state
+    const countVotes = ({ id }: { id: string }) =>
+      votingResults?.[id]?.length ?? 0
     return {
       ...fresh,
+      votingResults,
       cards: mapValues(fresh.cards, card => ({
         ...card,
-        votes: state.cards[card.id]?.votes ?? 0,
+        votes: countVotes(card),
       })),
       groups: mapValues(fresh.groups, group => ({
         ...group,
-        votes: state.groups[group.id]?.votes ?? 0,
+        votes: countVotes(group),
       })),
     }
   },

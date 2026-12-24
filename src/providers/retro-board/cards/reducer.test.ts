@@ -134,18 +134,40 @@ describe('providers/retro-board/cards/reducer', () => {
     expect(pickBy(groupIds)).toEqual(grouped)
   })
 
-  it('keeps vote results when the board is loaded again', () => {
+  it('does not add a comment that came with the loaded board twice', () => {
+    const add = {
+      type: BoardCardsMessageType.ADD_CARD_COMMENT,
+      cardId: 'card-1',
+      comment: { id: 'late' },
+    } as BoardCardsReducerAction
+    const once = reducer(createInitialState(board), add)
+
+    expect(reducer(once, add).cards['card-1'].comments).toHaveLength(
+      once.cards['card-1'].comments.length,
+    )
+  })
+
+  it('shows vote results when the board is loaded again, also of what is new', () => {
     const shown = reducer(createInitialState(board), {
       type: BoardCardsInternalActionType.CLOSE_VOTING_RESULTS,
-      votingResults: { 'card-1': ['ann'] },
+      votingResults: { 'card-1': ['ann'], new: ['ann', 'bob'], group: ['bob'] },
     })
 
-    const { cards, filter } = reducer(shown, {
+    const { cards, groups, filter } = reducer(shown, {
       type: BoardCardsInternalActionType.RESYNC_CARDS,
-      board: { ...board, cards: [...board.cards, { id: 'new' }] } as Board,
+      board: {
+        ...board,
+        cards: [...board.cards, { id: 'new' }, { id: 'unpopular' }],
+        cardGroups: [{ id: 'group' }],
+      } as Board,
     })
 
-    expect(mapValues(cards, 'votes')).toEqual({ 'card-1': 1, new: 0 })
+    expect(mapValues(cards, 'votes')).toEqual({
+      'card-1': 1,
+      new: 2,
+      unpopular: 0,
+    })
+    expect(groups.group.votes).toBe(1)
     expect(filter).toBe(BoardCardsFilterOptions.WITH_VOTES)
   })
 })

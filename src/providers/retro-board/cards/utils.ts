@@ -58,6 +58,11 @@ export function updateCard(
   return newState
 }
 
+/** What was read again after being offline can already have what is added. */
+export function addOnce<T extends { id: string }>(items: T[], item: T) {
+  return items.some(({ id }) => id === item.id) ? items : [...items, item]
+}
+
 export function sortCardsBy(cards: Card[], sort: BoardCardsSortOptions) {
   return cardSortFunctions[sort]?.(cards) ?? cards
 }

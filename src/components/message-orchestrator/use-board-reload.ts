@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { ABLY_RECONNECTED_EVENT } from '@/providers/ably'
+import { useBoardMemberships } from '@/providers/board-memberships'
+import { useBoardAccessRequests } from '@/providers/retro-board/board-access-requests'
 import {
   BoardSettingsMessageType,
   useBoardSettingsDispatch,
@@ -31,6 +33,8 @@ export function useBoardReload(boardId: string) {
   const dispatchSettings = useBoardSettingsDispatch()
   const dispatchColumns = useBoardColumnsDispatch()
   const dispatchCards = useBoardCardsDispatch()
+  const { fetchBoards } = useBoardMemberships()
+  const { refetch: fetchAccessRequests } = useBoardAccessRequests()
   const messagesRef = useRef(0)
 
   const show = useCallback(
@@ -48,15 +52,24 @@ export function useBoardReload(boardId: string) {
         columns: board.settings.columns,
       })
       dispatchCards({ type: BoardCardsInternalActionType.RESYNC_CARDS, board })
+      void fetchAccessRequests()
     },
-    [dispatchSettings, dispatchColumns, dispatchCards],
+    [dispatchSettings, dispatchColumns, dispatchCards, fetchAccessRequests],
   )
+
+  // It was deleted. Not `refresh`: loading its page would make it again.
+  const leave = useCallback(() => {
+    fetchBoards(true)
+    router.push('/')
+  }, [fetchBoards, router])
 
   const reload = useCallback(async () => {
     for (let tries = 1; tries <= MAX_TRIES; tries++) {
       const heard = messagesRef.current
       try {
-        const { board } = await boardService.getBoardById(boardId)
+        const opened = await boardService.getOpenBoardAgain(boardId)
+        if (!opened) return leave()
+        const { board } = opened
         // No longer theirs to open. The server has another screen for that.
         if (!board) return router.refresh()
         // A change that came in while waiting may not be in what came back.
@@ -69,7 +82,7 @@ export function useBoardReload(boardId: string) {
       }
     }
     reportIssue('board_reload_failed')
-  }, [boardId, router, show])
+  }, [boardId, router, show, leave])
 
   useEffect(() => {
     globalThis.addEventListener(ABLY_RECONNECTED_EVENT, reload)

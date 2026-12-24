@@ -19,6 +19,11 @@ describe('providers/ably/on-reconnect', () => {
       1,
     ],
     [
+      'it was closed',
+      ['connected', 'closing', 'closed', 'connecting', 'connected'],
+      1,
+    ],
+    [
       'a second connected after one loss',
       ['disconnected', 'connecting', 'connected', 'connected'],
       1,
