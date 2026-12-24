@@ -314,9 +314,13 @@ export default function BoardControls() {
         pick the discussion up again.
       </p>
       <p>
-        After the last card, the screen says how many were not discussed and
-        whether they were skipped or got no votes. <strong>End Retro</strong>{' '}
-        there also clears the votes.
+        After the last card, the screen lists the open action items, to check
+        that each has an owner, and the cards that were not discussed because
+        they were skipped or got no votes. <strong>Discuss Now</strong> brings
+        one of those up for everyone, <strong>Report</strong> previews the PDF
+        report (facilitators and above on a claimed board), and{' '}
+        <strong>End Retro</strong> takes everyone back to the columns and clears
+        the votes.
       </p>
 
       <p className='text-sm text-text-secondary italic'>

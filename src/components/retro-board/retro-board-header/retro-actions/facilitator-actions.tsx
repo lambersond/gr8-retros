@@ -9,6 +9,7 @@ import {
   Loader,
   Sparkles,
 } from 'lucide-react'
+import { useExportReport } from '../../hooks/use-export-report'
 import { LabeledTriggerButton } from './labeled-trigger-button'
 import { useRetroActions } from './use-retro-actions'
 import { useFacilitatorRemote } from '@/components/board-controls'
@@ -39,7 +40,8 @@ import type { ReportSessionData } from '@/components/pdf-views/report-details'
 // the Sorts/Filters that guided mode leaves out.
 export function FacilitatorActions({ id }: Readonly<{ id: string }>) {
   const { handleClearBoard, handleClearCompleted } = useRetroActions(id)
-  const { isClaimed, isAiSummaryEnabled } = useBoardSettings()
+  const { isAiSummaryEnabled } = useBoardSettings()
+  const { canExport, exportReport } = useExportReport()
   const { user } = useBoardPermissions()
   const { openModal } = useModals()
   const data = useBoardCards()
@@ -51,19 +53,6 @@ export function FacilitatorActions({ id }: Readonly<{ id: string }>) {
     isShown: isRemoteShown,
     setShown: setRemoteShown,
   } = useFacilitatorRemote()
-
-  const showFacilitatorActions = !isClaimed || user.hasFacilitator
-
-  // Report data is built when an export is picked rather than on every render,
-  // since this menu re-renders on every card change.
-  const handleExportReport = useCallback(() => {
-    openModal('PDFPreviewerModal', {
-      title: 'Export Report Details',
-      type: 'ReportDetails',
-      columns: formatColumnDataForPDF(data, columns),
-      stats: calculateStatsForPDF(data),
-    })
-  }, [data, columns, openModal])
 
   const handleExportAiSummary = useCallback(async () => {
     const stats = calculateStatsForPDF(data)
@@ -129,7 +118,7 @@ export function FacilitatorActions({ id }: Readonly<{ id: string }>) {
       {
         label: 'Report Details',
         icon: <PdfIcon height={16} width={17} className='-mr-1' />,
-        onClick: handleExportReport,
+        onClick: exportReport,
       },
     ]
 
@@ -190,13 +179,13 @@ export function FacilitatorActions({ id }: Readonly<{ id: string }>) {
     setRemoteShown,
     handleClearBoard,
     handleClearCompleted,
-    handleExportReport,
+    exportReport,
     handleExportAiSummary,
     isAiSummaryEnabled,
     isGeneratingSummary,
   ])
 
-  if (!showFacilitatorActions) return
+  if (!canExport) return
 
   return (
     <Popover

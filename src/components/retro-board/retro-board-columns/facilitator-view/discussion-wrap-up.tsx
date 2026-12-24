@@ -1,5 +1,8 @@
-import { LogOut } from 'lucide-react'
+import { Download, LogOut } from 'lucide-react'
+import { useExportReport } from '../../hooks/use-export-report'
 import { PRIMARY_ACTION, SECONDARY_ACTION } from './constants'
+import { LeftoverItems } from './leftover-items'
+import { OpenActionItems } from './open-action-items'
 import { getItems, summarizeDiscussion } from './utils'
 import { useAuth } from '@/hooks/use-auth'
 import { useBoardPermissions } from '@/providers/retro-board/board-settings'
@@ -13,6 +16,7 @@ import type { DiscussionWrapUpProps } from './types'
 
 export function DiscussionWrapUp({
   skippedIds,
+  onDiscuss,
   children,
 }: Readonly<DiscussionWrapUpProps>) {
   const { cards, groups } = useBoardCards()
@@ -30,7 +34,8 @@ export function DiscussionWrapUp({
     userId: user.id,
     hasFacilitator: roleUser.hasFacilitator,
   })
-  const { heading, detail } = summarizeDiscussion(
+  const { canExport, exportReport } = useExportReport()
+  const { heading, detail, leftovers } = summarizeDiscussion(
     getItems(cards, groups),
     cards,
     skippedIds,
@@ -42,8 +47,19 @@ export function DiscussionWrapUp({
         <h2 className='text-lg font-semibold text-text-primary'>{heading}</h2>
         {detail && <p className='text-text-secondary'>{detail}</p>}
       </div>
-      <div className='flex items-center gap-2'>
+      <div className='flex flex-wrap items-center justify-center gap-2'>
         {children}
+        {canExport && (
+          <button
+            type='button'
+            onClick={exportReport}
+            title='Preview and download a PDF of the board'
+            className={SECONDARY_ACTION}
+          >
+            <Download className='size-3.5' />
+            Report
+          </button>
+        )}
         <button
           type='button'
           onClick={endRetro}
@@ -54,6 +70,8 @@ export function DiscussionWrapUp({
           End Retro
         </button>
       </div>
+      <OpenActionItems />
+      <LeftoverItems leftovers={leftovers} onDiscuss={onDiscuss} />
     </div>
   )
 }

@@ -1,4 +1,13 @@
-import { getItems, summarizeDiscussion } from './utils'
+import {
+  getDiscussion,
+  getItemId,
+  getItems,
+  summarizeDiscussion,
+} from './utils'
+import {
+  BoardCardsFilterOptions,
+  BoardCardsSortOptions,
+} from '@/providers/retro-board/cards/enums'
 import type { CardGroupState } from '@/providers/retro-board/cards'
 import type { Card } from '@/types'
 
@@ -70,6 +79,73 @@ describe('components/retro-board/retro-board-columns/facilitator-view/utils', ()
       '1 not discussed: 1 hidden by your filter',
     ],
   ])('sums up %s', (_, cards, options, heading, detail) => {
-    expect(summarize(cards, options)).toEqual({ heading, detail })
+    const summary = summarize(cards, options)
+
+    expect(summary.heading).toBe(heading)
+    expect(summary.detail).toBe(detail)
+  })
+
+  it('lists what is left with the reason, most votes first', () => {
+    const { leftovers } = summarize(
+      [
+        card('no-votes'),
+        card('done', { isDiscussed: true }),
+        card('skipped', { votes: 2 }),
+      ],
+      { skippedIds: ['card-skipped'] },
+    )
+
+    expect(
+      leftovers.map(({ item, reason }) => [getItemId(item), reason]),
+    ).toEqual([
+      ['card-skipped', 'skipped'],
+      ['card-no-votes', 'without votes'],
+    ])
+  })
+
+  it.each([
+    [
+      'a vote',
+      {},
+      ['card-top', 'card-voted', 'group-g'],
+      ['card-top', 'card-voted', 'group-g'],
+    ],
+    [
+      'a skip',
+      { skippedIds: ['card-top'] },
+      ['card-top', 'card-voted', 'group-g'],
+      ['card-voted', 'group-g'],
+    ],
+    [
+      'a card without votes brought back',
+      { addedIds: ['card-unvoted'], returnedId: 'card-unvoted' },
+      ['card-top', 'card-unvoted', 'card-voted', 'group-g'],
+      ['card-unvoted', 'card-top', 'card-voted', 'group-g'],
+    ],
+    [
+      'going back while a card without votes is up',
+      { addedIds: ['card-unvoted'], returnedId: 'card-voted' },
+      ['card-top', 'card-unvoted', 'card-voted', 'group-g'],
+      ['card-voted', 'card-top', 'group-g', 'card-unvoted'],
+    ],
+  ])('works out what to discuss after %s', (_, state, agendaIds, queueIds) => {
+    const cards = [
+      card('unvoted', { createdAt: new Date(2026, 0, 2) }),
+      card('voted', { votes: 1 }),
+      card('top', { votes: 3 }),
+      card('member', { cardGroupId: 'g' }),
+    ]
+    const { agenda, queue } = getDiscussion(
+      {
+        cards: Object.fromEntries(cards.map(c => [c.id, c])),
+        groups: { g: group('g', ['member']) },
+        filter: BoardCardsFilterOptions.WITH_VOTES,
+        sort: BoardCardsSortOptions.BY_VOTES,
+      },
+      state,
+    )
+
+    expect(agenda.map(item => getItemId(item)).toSorted()).toEqual(agendaIds)
+    expect(queue.map(item => getItemId(item))).toEqual(queueIds)
   })
 })

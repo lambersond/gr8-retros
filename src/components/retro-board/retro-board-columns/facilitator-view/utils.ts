@@ -1,10 +1,14 @@
-import {
-  BoardCardsFilterOptions,
-  BoardCardsSortOptions,
-} from '@/providers/retro-board/cards/enums'
+import { LEFTOVER_REASONS } from './constants'
+import { BoardCardsSortOptions } from '@/providers/retro-board/cards/enums'
 import { filterCardsBy } from '@/providers/retro-board/cards/utils'
-import type { DiscussionSummary, FacilitatorItem } from './types'
+import type {
+  DiscussionSummary,
+  FacilitatorItem,
+  LeftoverReason,
+} from './types'
 import type { CardGroupState } from '@/providers/retro-board/cards'
+import type { BoardCardsState } from '@/providers/retro-board/cards/types'
+import type { RetroBoardControls } from '@/providers/retro-board/controls/types'
 import type { Card } from '@/types'
 
 export function getItemId(item: FacilitatorItem) {
@@ -18,18 +22,45 @@ export function getItemId(item: FacilitatorItem) {
 export function getItems(
   cards: Record<string, Card>,
   groups: Record<string, CardGroupState>,
-  filter = BoardCardsFilterOptions.ALL,
 ): FacilitatorItem[] {
-  const standaloneCards = Object.values(cards).filter(card => !card.cardGroupId)
   return [
-    ...filterCardsBy(standaloneCards, filter).map(card => ({
-      kind: 'card' as const,
-      data: card,
-    })),
+    ...Object.values(cards)
+      .filter(card => !card.cardGroupId)
+      .map(card => ({ kind: 'card' as const, data: card })),
     ...Object.values(groups)
       .filter(group => group.cardIds.some(id => cards[id]))
       .map(group => ({ kind: 'group' as const, data: group })),
   ]
+}
+
+/**
+ * What this discussion goes through (`agenda`), and what of it is still waiting
+ * (`queue`), next one first. The filter narrows down single cards only, and not
+ * the ones brought back by hand.
+ */
+export function getDiscussion(
+  { cards, groups, filter, sort }: BoardCardsState,
+  {
+    skippedIds = [],
+    returnedId,
+    addedIds = [],
+  }: Partial<RetroBoardControls['facilitatorMode']>,
+) {
+  const agenda = getItems(cards, groups).filter(
+    item =>
+      item.kind === 'group' ||
+      addedIds.includes(getItemId(item)) ||
+      filterCardsBy([item.data], filter).length > 0,
+  )
+  const waiting = agenda.filter(
+    item =>
+      !isItemDiscussed(item, cards) && !skippedIds.includes(getItemId(item)),
+  )
+
+  return {
+    agenda,
+    queue: moveToFront(sortItems(waiting, sort, cards), returnedId),
+  }
 }
 
 /** The card itself, or a group's cards that are still on the board. */
@@ -178,28 +209,36 @@ export function summarizeDiscussion(
   cards: Record<string, Card>,
   skippedIds: string[],
 ): DiscussionSummary {
-  if (items.length === 0) return { heading: 'There are no cards to discuss' }
+  if (items.length === 0) {
+    return { heading: 'There are no cards to discuss', leftovers: [] }
+  }
 
-  const left = items.filter(item => !isItemDiscussed(item, cards))
-  if (left.length === 0) return { heading: 'Every card has been discussed' }
+  const getReason = (item: FacilitatorItem): LeftoverReason => {
+    if (skippedIds.includes(getItemId(item))) return 'skipped'
+    return getItemSortValues(item, cards).votes === 0
+      ? 'without votes'
+      : 'hidden by your filter'
+  }
+  const leftovers = sortItems(
+    items.filter(item => !isItemDiscussed(item, cards)),
+    BoardCardsSortOptions.BY_VOTES,
+    cards,
+  ).map(item => ({ item, reason: getReason(item) }))
 
-  const notSkipped = left.filter(item => !skippedIds.includes(getItemId(item)))
-  const withoutVotes = notSkipped.filter(
-    item => getItemSortValues(item, cards).votes === 0,
-  )
-  const reasons = [
-    { count: left.length - notSkipped.length, label: 'skipped' },
-    { count: withoutVotes.length, label: 'without votes' },
-    {
-      count: notSkipped.length - withoutVotes.length,
-      label: 'hidden by your filter',
-    },
-  ]
+  if (leftovers.length === 0) {
+    return { heading: 'Every card has been discussed', leftovers }
+  }
+
+  const counts = LEFTOVER_REASONS.map(reason => ({
+    reason,
+    count: leftovers.filter(leftover => leftover.reason === reason).length,
+  }))
     .filter(({ count }) => count > 0)
-    .map(({ count, label }) => `${count} ${label}`)
+    .map(({ count, reason }) => `${count} ${reason}`)
 
   return {
     heading: "That's the end of the list",
-    detail: `${left.length} not discussed: ${reasons.join(', ')}`,
+    detail: `${leftovers.length} not discussed: ${counts.join(', ')}`,
+    leftovers,
   }
 }

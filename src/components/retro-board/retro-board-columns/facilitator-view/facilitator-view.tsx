@@ -25,12 +25,10 @@ import { TopCard } from './top-card'
 import { usePreviousItem } from './use-previous-item'
 import {
   getCardIdsToReopen,
+  getDiscussion,
   getItemCards,
   getItemId,
-  getItems,
   isItemDiscussed,
-  moveToFront,
-  sortItems,
 } from './utils'
 import { useColumnMap } from '@/components/column-badge'
 import { useAuth } from '@/hooks/use-auth'
@@ -66,41 +64,26 @@ export function FacilitatorView() {
     [boardMembers],
   )
   const [exitingItem, setExitingItem] = useState<FacilitatorItem>()
-  const skippedIdsArray = useBoardControlsState(
-    s => s.boardControls.facilitatorMode.skippedIds ?? [],
+  const discussionState = useBoardControlsState(
+    s => s.boardControls.facilitatorMode,
   )
-  const returnedId = useBoardControlsState(
-    s => s.boardControls.facilitatorMode.returnedId,
-  )
+  const { skippedIds = [], addedIds = [] } = discussionState
   const updateBoardControls = useBoardControlsActions(
     a => a.updateBoardControls,
   )
   const prevTopIdRef = useRef<string | undefined>(undefined)
 
-  const allItems = useMemo(
-    () => getItems(boardCards.cards, boardCards.groups, boardCards.filter),
-    [boardCards.cards, boardCards.groups, boardCards.filter],
+  // Skipped items leave the queue entirely; once every item has been skipped (or
+  // discussed) the wrap-up is shown.
+  const { agenda, queue } = useMemo(
+    () => getDiscussion(boardCards, discussionState),
+    [boardCards, discussionState],
   )
 
-  const sorted = useMemo(() => {
-    const undiscussed = allItems.filter(
-      item => !isItemDiscussed(item, boardCards.cards),
-    )
-    const base = moveToFront(
-      sortItems(undiscussed, boardCards.sort, boardCards.cards),
-      returnedId,
-    )
-    if (skippedIdsArray.length === 0) return base
-    const skippedSet = new Set(skippedIdsArray)
-    // Skipped items are removed from the queue entirely; once every item has
-    // been skipped (or discussed) the wrap-up is shown.
-    return base.filter(item => !skippedSet.has(getItemId(item)))
-  }, [allItems, boardCards.cards, boardCards.sort, skippedIdsArray, returnedId])
-
-  const topItem = sorted[0]
+  const topItem = queue[0]
   const topId = topItem ? getItemId(topItem) : undefined
-  const remainingCount = Math.max(0, sorted.length - 1)
-  const previousItem = usePreviousItem(allItems, sorted)
+  const remainingCount = Math.max(0, queue.length - 1)
+  const previousItem = usePreviousItem(agenda, queue)
   // Per item, the cards this tab's Mark Discussed marked.
   const finishedIdsRef = useRef(new Map<string, string[]>())
 
@@ -109,7 +92,7 @@ export function FacilitatorView() {
     const prevId = prevTopIdRef.current
 
     if (prevId && prevId !== topId) {
-      const prevItem = allItems.find(item => getItemId(item) === prevId)
+      const prevItem = agenda.find(item => getItemId(item) === prevId)
       if (prevItem && isItemDiscussed(prevItem, boardCards.cards)) {
         const exitId = getItemId(prevItem)
         setExitingItem(prevItem)
@@ -122,7 +105,7 @@ export function FacilitatorView() {
     }
 
     prevTopIdRef.current = topId
-  }, [topId, allItems, boardCards.cards])
+  }, [topId, agenda, boardCards.cards])
 
   // Each new top item (discussed, skipped, or re-sorted to the front) starts
   // at its beginning instead of inheriting how far down the facilitator had
@@ -203,50 +186,45 @@ export function FacilitatorView() {
     }
   }, [topItem, openSidebar, openGroupSidebar, id])
 
-  const handleSkip = useCallback(() => {
+  const handleSkip = () => {
     if (!topItem) return
     const itemId = getItemId(topItem)
-    const newSkippedIds = [
-      ...skippedIdsArray.filter(id => id !== itemId),
-      itemId,
-    ]
     updateBoardControls({
       facilitatorMode: {
         isActive: true,
-        skippedIds: newSkippedIds,
+        skippedIds: [...skippedIds.filter(id => id !== itemId), itemId],
+        addedIds,
       },
     })
-  }, [topItem, skippedIdsArray, updateBoardControls])
+  }
 
-  // Undoes whatever took the item out of the queue. Naming it as the one gone
-  // back to puts it in front for everyone, even if votes or comments have
-  // changed the order since.
-  const handleBack = useCallback(
-    (event: React.MouseEvent) => {
-      if (!previousItem || isRepeatClick(event)) return
-      const itemId = getItemId(previousItem)
-      const finishedIds = finishedIdsRef.current.get(itemId) ?? []
-      finishedIdsRef.current.delete(itemId)
-      updateBoardControls({
-        facilitatorMode: {
-          isActive: true,
-          skippedIds: skippedIdsArray.filter(id => id !== itemId),
-          returnedId: itemId,
-        },
-      })
-      setDiscussed(
-        getCardIdsToReopen(previousItem, finishedIds, boardCards.cards),
-        false,
-      )
-    },
-    [
-      previousItem,
-      skippedIdsArray,
-      boardCards.cards,
-      updateBoardControls,
-      setDiscussed,
-    ],
-  )
+  // Puts the item in front for everyone, even if votes or comments have changed
+  // the order since, or the filter leaves it out.
+  const bringToFront = (item: FacilitatorItem) => {
+    const itemId = getItemId(item)
+    updateBoardControls({
+      facilitatorMode: {
+        isActive: true,
+        skippedIds: skippedIds.filter(id => id !== itemId),
+        returnedId: itemId,
+        addedIds: [...addedIds.filter(id => id !== itemId), itemId],
+      },
+    })
+  }
+
+  // Undoes whatever took the item out of the queue.
+  const handleBack = (event: React.MouseEvent) => {
+    if (!previousItem || isRepeatClick(event)) return
+    const itemId = getItemId(previousItem)
+    const finishedIds = finishedIdsRef.current.get(itemId) ?? []
+    finishedIdsRef.current.delete(itemId)
+
+    bringToFront(previousItem)
+    setDiscussed(
+      getCardIdsToReopen(previousItem, finishedIds, boardCards.cards),
+      false,
+    )
+  }
 
   // Disabled rather than hidden with nothing to go back to, so the other
   // buttons don't move under the pointer after the first card.
@@ -366,7 +344,7 @@ export function FacilitatorView() {
           </>
         )}
         {!topItem && !exitingItem && (
-          <DiscussionWrapUp skippedIds={skippedIdsArray}>
+          <DiscussionWrapUp skippedIds={skippedIds} onDiscuss={bringToFront}>
             {backButton}
           </DiscussionWrapUp>
         )}
