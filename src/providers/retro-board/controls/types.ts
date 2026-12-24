@@ -115,7 +115,8 @@ export type RetroBoardControlsActions = {
   // Facilitator mode
   toggleFacilitatorMode: () => void
   closeVotingAndDiscuss: () => void
-  endFacilitation: () => void
+  /** Also ends the guided session and clears the votes, for everyone. */
+  endRetro: () => void
 
   // Guided (Parabol-style) mode
   /** Rejects if it could not be shared with the board. */
@@ -128,7 +129,6 @@ export type RetroBoardControlsActions = {
     phase: GuidedPhase,
     votingConfig?: GuidedVotingConfig,
   ) => void
-  endGuidedRetro: () => void
 
   /** Settles once Ably applied the write; failures are already reported. */
   updateBoardControls: (updates: Partial<RetroBoardControls>) => Promise<void>

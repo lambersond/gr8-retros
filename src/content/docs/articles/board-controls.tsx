@@ -251,7 +251,8 @@ export default function BoardControls() {
         </li>
         <li>
           Cards are shown in order, sorted by votes and filtered by any active
-          filters.
+          filters. After a vote where nobody voted, every card is shown, most
+          upvoted first.
         </li>
         <li>
           Since the columns are hidden, every card in a group is labeled with
@@ -308,7 +309,14 @@ export default function BoardControls() {
         </li>
       </ul>
       <p>
-        Click <strong>End Session</strong> to return to the normal board view.
+        Click <strong>End Session</strong> in the board controls to return to
+        the normal board view. The results of a closed vote stay, so you can
+        pick the discussion up again.
+      </p>
+      <p>
+        After the last card, the screen says how many were not discussed and
+        whether they were skipped or got no votes. <strong>End Retro</strong>{' '}
+        there also clears the votes.
       </p>
 
       <p className='text-sm text-text-secondary italic'>

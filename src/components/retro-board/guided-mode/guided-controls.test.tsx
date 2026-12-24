@@ -4,6 +4,7 @@ import { ModalProvider } from '@/components/modals/modal-provider'
 import { GuidedPhase, VotingMode } from '@/enums'
 
 const mockSetGuidedPhase = jest.fn()
+const mockEndRetro = jest.fn()
 let mockPhase: GuidedPhase
 
 jest.mock('@/providers/retro-board/controls', () => ({
@@ -16,7 +17,7 @@ jest.mock('@/providers/retro-board/controls', () => ({
       },
     }),
   useBoardControlsActions: (selector: (a: unknown) => unknown) =>
-    selector({ setGuidedPhase: mockSetGuidedPhase, endGuidedRetro: jest.fn() }),
+    selector({ setGuidedPhase: mockSetGuidedPhase, endRetro: mockEndRetro }),
 }))
 
 jest.mock('@/providers/retro-board/board-settings', () => ({
@@ -114,15 +115,17 @@ describe('components/retro-board/guided-mode/guided-controls', () => {
     })
   })
 
-  it('has no Next in the last phase', () => {
+  it('has no Next in the last phase, only End, which asks first', async () => {
     mockPhase = GuidedPhase.DISCUSS
-    setup()
+    const { user } = setup()
 
     expect(
       screen.queryByRole('button', { name: /^Next:/ }),
     ).not.toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: 'End guided session' }),
-    ).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'End guided session' }))
+    expect(mockEndRetro).not.toHaveBeenCalled()
+    await user.click(await screen.findByRole('button', { name: 'End session' }))
+    expect(mockEndRetro).toHaveBeenCalledTimes(1)
   })
 })

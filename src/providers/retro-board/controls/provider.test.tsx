@@ -276,8 +276,6 @@ describe('providers/retro-board/controls/provider', () => {
         VotingState.IDLE,
       ],
       ['startGuidedRetro', () => actions.startGuidedRetro(), VotingState.IDLE],
-      ['endGuidedRetro', () => actions.endGuidedRetro(), VotingState.IDLE],
-      ['endFacilitation', () => actions.endFacilitation(), VotingState.IDLE],
     ])(
       '%s replaces the submissions in the same write',
       (_, trigger, votingState) => {
@@ -292,6 +290,60 @@ describe('providers/retro-board/controls/provider', () => {
         ).toBe(votingState)
       },
     )
+  })
+
+  describe('endRetro', () => {
+    const DISCUSSING = { isActive: true, skippedIds: ['card-1'] }
+    const CLOSED_VOTING = {
+      ...OPEN_VOTING,
+      state: VotingState.CLOSED,
+      results: { 'card-1': ['ann'] },
+    }
+
+    it.each([
+      ['a guided session', { isActive: true, phase: GuidedPhase.DISCUSS }],
+      ['a discussion', { isActive: false, phase: GuidedPhase.REFLECT }],
+    ])('ends %s, and its vote, in one write', (_, guided) => {
+      mockControls = {
+        ...mockControls,
+        voting: CLOSED_VOTING,
+        facilitatorMode: DISCUSSING,
+        guided,
+      }
+      setup()
+
+      actions.endRetro()
+
+      expect(mockUpdateBoardControls).not.toHaveBeenCalled()
+      expect(mockUpdateBoardControlsAndResetVotes.mock.calls).toEqual([
+        [
+          {
+            guided: { isActive: false, phase: GuidedPhase.REFLECT },
+            voting: { ...CLOSED_VOTING, state: VotingState.IDLE, results: {} },
+            facilitatorMode: { isActive: false, skippedIds: [] },
+            chosenFacilitatorId: undefined,
+          },
+        ],
+      ])
+    })
+
+    it('leaves a vote alone that was opened after someone else ended it', () => {
+      mockControls = {
+        ...mockControls,
+        guided: { isActive: true, phase: GuidedPhase.REFLECT },
+      }
+      const { rerender } = setup()
+      const captured = actions.endRetro
+      mockControls = {
+        ...mockControls,
+        guided: { isActive: false, phase: GuidedPhase.REFLECT },
+      }
+      rerender()
+
+      captured()
+
+      expect(mockUpdateBoardControlsAndResetVotes).not.toHaveBeenCalled()
+    })
   })
 
   it('leaves a session alone that began while this start waited on the server', async () => {

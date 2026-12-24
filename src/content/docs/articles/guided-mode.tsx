@@ -209,8 +209,9 @@ export default function GuidedMode() {
       </h3>
       <p>
         The board switches to the focused facilitator view. Top-voted topics are
-        presented one at a time, with a stacked preview of what&rsquo;s next.
-        Work through each item, mark it discussed to advance to the next, use{' '}
+        presented one at a time, with a stacked preview of what&rsquo;s next. If
+        nobody voted, every topic is up for discussion, most upvoted first. Work
+        through each item, mark it discussed to advance to the next, use{' '}
         <strong>Back</strong> if you moved on too soon, and capture action items
         as you go. If a large group runs taller than the screen, scroll the
         discussion area to reach every card; the action buttons stay pinned at
@@ -225,7 +226,13 @@ export default function GuidedMode() {
         <strong>End</strong> button. A confirmation appears so no one leaves the
         flow by accident; confirming returns everyone to the standard board
         layout. Your cards, groups, and action items are all preserved &mdash;
-        only the guided flow ends.
+        only the guided flow ends, and the votes are cleared.
+      </p>
+      <p>
+        After the last topic, the Discuss screen says how many were not
+        discussed and whether they were skipped or got no votes. Anyone can end
+        the session from there with <strong>End Retro</strong>, or use{' '}
+        <strong>Back</strong> to return to the last topic.
       </p>
 
       <p className='text-sm text-text-secondary italic'>

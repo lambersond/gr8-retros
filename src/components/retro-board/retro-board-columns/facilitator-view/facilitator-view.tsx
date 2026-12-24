@@ -12,12 +12,13 @@ import { useChannel } from 'ably/react'
 import clsx from 'clsx'
 import {
   CircleCheckBig,
-  LogOut,
   MessageSquare,
   MessageSquareWarning,
   SkipBack,
   SkipForward,
 } from 'lucide-react'
+import { PRIMARY_ACTION, SECONDARY_ACTION } from './constants'
+import { DiscussionWrapUp } from './discussion-wrap-up'
 import { ExitingOverlay } from './exiting-overlay'
 import { StackPeekLayers } from './stack-peek-layers'
 import { TopCard } from './top-card'
@@ -26,6 +27,7 @@ import {
   getCardIdsToReopen,
   getItemCards,
   getItemId,
+  getItems,
   isItemDiscussed,
   moveToFront,
   sortItems,
@@ -41,19 +43,12 @@ import {
   useSetDiscussed,
   BoardCardsMessageType,
 } from '@/providers/retro-board/cards'
-import { filterCardsBy } from '@/providers/retro-board/cards/utils'
 import {
   useBoardControlsActions,
   useBoardControlsState,
 } from '@/providers/retro-board/controls'
 import { isRepeatClick } from '@/utils/is-repeat-click'
 import type { FacilitatorItem } from './types'
-
-const PRIMARY_ACTION =
-  'flex items-center gap-2 rounded-lg px-4 py-2 text-sm 2xl:text-base font-semibold text-text-primary bg-primary/85 hover:bg-primary dark:text-white dark:hover:bg-primary/90 shadow-sm transition-colors cursor-pointer'
-
-const SECONDARY_ACTION =
-  'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs 2xl:text-sm font-medium text-text-secondary border border-border-light hover:bg-hover transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent'
 
 export function FacilitatorView() {
   const { user } = useAuth()
@@ -76,26 +71,15 @@ export function FacilitatorView() {
   const returnedId = useBoardControlsState(
     s => s.boardControls.facilitatorMode.returnedId,
   )
-  const { updateBoardControls, endFacilitation } = useBoardControlsActions(
-    a => ({
-      updateBoardControls: a.updateBoardControls,
-      endFacilitation: a.endFacilitation,
-    }),
+  const updateBoardControls = useBoardControlsActions(
+    a => a.updateBoardControls,
   )
   const prevTopIdRef = useRef<string | undefined>(undefined)
 
-  const allItems = useMemo<FacilitatorItem[]>(() => {
-    const standaloneCards = Object.values(boardCards.cards).filter(
-      card => !card.cardGroupId,
-    )
-    const filteredCards = filterCardsBy(standaloneCards, boardCards.filter)
-    const allGroups = Object.values(boardCards.groups)
-
-    return [
-      ...filteredCards.map(card => ({ kind: 'card' as const, data: card })),
-      ...allGroups.map(group => ({ kind: 'group' as const, data: group })),
-    ]
-  }, [boardCards.cards, boardCards.groups, boardCards.filter])
+  const allItems = useMemo(
+    () => getItems(boardCards.cards, boardCards.groups, boardCards.filter),
+    [boardCards.cards, boardCards.groups, boardCards.filter],
+  )
 
   const sorted = useMemo(() => {
     const undiscussed = allItems.filter(
@@ -108,7 +92,7 @@ export function FacilitatorView() {
     if (skippedIdsArray.length === 0) return base
     const skippedSet = new Set(skippedIdsArray)
     // Skipped items are removed from the queue entirely; once every item has
-    // been skipped (or discussed) the end-of-facilitation view is shown.
+    // been skipped (or discussed) the wrap-up is shown.
     return base.filter(item => !skippedSet.has(getItemId(item)))
   }, [allItems, boardCards.cards, boardCards.sort, skippedIdsArray, returnedId])
 
@@ -396,22 +380,9 @@ export function FacilitatorView() {
           </>
         )}
         {!topItem && !exitingItem && (
-          <div className='flex flex-col items-center gap-4 py-8'>
-            <p className='text-center text-text-secondary'>
-              All cards have been discussed
-            </p>
-            <div className='flex items-center gap-2'>
-              {backButton}
-              <button
-                type='button'
-                onClick={endFacilitation}
-                className={SECONDARY_ACTION}
-              >
-                <LogOut className='size-3.5' />
-                End Facilitation
-              </button>
-            </div>
-          </div>
+          <DiscussionWrapUp skippedIds={skippedIdsArray}>
+            {backButton}
+          </DiscussionWrapUp>
         )}
       </div>
     </div>
