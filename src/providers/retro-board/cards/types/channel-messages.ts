@@ -49,7 +49,7 @@ export type CardMessageData =
     >
   | MessageStruct<
       BoardCardsMessageType.CREATE_CARD_GROUP,
-      { group: CardGroupState; cardIds: [string, string] }
+      { group: CardGroupState; cardIds: string[] }
     >
   | MessageStruct<
       BoardCardsMessageType.ADD_CARD_TO_GROUP,

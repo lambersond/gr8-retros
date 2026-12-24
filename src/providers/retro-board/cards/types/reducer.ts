@@ -78,7 +78,7 @@ export type BoardCardsReducerAction =
   | {
       type: BoardCardsMessageType.CREATE_CARD_GROUP
       group: CardGroupState
-      cardIds: [string, string]
+      cardIds: string[]
     }
   | {
       type: BoardCardsMessageType.ADD_CARD_TO_GROUP

@@ -10,19 +10,25 @@ import { reportIssue } from '@/utils/telemetry'
 
 jest.mock('@/utils/telemetry', () => ({ reportIssue: jest.fn() }))
 jest.mock('@/modals', () => {
+  const { CreateCardGroupModal } = jest.requireActual(
+    './create-card-group-modal',
+  )
   const { UpsertActionItemModal } = jest.requireActual(
     './upsert-action-item-modal',
   )
   const { UpsertContentModal } = jest.requireActual('./upsert-content-modal')
-  return { MODALS: { UpsertActionItemModal, UpsertContentModal } }
+  return {
+    MODALS: { CreateCardGroupModal, UpsertActionItemModal, UpsertContentModal },
+  }
 })
 
 const user = userEvent.setup()
-const field = () => screen.getByTestId('content-form__content')
+const field = () => screen.getAllByRole('textbox')[0]
 
 // The real provider and modal, opened the way the board does it.
 const openModal = async (
-  modal: 'UpsertActionItemModal' | 'UpsertContentModal',
+  modal:
+    'CreateCardGroupModal' | 'UpsertActionItemModal' | 'UpsertContentModal',
   onSubmit: () => Promise<unknown>,
 ) => {
   let open: VoidFunction = jest.fn()
@@ -39,6 +45,7 @@ const openModal = async (
 describe('components/modals/use-save-in-modal', () => {
   it.each([
     ['UpsertContentModal' as const, 'Nice work'],
+    ['CreateCardGroupModal' as const, 'Nice work'],
     [
       'UpsertActionItemModal' as const,
       expect.objectContaining({ content: 'Nice work' }),

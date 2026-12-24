@@ -1,4 +1,5 @@
 /* eslint-disable unicorn/no-null */
+import { mapValues } from 'lodash'
 import {
   BoardCardsMessageType,
   BoardCardsInternalActionType,
@@ -205,79 +206,62 @@ export const boardCardActionHandlers: {
         }
       }
     }
-    return {
-      ...state,
-      cards: newCards,
-      groups: { ...state.groups, [group.id]: group },
-    }
-  },
-  [BoardCardsMessageType.ADD_CARD_TO_GROUP]: (state, action) => {
-    const { cardId, groupId } = action
-    const group = state.groups[groupId]
-    if (!group || !state.cards[cardId]) return state
-    if (group.cardIds.includes(cardId)) return state
-
-    const newCards = {
-      ...state.cards,
-      [cardId]: {
-        ...state.cards[cardId],
-        cardGroupId: groupId,
-        position: undefined,
-      },
-    }
-    const newGroups = {
-      ...state.groups,
-      [groupId]: { ...group, cardIds: [...group.cardIds, cardId] },
-    }
-    return { ...state, cards: newCards, groups: newGroups }
-  },
-  [BoardCardsMessageType.REMOVE_CARD_FROM_GROUP]: (state, action) => {
-    const { cardId, groupId, position, column } = action
-    const group = state.groups[groupId]
-    if (!group || !state.cards[cardId]) return state
-
-    const newCardIds = group.cardIds.filter(id => id !== cardId)
-    const newCards = {
-      ...state.cards,
-      [cardId]: {
-        ...state.cards[cardId],
-        cardGroupId: null,
-        position,
-        ...(column && { column }),
-      },
-    }
-
-    // Dissolve group if only 1 card remains
-    if (newCardIds.length <= 1) {
-      const newGroups = { ...state.groups }
-      delete newGroups[groupId]
-      // Restore remaining card to standalone
-      const remainingId = newCardIds[0]
-      if (remainingId && newCards[remainingId]) {
-        newCards[remainingId] = {
-          ...newCards[remainingId],
-          cardGroupId: null,
-          position: group.position ?? 0,
-        }
-      }
-      return { ...state, cards: newCards, groups: newGroups }
-    }
-
-    return {
+    return utils.withGroupMembers({
       ...state,
       cards: newCards,
       groups: {
         ...state.groups,
-        [groupId]: { ...group, cardIds: newCardIds },
+        [group.id]: { ...state.groups[group.id], ...group },
       },
-    }
+    })
+  },
+  [BoardCardsMessageType.ADD_CARD_TO_GROUP]: (state, action) => {
+    const { cardId, groupId } = action
+    if (!state.groups[groupId] || !state.cards[cardId]) return state
+
+    return utils.withGroupMembers({
+      ...state,
+      cards: {
+        ...state.cards,
+        [cardId]: {
+          ...state.cards[cardId],
+          cardGroupId: groupId,
+          position: undefined,
+        },
+      },
+    })
+  },
+  [BoardCardsMessageType.REMOVE_CARD_FROM_GROUP]: (state, action) => {
+    const { cardId, groupId, position, column } = action
+    const card = state.cards[cardId]
+    const isElsewhere = card?.cardGroupId && card.cardGroupId !== groupId
+    if (!card || isElsewhere) return state
+
+    return utils.withGroupMembers({
+      ...state,
+      cards: {
+        ...state.cards,
+        [cardId]: {
+          ...card,
+          cardGroupId: null,
+          position,
+          ...(column && { column }),
+        },
+      },
+    })
   },
   [BoardCardsMessageType.DELETE_CARD_GROUP]: (state, action) => {
     const { groupId, restoredCards } = action
     const newGroups = { ...state.groups }
     delete newGroups[groupId]
 
-    const newCards = { ...state.cards }
+    // None of its cards can be left behind, whatever came through before this.
+    const position = state.groups[groupId]?.position ?? 0
+    const newCards = mapValues(state.cards, card =>
+      card.cardGroupId === groupId
+        ? { ...card, cardGroupId: null, position }
+        : card,
+    )
     for (const { cardId, position, column } of restoredCards) {
       if (newCards[cardId]) {
         newCards[cardId] = {

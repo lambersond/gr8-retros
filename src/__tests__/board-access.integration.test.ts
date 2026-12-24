@@ -29,6 +29,7 @@ jest.mock('@/auth', () => ({
     user: { id: 'cmg1x8k2p0000v8l4h3b2a1z9', name: 'Olive' },
   }),
 }))
+jest.mock('@/server/ai/generate-group-label', () => ({}))
 jest.mock('next/headers', () => ({
   cookies: async () => ({ get: () => {} }),
 }))
@@ -87,22 +88,31 @@ const OPERATIONS: [string, () => Promise<unknown>][] = [
   [
     'add a card to a group',
     () =>
-      cardService.addCardToGroup({ cardId: 'card-1', cardGroupId: 'group-1' }),
+      cardGroupService.joinCardGroup({
+        boardId: 'board-1',
+        cardId: 'card-1',
+        cardGroupId: 'group-1',
+      }),
   ],
   [
     'take a card out of a group',
-    () => cardService.removeCardFromGroup({ cardId: 'card-1' }),
+    () =>
+      cardGroupService.leaveCardGroup({
+        boardId: 'board-1',
+        cardId: 'card-1',
+        fromGroupId: 'group-1',
+      }),
   ],
   ['remove orphaned cards', () => cardService.deleteCardsByIds(['card-1'])],
   [
     'group two cards',
     () =>
-      cardGroupService.createCardGroup({
+      cardGroupService.groupCards({
         boardId: 'board-1',
+        cardId: 'card-1',
+        targetCardId: 'card-2',
         column: 'GOOD',
-        label: 'Group',
-        cardId1: 'card-1',
-        cardId2: 'card-2',
+        position: 1,
       }),
   ],
   [
@@ -110,7 +120,16 @@ const OPERATIONS: [string, () => Promise<unknown>][] = [
     () =>
       cardGroupService.editCardGroup({ cardGroupId: 'group-1', label: 'New' }),
   ],
-  ['dissolve a group', () => cardGroupService.deleteCardGroup('group-1')],
+  [
+    'merge two groups',
+    () =>
+      cardGroupService.mergeCardGroups({
+        boardId: 'board-1',
+        sourceGroupId: 'group-1',
+        targetGroupId: 'group-2',
+      }),
+  ],
+  ['have AI name a group', () => cardGroupService.nameCardGroup('group-1')],
   [
     'remove orphaned groups',
     () => cardGroupService.deleteCardGroupsByIds(['group-1']),
@@ -304,20 +323,5 @@ describe('board access', () => {
 
     boardIs({ role: undefined, assignedToId: 'someone-else' })
     await expect(call(actionItemDone.PUT)).rejects.toThrow(ForbiddenError)
-  })
-
-  it('cannot add a card to a group on another board', async () => {
-    boardIs({ role: BoardRole.MEMBER })
-    prismaMock.card.findUnique.mockResolvedValue({
-      retroSessionId: 'board-1',
-    } as never)
-    prismaMock.cardGroup.findUnique.mockResolvedValue({
-      retroSessionId: 'board-2',
-    } as never)
-
-    await expect(
-      cardService.addCardToGroup({ cardId: 'card-1', cardGroupId: 'group-1' }),
-    ).rejects.toThrow('same board')
-    expect(changes()).toBe(0)
   })
 })

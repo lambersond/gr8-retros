@@ -1,63 +1,87 @@
 'use server'
 
 import * as repository from './card-group-repository'
+import { nameAfterCard } from './default-name'
 import { getSessionUserIdOrCookie } from '@/lib/auth-handlers'
-import { decodeBoardId } from '@/lib/board-id'
+import { generateGroupLabel } from '@/server/ai/generate-group-label'
 import { boardAccessService } from '@/server/board-access'
-import * as cardRepository from '@/server/card/card-repository'
-import type { CreateCardGroupParams, EditCardGroupParams } from '@/types'
+import type {
+  EditCardGroupParams,
+  GroupCardsParams,
+  JoinCardGroupParams,
+  LeaveCardGroupParams,
+  MergeCardGroupsParams,
+} from '@/types'
 
-export async function createCardGroup(params: CreateCardGroupParams) {
+const MAX_LABEL_LENGTH = 225
+
+const cleanLabel = (label?: string) => label?.trim().slice(0, MAX_LABEL_LENGTH)
+
+// The repository only touches what is on this board.
+async function openBoard(boardId: string) {
   const userId = await getSessionUserIdOrCookie()
-  await boardAccessService.requireBoardAccess(params.boardId, userId)
+  const board = await boardAccessService.requireBoardAccess(boardId, userId)
+  return board.id
+}
 
-  const [card1, card2] = await Promise.all([
-    cardRepository.getCardById(params.cardId1),
-    cardRepository.getCardById(params.cardId2),
-  ])
+// The next four resolve to nothing, having changed nothing, when somebody else
+// got there first and the board no longer is as the person saw it.
 
-  if (!card1) throw new Error(`Card not found: ${params.cardId1}`)
-  if (!card2) throw new Error(`Card not found: ${params.cardId2}`)
+export async function groupCards(params: GroupCardsParams) {
+  const boardId = await openBoard(params.boardId)
+  const label = cleanLabel(params.label)
+  return repository.groupCards({ ...params, boardId, label })
+}
 
-  // Decoded like the access check above, so both are about the same board.
-  const boardId = decodeBoardId(params.boardId)
-  if (card1.retroSessionId !== boardId || card2.retroSessionId !== boardId) {
-    throw new Error('Cards must belong to the same board')
-  }
-  if (card1.cardGroupId ?? card2.cardGroupId) {
-    throw new Error('Cards must not already be in a group')
-  }
+export async function joinCardGroup(params: JoinCardGroupParams) {
+  const boardId = await openBoard(params.boardId)
+  return repository.joinCardGroup({ ...params, boardId })
+}
 
-  return repository.createCardGroup(params)
+export async function leaveCardGroup(params: LeaveCardGroupParams) {
+  const boardId = await openBoard(params.boardId)
+  return repository.leaveCardGroup({ ...params, boardId })
+}
+
+export async function mergeCardGroups(params: MergeCardGroupsParams) {
+  const boardId = await openBoard(params.boardId)
+  const label = cleanLabel(params.label)
+  return repository.mergeCardGroups({ ...params, boardId, label })
 }
 
 export async function editCardGroup(params: EditCardGroupParams) {
   const userId = await getSessionUserIdOrCookie()
   await boardAccessService.requireCardGroupAccess([params.cardGroupId], userId)
 
-  if (
-    params.label === undefined &&
-    params.position === undefined &&
-    params.column === undefined
-  ) {
-    return repository.getCardGroupById(params.cardGroupId)
-  }
-
-  return repository.editCardGroup(params)
+  return repository.editCardGroup({
+    ...params,
+    label: cleanLabel(params.label),
+  })
 }
 
-export async function deleteCardGroup(cardGroupId: string) {
+/**
+ * Has AI name a group, on boards that turned that on. Never replaces a name, not
+ * even one given while the AI was thinking. Resolves to the name it gave, if any.
+ */
+export async function nameCardGroup(cardGroupId: string) {
   const userId = await getSessionUserIdOrCookie()
   await boardAccessService.requireCardGroupAccess([cardGroupId], userId)
 
   const group = await repository.getCardGroupById(cardGroupId)
-  if (!group) throw new Error('Card group not found')
+  const isOn = group?.retroSession.settings?.aiCardGroupNamingEnabled
+  if (!group || !isOn) return
+  const contents = group.cards.map(card => card.content)
+  if (!contents.some(text => nameAfterCard(text) === group.label)) return
 
-  if (group.cards.length <= 1) {
-    return deleteEmptyCardGroup(cardGroupId)
-  }
+  const label = await generateGroupLabel(contents)
+  if (!label) return
 
-  return repository.deleteCardGroup(cardGroupId)
+  const isNamed = await repository.replaceCardGroupLabel(
+    cardGroupId,
+    group.label,
+    label,
+  )
+  return isNamed ? label : undefined
 }
 
 export async function deleteCardGroupsByIds(groupIds: string[]) {

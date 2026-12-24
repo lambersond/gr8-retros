@@ -8,6 +8,7 @@ import type { CreateCardGroupFormProps } from './types'
 
 export function CreateCardGroupForm({
   defaultLabel,
+  isSaving,
   onSubmit,
 }: Readonly<CreateCardGroupFormProps>) {
   const { formState, handleSubmit, register, setValue } = useForm<Fields>({
@@ -45,7 +46,7 @@ export function CreateCardGroupForm({
           }
         }}
       />
-      <SubmitButton />
+      <SubmitButton isSaving={isSaving} />
     </Form>
   )
 }

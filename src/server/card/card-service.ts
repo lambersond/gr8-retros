@@ -3,13 +3,10 @@
 import * as repository from './card-repository'
 import { getSessionUserIdOrCookie } from '@/lib/auth-handlers'
 import { boardAccessService } from '@/server/board-access'
-import * as cardGroupRepository from '@/server/card-group/card-group-repository'
 import type {
-  AddCardToGroupParams,
   CreateCardParams,
   EditCardContentParams,
   MarkCardDiscussedParams,
-  RemoveCardFromGroupParams,
   UpdateCardPositionParams,
 } from '@/types'
 
@@ -77,30 +74,4 @@ export async function updateCardPosition(params: UpdateCardPositionParams) {
   await boardAccessService.requireCardAccess([params.cardId], userId)
 
   return repository.updateCardPosition(params)
-}
-
-export async function addCardToGroup(params: AddCardToGroupParams) {
-  const userId = await getSessionUserIdOrCookie()
-  await boardAccessService.requireCardAccess([params.cardId], userId)
-
-  const [card, group] = await Promise.all([
-    repository.getCardById(params.cardId),
-    cardGroupRepository.getCardGroupById(params.cardGroupId),
-  ])
-  if (!card) throw new Error('Card not found')
-  if (card.retroSessionId !== group?.retroSessionId) {
-    throw new Error('Card and group must belong to the same board')
-  }
-  if (card.cardGroupId === params.cardGroupId) return card
-  return repository.addCardToGroup(params)
-}
-
-export async function removeCardFromGroup(params: RemoveCardFromGroupParams) {
-  const userId = await getSessionUserIdOrCookie()
-  await boardAccessService.requireCardAccess([params.cardId], userId)
-
-  const card = await repository.getCardById(params.cardId)
-  if (!card) throw new Error('Card not found')
-  if (!card.cardGroupId) return card
-  return repository.removeCardFromGroup(params)
 }

@@ -1,10 +1,13 @@
+import { mapValues, pickBy } from 'lodash'
 import {
   BoardCardsFilterOptions,
   BoardCardsInternalActionType,
+  BoardCardsMessageType,
   BoardCardsSortOptions,
 } from './enums'
 import { reducer } from './reducer'
 import { createInitialState } from './utils'
+import type { BoardCardsReducerAction } from './types'
 import type { Board } from '@/types'
 
 const board = { cards: [{ id: 'card-1' }], cardGroups: [] } as unknown as Board
@@ -30,5 +33,104 @@ describe('providers/retro-board/cards/reducer', () => {
         votingResults,
       }),
     ).toMatchObject({ filter, sort })
+  })
+
+  // Messages from different people can arrive in either order.
+  it.each([
+    [
+      'never shows a card in two groups',
+      { one: ['a', 'b'] },
+      { two: ['b', 'c'] },
+      { one: ['a'], two: ['b', 'c'] },
+    ],
+    [
+      'keeps a card that joined before the group was heard of',
+      { one: ['a', 'b', 'c'] },
+      { one: ['a', 'b'] },
+      { one: ['a', 'b', 'c'] },
+    ],
+  ])('%s', (_, first, second, expected) => {
+    const cards = ['a', 'b', 'c'].map(id => ({ id }))
+    let state = createInitialState({
+      cards,
+      cardGroups: [],
+    } as unknown as Board)
+
+    for (const [[id, cardIds]] of [first, second].map(groups =>
+      Object.entries(groups),
+    )) {
+      state = reducer(state, {
+        type: BoardCardsMessageType.CREATE_CARD_GROUP,
+        group: { id, cardIds } as never,
+        cardIds,
+      })
+    }
+
+    expect(mapValues(state.groups, group => group.cardIds)).toEqual(expected)
+  })
+
+  // Two people change the same group at once, and the one whose change was
+  // saved second sees their own first.
+  it.each([
+    [
+      'keeps a card taken out of a group that has ended since',
+      [
+        {
+          type: BoardCardsMessageType.DELETE_CARD_GROUP,
+          groupId: 'g',
+          restoredCards: ['a', 'b'].map(cardId => ({ cardId, position: 1 })),
+        },
+        {
+          type: BoardCardsMessageType.REMOVE_CARD_FROM_GROUP,
+          cardId: 'c',
+          groupId: 'g',
+          position: 1,
+        },
+      ],
+      {},
+    ],
+    [
+      'leaves it to the server to end a group someone else is adding to',
+      [
+        ...['b', 'c'].map(cardId => ({
+          type: BoardCardsMessageType.REMOVE_CARD_FROM_GROUP,
+          cardId,
+          groupId: 'g',
+          position: 1,
+        })),
+        {
+          type: BoardCardsMessageType.ADD_CARD_TO_GROUP,
+          cardId: 'x',
+          groupId: 'g',
+        },
+      ],
+      { a: 'g', x: 'g' },
+    ],
+    [
+      'leaves no card behind in a group that ended',
+      [
+        {
+          type: BoardCardsMessageType.DELETE_CARD_GROUP,
+          groupId: 'g',
+          restoredCards: [],
+        },
+      ],
+      {},
+    ],
+  ])('%s', (_, actions, grouped) => {
+    let state = createInitialState({
+      cards: [
+        ...['a', 'b', 'c'].map(id => ({ id, cardGroupId: 'g' })),
+        { id: 'x' },
+      ],
+      cardGroups: [{ id: 'g' }],
+    } as unknown as Board)
+
+    for (const action of actions as BoardCardsReducerAction[]) {
+      state = reducer(state, action)
+    }
+
+    const groupIds = mapValues(state.cards, card => card.cardGroupId)
+    expect(pickBy(groupIds)).toEqual(grouped)
   })
 })

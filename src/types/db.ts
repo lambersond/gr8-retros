@@ -48,17 +48,6 @@ export interface UpdateCardPositionParams {
   column?: string
 }
 
-export interface AddCardToGroupParams {
-  cardId: string
-  cardGroupId: string
-}
-
-export interface RemoveCardFromGroupParams {
-  cardId: string
-  position?: number | null
-  column?: string
-}
-
 // Where a card landed after leaving a group: back in the column it came from,
 // or the group's column if that one no longer exists.
 export interface RestoredCard {
@@ -67,13 +56,35 @@ export interface RestoredCard {
   position: number
 }
 
-export interface CreateCardGroupParams {
+// A card someone moved. `fromGroupId` is the group they took it out of, if any:
+// when it is no longer there, somebody else got to it first.
+interface MovedCardParams {
   boardId: string
+  cardId: string
+  fromGroupId?: string
+}
+
+export interface GroupCardsParams extends MovedCardParams {
+  /** The card it was dropped on. */
+  targetCardId: string
+  /** Where the group goes, and what it is called, if this starts one. */
   column: string
-  label: string
-  cardId1: string
-  cardId2: string
-  position?: number | null
+  position: number
+  label?: string
+}
+
+export interface JoinCardGroupParams extends MovedCardParams {
+  cardGroupId: string
+}
+
+export type LeaveCardGroupParams = Required<MovedCardParams>
+
+export interface MergeCardGroupsParams {
+  boardId: string
+  /** The group that was dropped, which ends. */
+  sourceGroupId: string
+  targetGroupId: string
+  label?: string
 }
 
 export interface EditCardGroupParams {

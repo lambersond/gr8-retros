@@ -26,11 +26,10 @@ import {
 import {
   BoardCardsMessageType,
   useBoardCards,
-  useBoardCardsDispatch,
+  useGroupActions,
   useSetDiscussed,
 } from '@/providers/retro-board/cards'
 import { useBoardControlsState } from '@/providers/retro-board/controls'
-import { editCardGroup } from '@/server/card-group/card-group-service'
 import type { CardGroupAggregates, CardGroupProps } from './types'
 
 export function CardGroup({
@@ -51,13 +50,13 @@ export function CardGroup({
   const [expanded, setExpanded] = useState(isFacilitatorMode)
   const { cards: allCards } = useBoardCards()
   const columnMap = useColumnMap()
-  const dispatch = useBoardCardsDispatch()
   const { settings } = useBoardSettings()
   const { userPermissions } = useBoardPermissions()
   const { openModal } = useModals()
   const boardId = useBoardId()
   const { publish } = useChannel(boardId)
   const setDiscussed = useSetDiscussed()
+  const { renameGroup } = useGroupActions()
   const { openGroupSidebar } = useCommentsSidebarActions()
   const canUpvote = userPermissions['upvoting.restricted.canUpvote']
   const isDragEnabled =
@@ -179,25 +178,11 @@ export function CardGroup({
     openGroupSidebar(group.id, boardId)
   }, [group.id, boardId, openGroupSidebar])
 
-  const handleEditGroup = useCallback(() => {
+  const handleEditGroup = () =>
     openModal('EditCardGroupModal', {
       currentLabel: group.label,
-      onSubmit: async (label: string) => {
-        await editCardGroup({ cardGroupId: group.id, label })
-        dispatch({
-          type: BoardCardsMessageType.UPDATE_CARD_GROUP,
-          groupId: group.id,
-          patch: { label },
-        })
-        publish({
-          data: {
-            type: BoardCardsMessageType.UPDATE_CARD_GROUP,
-            payload: { groupId: group.id, patch: { label } },
-          },
-        })
-      },
+      onSubmit: label => renameGroup(group.id, label),
     })
-  }, [dispatch, group.id, group.label, openModal, publish])
 
   return (
     <summary
