@@ -64,14 +64,12 @@ export function BoardControls() {
     guidedActive,
     guidedPhase,
     chosenFacilitatorId,
-    hasUsedAllVotes,
   } = useBoardControlsState(s => ({
     isFacilitatorMode: s.boardControls.facilitatorMode.isActive,
     votingState: s.boardControls.voting.state,
     guidedActive: !!s.boardControls.guided?.isActive,
     guidedPhase: s.boardControls.guided?.phase,
     chosenFacilitatorId: s.boardControls.chosenFacilitatorId,
-    hasUsedAllVotes: s.votes.length === s.boardControls.voting.limit,
   }))
   const toggleFacilitatorMode = useBoardControlsActions(
     a => a.toggleFacilitatorMode,
@@ -237,9 +235,7 @@ export function BoardControls() {
         </Popover>
         {isVotingOpen && <VotingProgressBar />}
       </div>
-      {showVotesRemaining && isVotingOpen && (
-        <IAmDoneButton showBounceAnimation={hasUsedAllVotes} />
-      )}
+      {showVotesRemaining && isVotingOpen && <IAmDoneButton />}
     </div>
   )
 }

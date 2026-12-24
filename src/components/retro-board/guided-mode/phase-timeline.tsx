@@ -11,8 +11,8 @@ import {
 import { GUIDED_PHASE_LABELS } from './constants'
 import { Info } from '@/components/common'
 import { CountPill } from '@/components/retro-board/count-pill'
-import { formatVoteCount } from '@/components/retro-board/utils'
 import { GUIDED_PHASE_ORDER, GuidedPhase } from '@/enums'
+import { formatVoteCount } from '@/utils/format-vote-count'
 
 const PHASE_META: Record<GuidedPhase, { Icon: LucideIcon; hint: string }> = {
   [GuidedPhase.REFLECT]: {
@@ -25,7 +25,7 @@ const PHASE_META: Record<GuidedPhase, { Icon: LucideIcon; hint: string }> = {
   },
   [GuidedPhase.VOTE]: {
     Icon: Vote,
-    hint: 'Vote for the topics worth discussing, then hit the “Cast My Votes” button.',
+    hint: 'Vote for the topics worth discussing, then press “Cast” at the top. Picks only count once they are cast.',
   },
   [GuidedPhase.DISCUSS]: {
     Icon: MessagesSquare,

@@ -43,7 +43,7 @@ export function GuidedControls() {
       votingLimit: s.boardControls.voting.limit,
       votingMode: s.boardControls.voting.mode,
     }))
-  const endGuidedRetro = useBoardControlsActions(a => a.endGuidedRetro)
+  const endRetro = useBoardControlsActions(a => a.endRetro)
   const transition = useGuidedPhaseTransition()
   const { voted, votingMembers } = useVotingProgress()
   const { openModal } = useModals()
@@ -55,7 +55,8 @@ export function GuidedControls() {
   const nextLabel = GUIDED_PHASE_LABELS[nextPhase]
   // A chosen facilitator can advance the phases alongside Facilitator-role
   // users (additive, so the session can't stall if that person drops off).
-  // Ending the session stays with the Facilitator role.
+  // This End stays with the Facilitator role; anyone can end the retro from the
+  // last screen of Discuss.
   const isChosenFacilitator =
     !!chosenFacilitatorId && chosenFacilitatorId === userId
   const showNext = !isLast && (user.hasFacilitator || isChosenFacilitator)
@@ -84,7 +85,7 @@ export function GuidedControls() {
     if (phase === GuidedPhase.VOTE && voted < votingMembers) {
       openModal('ConfirmModal', {
         title: 'Not everyone has voted',
-        message: `Only ${voted} of ${votingMembers} have submitted their votes. Move on to Discuss anyway?`,
+        message: `Only ${voted} of ${votingMembers} have submitted their votes. Picks that haven't been cast won't count. Move on to Discuss anyway?`,
         confirmButtonText: 'Yes, continue',
         cancelButtonText: 'Keep voting',
         color: 'danger',
@@ -107,7 +108,7 @@ export function GuidedControls() {
       confirmButtonText: 'End session',
       cancelButtonText: 'Stay in guided mode',
       color: 'danger',
-      onConfirm: endGuidedRetro,
+      onConfirm: endRetro,
     })
   }
 

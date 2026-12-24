@@ -218,7 +218,7 @@ export async function resetBoardSettings(settingsId: string, ownerId: string) {
         aiCardGroupNamingEnabled: false,
         isFacilitatorModeEnabled: false,
         isFacilitateSessionEnabled: true,
-        isGuidedModeEnabled: false,
+        isGuidedModeEnabled: true,
         isAiSummaryEnabled: false,
       },
     })

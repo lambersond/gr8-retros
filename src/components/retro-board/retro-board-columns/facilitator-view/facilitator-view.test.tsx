@@ -9,6 +9,7 @@ import type { Board, Card } from '@/types'
 
 const mockPublish = jest.fn(async () => {})
 const mockUpdateBoardControls = jest.fn()
+const mockEndRetro = jest.fn()
 let mockFacilitatorMode: { skippedIds: string[]; returnedId?: string }
 
 jest.mock('ably/react', () => ({
@@ -19,6 +20,7 @@ jest.mock('@/utils/telemetry', () => ({ reportIssue: jest.fn() }))
 jest.mock('@/providers/retro-board/columns', () => ({}))
 
 jest.mock('@/providers/retro-board/controls', () => ({
+  isSessionLead: () => true,
   useBoardControlsState: (selector: (s: unknown) => unknown) =>
     selector({
       boardControls: { facilitatorMode: mockFacilitatorMode },
@@ -26,7 +28,7 @@ jest.mock('@/providers/retro-board/controls', () => ({
   useBoardControlsActions: (selector: (a: unknown) => unknown) =>
     selector({
       updateBoardControls: mockUpdateBoardControls,
-      endFacilitation: jest.fn(),
+      endRetro: mockEndRetro,
     }),
 }))
 
@@ -45,6 +47,7 @@ jest.mock('@/providers/comments-sidebar', () => ({
 }))
 jest.mock('@/providers/retro-board/board-settings', () => ({
   useBoardMembers: () => [],
+  useBoardPermissions: () => ({ user: { hasFacilitator: true } }),
 }))
 jest.mock('@/components/column-badge', () => ({ useColumnMap: () => ({}) }))
 jest.mock('@/server/card-group/card-group-service', () => ({}))
@@ -289,16 +292,18 @@ describe('components/retro-board/retro-board-columns/facilitator-view', () => {
     expect(globalThis.fetch).not.toHaveBeenCalled()
   })
 
-  it('goes back from the end of the discussion', async () => {
+  it('says what was not discussed at the end, and goes back or ends there', async () => {
     mockFacilitatorMode = { skippedIds: ['card-Deploys', 'group-tests'] }
     const { user } = useUser(<View />)
 
     await user.click(button('Mark Discussed'))
     await waitFor(() =>
       expect(
-        screen.getByText('All cards have been discussed'),
+        screen.getByText('2 not discussed: 2 skipped'),
       ).toBeInTheDocument(),
     )
+    await user.click(button('End Retro'))
+    expect(mockEndRetro).toHaveBeenCalledTimes(1)
     await user.click(button('Back'))
 
     expect(screen.getByText(/Now: Demos/)).toBeInTheDocument()

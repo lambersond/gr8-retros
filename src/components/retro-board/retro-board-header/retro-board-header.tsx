@@ -10,6 +10,7 @@ import {
 import { getVotesPerPerson } from '../utils'
 import { PhaseIndicators } from './phase-indicators'
 import { FacilitatorActions, RetroActions } from './retro-actions'
+import { UncountedVotesNotice } from './uncounted-votes-notice'
 import { ViewingMembers } from './viewing-members'
 import { BoardControls } from '@/components/board-controls'
 import { GuidedPhase } from '@/enums'
@@ -91,6 +92,7 @@ export function RetroBoardHeader({ id }: Readonly<{ id: string }>) {
           )}
         </div>
       </div>
+      <UncountedVotesNotice />
       {isGuided && <GuidedResetVotesButton />}
     </div>
   )

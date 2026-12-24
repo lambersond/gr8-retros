@@ -72,14 +72,15 @@ export default function GuidedMode() {
         when you create a board, and on your profile page.
       </p>
 
-      <h2>Enabling Guided Mode</h2>
+      <h2>Turning Guided Mode Off</h2>
       <p>
-        On a board with a paid plan, turn on <strong>Guided Mode</strong> from
-        the Board Settings sidebar. Like other feature toggles, it can be
-        enabled by an <BoardRoleBadge variant='simple' role={BoardRole.ADMIN} />{' '}
-        and above. Once enabled, any{' '}
-        <BoardRoleBadge variant='simple' role={BoardRole.FACILITATOR} /> can
-        start a guided session.
+        Guided Mode is on from the start, so any{' '}
+        <BoardRoleBadge variant='simple' role={BoardRole.FACILITATOR} /> and
+        above can start a guided session. On a board with a paid plan, an{' '}
+        <BoardRoleBadge variant='simple' role={BoardRole.ADMIN} /> and above can
+        turn <strong>Guided Mode</strong> off in the Board Settings sidebar,
+        which takes <strong>Start Guided Retro</strong> out of the Board
+        Controls panel.
       </p>
 
       <h2>Starting a Session</h2>
@@ -159,11 +160,14 @@ export default function GuidedMode() {
       </h3>
       <p>
         A fresh voting session opens so the team can prioritize what to discuss.
-        Cast your votes on cards, then click <strong>Cast My Votes</strong> to
-        submit your ballot. A progress indicator shows how many participants
-        have submitted, and whoever can move the session on also sees the exact
-        count (for example <strong>3/8</strong>) beside the vote icon in the
-        board controls. Changed your mind? Use{' '}
+        Click a card to pick it. It shows <strong>Picked</strong> until you
+        press the green <strong>Cast</strong> button at the top, which says how
+        many of your votes you have picked, and <strong>Voted</strong> after
+        that. Picks you haven&rsquo;t cast don&rsquo;t count: if voting closes
+        first, a note in the header tells you so. A progress indicator shows how
+        many participants have submitted, and whoever can move the session on
+        also sees the exact count (for example <strong>3/8</strong>) beside the
+        vote icon in the board controls. Changed your mind? Use{' '}
         <Eraser size={16} className='inline-block align-text-bottom' />{' '}
         <strong>Reset my votes</strong> to clear your submission and vote again.
         If the facilitator tries to advance before everyone has voted, they are
@@ -205,8 +209,9 @@ export default function GuidedMode() {
       </h3>
       <p>
         The board switches to the focused facilitator view. Top-voted topics are
-        presented one at a time, with a stacked preview of what&rsquo;s next.
-        Work through each item, mark it discussed to advance to the next, use{' '}
+        presented one at a time, with a stacked preview of what&rsquo;s next. If
+        nobody voted, every topic is up for discussion, most upvoted first. Work
+        through each item, mark it discussed to advance to the next, use{' '}
         <strong>Back</strong> if you moved on too soon, and capture action items
         as you go. If a large group runs taller than the screen, scroll the
         discussion area to reach every card; the action buttons stay pinned at
@@ -221,7 +226,13 @@ export default function GuidedMode() {
         <strong>End</strong> button. A confirmation appears so no one leaves the
         flow by accident; confirming returns everyone to the standard board
         layout. Your cards, groups, and action items are all preserved &mdash;
-        only the guided flow ends.
+        only the guided flow ends, and the votes are cleared.
+      </p>
+      <p>
+        After the last topic, the Discuss screen says how many were not
+        discussed and whether they were skipped or got no votes. Anyone can end
+        the session from there with <strong>End Retro</strong>, or use{' '}
+        <strong>Back</strong> to return to the last topic.
       </p>
 
       <p className='text-sm text-text-secondary italic'>

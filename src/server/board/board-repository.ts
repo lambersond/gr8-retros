@@ -161,7 +161,7 @@ export async function updateBoardName(
 }
 
 export async function createBoard(data: CreateBoardProps) {
-  const { boardName, ownerId, isGuided = false } = data
+  const { boardName, ownerId } = data
   // The id is the raw board name. It must match the URL-decoded route param that
   // getOrCreateBoardById and the card routes use; pre-encoding it here makes a
   // name like "My Board" persist as "My%20Board" while the board page operates
@@ -174,7 +174,6 @@ export async function createBoard(data: CreateBoardProps) {
       settings: {
         create: {
           ownerId,
-          isGuidedModeEnabled: isGuided,
           members: {
             create: {
               userId: ownerId,

@@ -19,6 +19,11 @@ export function tallyVotes(submissions: VoteSubmissions) {
   return results
 }
 
+// Whether a closed vote's results include this user's votes.
+export function isInResults(results: Record<string, string[]>, userId: string) {
+  return Object.values(results).some(voterIds => voterIds.includes(userId))
+}
+
 // What a user has cast this round, or undefined while they haven't (an empty
 // submission still counts as cast).
 export function getVoteSubmission(

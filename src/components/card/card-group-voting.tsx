@@ -2,7 +2,9 @@
 
 import { useMemo } from 'react'
 import clsx from 'clsx'
-import { ArrowBigUp, Vote, X } from 'lucide-react'
+import { ArrowBigUp, X } from 'lucide-react'
+import { getVoteStatus } from './utils'
+import { VoteBadge } from './vote-badge'
 import { useBoardPermissions } from '@/providers/retro-board/board-settings'
 import { CardGroupState, useBoardCards } from '@/providers/retro-board/cards'
 import {
@@ -17,8 +19,9 @@ export interface CardGroupVotingProps {
 export function CardGroupVoting({ group }: Readonly<CardGroupVotingProps>) {
   const { cards: allCards } = useBoardCards()
   const { userPermissions } = useBoardPermissions()
-  const { votes, canVote } = useBoardControlsState(s => ({
-    votes: s.votes.filter(vote => vote === group.id),
+  const { voteCount, isCast, canVote } = useBoardControlsState(s => ({
+    voteCount: s.votes.filter(vote => vote === group.id).length,
+    isCast: s.hasVoted,
     canVote: s.canVote,
   }))
 
@@ -27,8 +30,8 @@ export function CardGroupVoting({ group }: Readonly<CardGroupVotingProps>) {
     removeMyVote: a.removeMyVote,
   }))
 
-  const timesVoted = votes.length
-  const hasVoted = timesVoted > 0
+  const voteStatus = getVoteStatus(voteCount, isCast)
+  const canClear = !!voteStatus && canVote
   const hasVotingPermissions = userPermissions['voting.restricted.canVote']
 
   const memberCards = useMemo(
@@ -57,16 +60,18 @@ export function CardGroupVoting({ group }: Readonly<CardGroupVotingProps>) {
       data-id={group.id}
       data-kind='group'
       tabIndex={0}
-      aria-label={hasVoted ? 'Group voted' : 'Vote for this group'}
+      aria-label={
+        voteStatus ? `Group ${voteStatus.toLowerCase()}` : 'Vote for this group'
+      }
       onClick={handleVotingClick}
       onKeyDown={e => e.key === 'Enter' && handleVotingClick()}
       className={clsx(
         'relative p-2 rounded flex flex-col gap-2 w-full transition-all select-none bg-page',
         {
           'border-border-dark shadow-primary/30 shadow-md ring-1.5 ring-primary/50':
-            hasVoted,
+            voteStatus,
           'border-border-light hover:shadow-md hover:border-primary':
-            !hasVoted && hasVotingPermissions,
+            !voteStatus && hasVotingPermissions,
           'cursor-pointer border rounded shadow': hasVotingPermissions,
           'cursor-not-allowed': !hasVotingPermissions,
         },
@@ -76,14 +81,7 @@ export function CardGroupVoting({ group }: Readonly<CardGroupVotingProps>) {
           '3px 3px 0 0 color-mix(in srgb, var(--color-card) 92%, black), 3px 3px 0 1px var(--color-border-light), 6px 6px 0 0 color-mix(in srgb, var(--color-card) 84%, black), 6px 6px 0 1px var(--color-border-light)',
       }}
     >
-      {hasVoted && (
-        <div className='absolute -top-2.5 -right-2.5 flex items-center gap-1 bg-primary text-text-primary text-xs font-semibold rounded-full px-2 py-0.5 shadow'>
-          Voted
-          {votes.map((voteId, index) => (
-            <Vote className='size-3.5' key={`${voteId}-${index}`} />
-          ))}
-        </div>
-      )}
+      {voteStatus && <VoteBadge status={voteStatus} count={voteCount} />}
 
       <div className='flex items-center gap-2 pointer-events-none'>
         <span className='text-sm font-semibold text-text-primary truncate'>
@@ -97,7 +95,7 @@ export function CardGroupVoting({ group }: Readonly<CardGroupVotingProps>) {
       <div
         className={clsx(
           {
-            'border-t': totalUpvotes > 0 || hasVoted,
+            'border-t': totalUpvotes > 0 || canClear,
           },
           'flex items-center justify-between pt-1 border-border-light',
         )}
@@ -108,7 +106,7 @@ export function CardGroupVoting({ group }: Readonly<CardGroupVotingProps>) {
             {totalUpvotes} {totalUpvotes === 1 ? 'upvote' : 'upvotes'}
           </span>
         )}
-        {hasVoted && (
+        {canClear && (
           <button
             onClick={handleRemoveVote}
             className='ml-auto text-xs text-danger hover:text-danger/80 transition-all font-semibold px-1.5 py-0.5 rounded bg-danger/10 hover:bg-danger/20 active:bg-danger/30 flex items-center gap-0.5 cursor-pointer'

@@ -57,7 +57,7 @@ export async function generateSessionSummary(
     `- ${stats.totalDiscussed} of ${stats.totalCards} cards discussed`,
     `- ${stats.totalComments} comments added`,
     `- ${stats.totalActionItems} action items (${stats.incompleteActionItems} still incomplete)`,
-    stats.hadVoting ? `- ${stats.totalVotes} total votes cast` : undefined,
+    stats.hadVoting ? `- ${stats.totalVotes} upvotes given` : undefined,
     mostUpvotedLine ? `- ${mostUpvotedLine}` : undefined,
   ]
     .filter(Boolean)
@@ -89,7 +89,7 @@ export async function generateSessionSummary(
 
 1. What was discussed — the main themes and topics that emerged across categories.
 2. Trends and patterns — recurring sentiments, areas with concentrated discussion, or imbalances across columns.
-3. Highlights — call out the most upvoted item and, if voting occurred, the most voted-on item. Mention any standout cards or groups the team rallied around.
+3. Highlights — call out the most upvoted item. Mention any standout cards or groups the team rallied around.
 4. Action items — briefly summarize what the team committed to and what remains incomplete.
 
 Write in flowing paragraphs, not bullet points. Use a professional but friendly tone. Do not repeat every card — synthesize and highlight what matters most.`,

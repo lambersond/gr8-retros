@@ -33,7 +33,6 @@ describe('components/modals/create-board-modal', () => {
     async isGuided => {
       await expect(create({ isGuided })).resolves.toEqual({
         boardName: 'Sprint 12',
-        isGuided,
       })
       expect(takeGuidedStartRequest('another-board')).toBe(false)
       expect(takeGuidedStartRequest('board-1')).toBe(isGuided)

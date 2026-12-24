@@ -1,9 +1,35 @@
-import { BoardCardsSortOptions } from '@/providers/retro-board/cards'
-import type { FacilitatorItem } from './types'
+import {
+  BoardCardsFilterOptions,
+  BoardCardsSortOptions,
+} from '@/providers/retro-board/cards/enums'
+import { filterCardsBy } from '@/providers/retro-board/cards/utils'
+import type { DiscussionSummary, FacilitatorItem } from './types'
+import type { CardGroupState } from '@/providers/retro-board/cards'
 import type { Card } from '@/types'
 
 export function getItemId(item: FacilitatorItem) {
   return `${item.kind}-${item.data.id}`
+}
+
+/**
+ * The board as things to discuss: a group counts as one, and always shows
+ * unless its cards are gone (clearing the board can leave it behind for a while).
+ */
+export function getItems(
+  cards: Record<string, Card>,
+  groups: Record<string, CardGroupState>,
+  filter = BoardCardsFilterOptions.ALL,
+): FacilitatorItem[] {
+  const standaloneCards = Object.values(cards).filter(card => !card.cardGroupId)
+  return [
+    ...filterCardsBy(standaloneCards, filter).map(card => ({
+      kind: 'card' as const,
+      data: card,
+    })),
+    ...Object.values(groups)
+      .filter(group => group.cardIds.some(id => cards[id]))
+      .map(group => ({ kind: 'group' as const, data: group })),
+  ]
 }
 
 /** The card itself, or a group's cards that are still on the board. */
@@ -140,4 +166,40 @@ export function sortItems(
     if (primary !== 0) return primary
     return aVals.oldestAt - bVals.oldestAt
   })
+}
+
+/**
+ * What to say once nothing is left in the queue. Whatever on the board (`items`)
+ * wasn't discussed was skipped, or was never in the queue: it got no votes, or
+ * the filter picked in this tab hides it.
+ */
+export function summarizeDiscussion(
+  items: FacilitatorItem[],
+  cards: Record<string, Card>,
+  skippedIds: string[],
+): DiscussionSummary {
+  if (items.length === 0) return { heading: 'There are no cards to discuss' }
+
+  const left = items.filter(item => !isItemDiscussed(item, cards))
+  if (left.length === 0) return { heading: 'Every card has been discussed' }
+
+  const notSkipped = left.filter(item => !skippedIds.includes(getItemId(item)))
+  const withoutVotes = notSkipped.filter(
+    item => getItemSortValues(item, cards).votes === 0,
+  )
+  const reasons = [
+    { count: left.length - notSkipped.length, label: 'skipped' },
+    { count: withoutVotes.length, label: 'without votes' },
+    {
+      count: notSkipped.length - withoutVotes.length,
+      label: 'hidden by your filter',
+    },
+  ]
+    .filter(({ count }) => count > 0)
+    .map(({ count, label }) => `${count} ${label}`)
+
+  return {
+    heading: "That's the end of the list",
+    detail: `${left.length} not discussed: ${reasons.join(', ')}`,
+  }
 }

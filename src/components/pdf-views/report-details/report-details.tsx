@@ -110,7 +110,7 @@ export function ReportDetailsDocument({
           </View>
           <View style={STYLES.statBox}>
             <Text style={STYLES.statValue}>{stats.totalVotes}</Text>
-            <Text style={STYLES.statLabel}>Votes</Text>
+            <Text style={STYLES.statLabel}>Upvotes</Text>
           </View>
           <View style={STYLES.statBox}>
             <Text style={STYLES.statValue}>{stats.totalComments}</Text>

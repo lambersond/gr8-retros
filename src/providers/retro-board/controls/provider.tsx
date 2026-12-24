@@ -18,6 +18,7 @@ import {
   clampVotingLimit,
   elapsedSeconds,
   getVoteSubmission,
+  isInResults,
   tallyVotes,
 } from './utils'
 import { GuidedPhase, VotingMode, VotingState } from '@/enums'
@@ -121,6 +122,7 @@ export function RetroBoardControlsProvider({
 
   const {
     votes,
+    uncountedPicks,
     hasVoted,
     canVote,
     isSubmitting: isSubmittingVotes,
@@ -135,6 +137,7 @@ export function RetroBoardControlsProvider({
     mode: boardControls.voting.mode,
     limit: boardControls.voting.limit,
     submitted: getVoteSubmission(voteSubmissions, userId),
+    isCounted: isInResults(boardControls.voting.results, userId),
     onSubmit: handleVoteSubmit,
   })
 
@@ -518,11 +521,10 @@ export function RetroBoardControlsProvider({
   // The chosen facilitator's "All votes are in" answer in a normal session:
   // close the vote and, when the board has Facilitator Mode, start discussing
   // in the same write. Chaining closeVoting() + toggleFacilitatorMode() races
-  // on compact() and trips the Ably rate limit (see handleEndFacilitation in
-  // facilitator-view.tsx); one write also means the closed vote never lands
-  // without facilitation, which would offer Start Discussions on top. Reads
-  // the board at call time and does nothing once the vote has been closed or
-  // a guided session (which owns voting) has started.
+  // on compact() and trips the Ably rate limit; one write also means the closed
+  // vote never lands without facilitation, which would offer Start Discussions
+  // on top. Reads the board at call time and does nothing once the vote has
+  // been closed or a guided session (which owns voting) has started.
   const closeVotingAndDiscuss = useCallback(() => {
     const {
       boardControls: latest,
@@ -544,17 +546,20 @@ export function RetroBoardControlsProvider({
     })
   }, [updateBoardControls])
 
-  // Ends a facilitated discussion and the vote it was discussing in one write
-  // (sequential resetVoting + toggleFacilitatorMode writes raced on stale
-  // reads), releasing the chosen facilitator.
-  const endFacilitation = useCallback(() => {
-    clearMyVotes()
+  // Ends the retro, guided or not, for everyone: the discussion, the vote it
+  // was about and the guided session, releasing the chosen facilitator. Reads
+  // the board at call time and does nothing once it has already been ended: an
+  // "End guided session?" left open must not wipe a vote started since.
+  const endRetro = useCallback(() => {
+    const { voting, guided, facilitatorMode } = latestRef.current.boardControls
+    if (!guided?.isActive && !facilitatorMode.isActive) return
     updateBoardControlsAndResetVotes({
-      voting: { ...boardControls.voting, state: VotingState.IDLE, results: {} },
+      guided: { isActive: false, phase: GuidedPhase.REFLECT },
+      voting: { ...voting, state: VotingState.IDLE, results: {} },
       facilitatorMode: { isActive: false, skippedIds: [] },
       chosenFacilitatorId: undefined,
     })
-  }, [boardControls.voting, clearMyVotes, updateBoardControlsAndResetVotes])
+  }, [updateBoardControlsAndResetVotes])
 
   // ---------------------------------------------------------------------------
   // Guided (Parabol-style) mode actions
@@ -562,10 +567,9 @@ export function RetroBoardControlsProvider({
   // Each phase transition writes the phase's full canonical snapshot in ONE
   // updateBoardControls call. Every call is a separate Ably `set` that re-reads
   // state via compact(); chaining openVoting()/closeVoting()/toggleFacilitatorMode()
-  // in a tick races on that stale read and trips the channel rate limit (see
-  // handleEndFacilitation in facilitator-view.tsx). Batching keeps Next/Back
-  // atomic and makes them symmetric, so entering a phase from either direction
-  // just re-applies that phase's snapshot.
+  // in a tick races on that stale read and trips the channel rate limit.
+  // Batching keeps Next/Back atomic and makes them symmetric, so entering a
+  // phase from either direction just re-applies that phase's snapshot.
   // ---------------------------------------------------------------------------
   const applyGuidedPhase = useCallback(
     (
@@ -640,15 +644,6 @@ export function RetroBoardControlsProvider({
     [applyGuidedPhase],
   )
 
-  const endGuidedRetro = useCallback(() => {
-    updateBoardControlsAndResetVotes({
-      guided: { isActive: false, phase: GuidedPhase.REFLECT },
-      voting: { ...boardControls.voting, state: VotingState.IDLE, results: {} },
-      facilitatorMode: { isActive: false, skippedIds: [] },
-      chosenFacilitatorId: undefined,
-    })
-  }, [boardControls.voting, updateBoardControlsAndResetVotes])
-
   // ---------------------------------------------------------------------------
   // Stores
   // ---------------------------------------------------------------------------
@@ -665,6 +660,7 @@ export function RetroBoardControlsProvider({
       dingRef,
       selectedTrackOption,
       votes,
+      uncountedPicks,
       voteSubmissions,
       hasVoted,
       canVote,
@@ -694,10 +690,9 @@ export function RetroBoardControlsProvider({
       setVotingLimit,
       toggleFacilitatorMode,
       closeVotingAndDiscuss,
-      endFacilitation,
+      endRetro,
       startGuidedRetro,
       setGuidedPhase,
-      endGuidedRetro,
     }),
   )
 
@@ -714,6 +709,7 @@ export function RetroBoardControlsProvider({
       dingRef,
       selectedTrackOption,
       votes,
+      uncountedPicks,
       voteSubmissions,
       hasVoted,
       canVote,
@@ -732,6 +728,7 @@ export function RetroBoardControlsProvider({
     dingRef,
     selectedTrackOption,
     votes,
+    uncountedPicks,
     voteSubmissions,
     hasVoted,
     canVote,
@@ -760,10 +757,9 @@ export function RetroBoardControlsProvider({
       setVotingLimit,
       toggleFacilitatorMode,
       closeVotingAndDiscuss,
-      endFacilitation,
+      endRetro,
       startGuidedRetro,
       setGuidedPhase,
-      endGuidedRetro,
     })
   }, [
     togglePlay,
@@ -785,10 +781,9 @@ export function RetroBoardControlsProvider({
     setVotingLimit,
     toggleFacilitatorMode,
     closeVotingAndDiscuss,
-    endFacilitation,
+    endRetro,
     startGuidedRetro,
     setGuidedPhase,
-    endGuidedRetro,
   ])
 
   // ---------------------------------------------------------------------------

@@ -146,15 +146,21 @@ export default function BoardControls() {
       <p>While voting is open:</p>
       <ul>
         <li>
-          Participants click cards to cast votes. A badge shows how many votes
-          they have placed on each card.
+          Participants click cards to pick them. A <strong>Picked</strong> badge
+          shows how many of their votes are on each card.
         </li>
         <li>
-          Votes can be removed before submitting by clicking the card again.
+          <strong>Clear</strong> takes your picks off a card again until you
+          have cast them.
         </li>
         <li>
-          Once all votes are placed, click <strong>Submit</strong> to lock in
-          the ballot.
+          Press the green <strong>Cast</strong> button at the top to submit your
+          votes. It says how many you have picked, and you don&rsquo;t have to
+          use them all. The badges then change to <strong>Voted</strong>.
+        </li>
+        <li>
+          Picks you haven&rsquo;t cast don&rsquo;t count. If voting closes
+          first, a note in the header tells you so.
         </li>
         <li>
           A progress bar in the controls shows how many participants have
@@ -245,7 +251,8 @@ export default function BoardControls() {
         </li>
         <li>
           Cards are shown in order, sorted by votes and filtered by any active
-          filters.
+          filters. After a vote where nobody voted, every card is shown, most
+          upvoted first.
         </li>
         <li>
           Since the columns are hidden, every card in a group is labeled with
@@ -302,7 +309,14 @@ export default function BoardControls() {
         </li>
       </ul>
       <p>
-        Click <strong>End Session</strong> to return to the normal board view.
+        Click <strong>End Session</strong> in the board controls to return to
+        the normal board view. The results of a closed vote stay, so you can
+        pick the discussion up again.
+      </p>
+      <p>
+        After the last card, the screen says how many were not discussed and
+        whether they were skipped or got no votes. <strong>End Retro</strong>{' '}
+        there also clears the votes.
       </p>
 
       <p className='text-sm text-text-secondary italic'>

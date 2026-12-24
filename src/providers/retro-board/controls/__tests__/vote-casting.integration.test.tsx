@@ -209,6 +209,25 @@ describe('voting through the board controls provider', () => {
     })
   })
 
+  it('tells someone whose cast arrived just after the count', async () => {
+    const { server, lead, ann, bob } = await boardWithOpenVote()
+    const annCasting = cast(ann, 'card-1')
+    await deliver(server)
+    await act(() => annCasting)
+
+    // The lead closes the vote before Bob's cast reaches them.
+    const bobCasting = cast(bob, 'card-1', 'card-2')
+    act(() => lead.actions.closeVoting())
+    await deliver(server)
+    await act(() => bobCasting)
+
+    expect(bob.state.boardControls.voting.results).toEqual({
+      'card-1': ['ann'],
+    })
+    expect(bob.state.uncountedPicks).toBe(2)
+    expect(ann.state.uncountedPicks).toBe(0)
+  })
+
   it('counts the votes cast from a tab still on the code from before the deploy', async () => {
     const { server, lead, ann } = await boardWithOpenVote()
 

@@ -5,10 +5,7 @@ import { PhaseChip } from './phase-chip'
 import { useChosenFacilitatorPrompts } from './use-chosen-facilitator-prompts'
 import { WaitingOnVoters } from '@/components/board-controls/voting'
 import { Tooltip } from '@/components/common'
-import {
-  formatVoteCount,
-  getVotesPerPerson,
-} from '@/components/retro-board/utils'
+import { getVotesPerPerson } from '@/components/retro-board/utils'
 import { VotingState } from '@/enums'
 import { useAuth } from '@/hooks/use-auth'
 import {
@@ -22,6 +19,7 @@ import {
   useBoardControlsActions,
   useBoardControlsState,
 } from '@/providers/retro-board/controls'
+import { formatVoteCount } from '@/utils/format-vote-count'
 
 export function PhaseIndicators() {
   const { user } = useAuth()
@@ -71,7 +69,7 @@ export function PhaseIndicators() {
       {isVotingActive && (
         <PhaseChip
           label='Voting is Active'
-          tooltip='Make sure to submit your vote when you are finished by pressing the Cast My Votes button'
+          tooltip='Press “Cast” at the top when you are finished. Picks only count once they are cast.'
           className='bg-primary/10 text-primary border-primary/30'
           count={{
             value: votesPerPerson,

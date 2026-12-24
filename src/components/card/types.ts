@@ -19,6 +19,15 @@ export interface CardProps {
 
 export type CardVotingProps = Pick<CardProps, 'id' | 'content' | 'upvotes'>
 
+/** Picked until the votes are cast, Voted once they are recorded. */
+export type VoteStatus = 'Picked' | 'Voted'
+
+export type VoteBadgeProps = {
+  status: VoteStatus
+  /** How many of the user's votes are on it. */
+  count: number
+}
+
 export type CardActionProps = {
   icon: React.ReactNode
   text: string

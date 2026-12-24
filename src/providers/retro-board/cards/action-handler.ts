@@ -161,12 +161,19 @@ export const boardCardActionHandlers: {
         newStateGroups[id] = { ...group, votes: votes.length }
       }
     }
+    // With no votes there is nothing to narrow the cards down to, so they all
+    // stay, in the order they had while voting was open.
+    const hasVotes = Object.keys(action.votingResults).length > 0
     return {
       ...state,
       cards: newStateCards,
       groups: newStateGroups,
-      filter: BoardCardsFilterOptions.WITH_VOTES,
-      sort: BoardCardsSortOptions.BY_VOTES,
+      filter: hasVotes
+        ? BoardCardsFilterOptions.WITH_VOTES
+        : BoardCardsFilterOptions.ALL,
+      sort: hasVotes
+        ? BoardCardsSortOptions.BY_VOTES
+        : BoardCardsSortOptions.BY_UPVOTES,
     }
   },
   [BoardCardsInternalActionType.RESET_VOTING_RESULTS]: state => {
