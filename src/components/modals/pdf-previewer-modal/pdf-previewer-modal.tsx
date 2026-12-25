@@ -1,16 +1,29 @@
-import { Suspense } from 'react'
-import { Document, Page, Text } from '@react-pdf/renderer'
-import { PDFPreviewModalProps } from './types'
+import { lazy, Suspense } from 'react'
 import { CircularLoader, Modal } from '@/components/common'
-import { PDFPreviewer } from '@/components/pdf-previewer'
-import { ReportDetailsDocument } from '@/components/pdf-views'
 import { useModals } from '@/hooks/use-modals'
+import type { PDFPreviewModalProps } from './types'
+
+function ReportNotLoaded() {
+  return (
+    <p role='alert' className='p-4 text-center text-text-primary'>
+      The report could not be loaded. Reload the page and try again.
+    </p>
+  )
+}
+
+// What makes the PDF is by far the largest file in the app. When it can't be
+// fetched, only the report is missing and not the whole board.
+const PDFReport = lazy(() =>
+  import('./pdf-report').then(
+    report => ({ default: report.PDFReport }),
+    () => ({ default: ReportNotLoaded }),
+  ),
+)
 
 export function PDFPreviewerModal({
   open = true,
   title = 'PDF Preview',
-  type,
-  ...props
+  ...report
 }: Readonly<PDFPreviewModalProps>) {
   const { closeModal } = useModals()
 
@@ -20,27 +33,6 @@ export function PDFPreviewerModal({
 
   if (!open) {
     return
-  }
-
-  const getDocumentComponent = () => {
-    if (type === 'ReportDetails') {
-      return (
-        <ReportDetailsDocument
-          columns={props.columns}
-          stats={props.stats}
-          summary={props.summary}
-          sessionData={props.sessionData}
-        />
-      )
-    }
-
-    return (
-      <Document>
-        <Page>
-          <Text>Unknown</Text>
-        </Page>
-      </Document>
-    )
   }
 
   return (
@@ -54,9 +46,7 @@ export function PDFPreviewerModal({
       <Suspense
         fallback={<CircularLoader label='Loading Preview' fullscreen />}
       >
-        <PDFPreviewer width='100%' height='100%'>
-          {getDocumentComponent()}
-        </PDFPreviewer>
+        <PDFReport {...report} />
       </Suspense>
     </Modal>
   )

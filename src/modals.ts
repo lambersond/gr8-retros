@@ -1,84 +1,85 @@
-import { lazy } from 'react'
+import { preloadable } from './utils/preloadable'
 
+// Each from its own folder, so that opening one doesn't fetch the others.
 export const MODALS = {
-  ConfirmModal: lazy(() =>
-    import('./components/modals').then(module => ({
-      default: module.ConfirmModal,
-    })),
+  ConfirmModal: preloadable(() =>
+    import('./components/modals/confirm-modal').then(
+      modal => modal.ConfirmModal,
+    ),
   ),
-  GoodRetroModal: lazy(() =>
-    import('./components/modals').then(module => ({
-      default: module.GoodRetroModal,
-    })),
+  GoodRetroModal: preloadable(() =>
+    import('./components/modals/good-retro-modal').then(
+      modal => modal.GoodRetroModal,
+    ),
   ),
-  CreateBoardModal: lazy(() =>
-    import('./components/modals').then(module => ({
-      default: module.CreateBoardModal,
-    })),
+  CreateBoardModal: preloadable(() =>
+    import('./components/modals/create-board-modal').then(
+      modal => modal.CreateBoardModal,
+    ),
   ),
-  CreateCardGroupModal: lazy(() =>
-    import('./components/modals').then(module => ({
-      default: module.CreateCardGroupModal,
-    })),
+  CreateCardGroupModal: preloadable(() =>
+    import('./components/modals/create-card-group-modal').then(
+      modal => modal.CreateCardGroupModal,
+    ),
   ),
-  GroupUpvoteModal: lazy(() =>
-    import('./components/modals').then(module => ({
-      default: module.GroupUpvoteModal,
-    })),
+  GroupUpvoteModal: preloadable(() =>
+    import('./components/modals/group-upvote-modal').then(
+      modal => modal.GroupUpvoteModal,
+    ),
   ),
-  DiceColorPickerModal: lazy(() =>
-    import('./components/modals').then(module => ({
-      default: module.DiceColorPickerModal,
-    })),
+  DiceColorPickerModal: preloadable(() =>
+    import('./components/modals/dice-color-picker-modal').then(
+      modal => modal.DiceColorPickerModal,
+    ),
   ),
-  CustomizeBoardColumnsModal: lazy(() =>
-    import('./components/modals').then(module => ({
-      default: module.CustomizeBoardColumnsModal,
-    })),
+  CustomizeBoardColumnsModal: preloadable(() =>
+    import('./components/modals/customize-board-columns-modal').then(
+      modal => modal.CustomizeBoardColumnsModal,
+    ),
   ),
-  ChooseFacilitatorModal: lazy(() =>
-    import('./components/modals').then(module => ({
-      default: module.ChooseFacilitatorModal,
-    })),
+  ChooseFacilitatorModal: preloadable(() =>
+    import('./components/modals/choose-facilitator-modal').then(
+      modal => modal.ChooseFacilitatorModal,
+    ),
   ),
-  EditCardGroupModal: lazy(() =>
-    import('./components/modals').then(module => ({
-      default: module.EditCardGroupModal,
-    })),
+  EditCardGroupModal: preloadable(() =>
+    import('./components/modals/edit-card-group-modal').then(
+      modal => modal.EditCardGroupModal,
+    ),
   ),
-  ManageUsersModal: lazy(() =>
-    import('./components/modals').then(module => ({
-      default: module.ManageUsersModal,
-    })),
+  ManageUsersModal: preloadable(() =>
+    import('./components/modals/manage-users-modal').then(
+      modal => modal.ManageUsersModal,
+    ),
   ),
-  UpsertContentModal: lazy(() =>
-    import('./components/modals').then(module => ({
-      default: module.UpsertContentModal,
-    })),
+  UpsertContentModal: preloadable(() =>
+    import('./components/modals/upsert-content-modal').then(
+      modal => modal.UpsertContentModal,
+    ),
   ),
-  UpsertActionItemModal: lazy(() =>
-    import('./components/modals').then(module => ({
-      default: module.UpsertActionItemModal,
-    })),
+  UpsertActionItemModal: preloadable(() =>
+    import('./components/modals/upsert-action-item-modal').then(
+      modal => modal.UpsertActionItemModal,
+    ),
   ),
-  PDFPreviewerModal: lazy(() =>
-    import('./components/modals').then(module => ({
-      default: module.PDFPreviewerModal,
-    })),
+  PDFPreviewerModal: preloadable(() =>
+    import('./components/modals/pdf-previewer-modal').then(
+      modal => modal.PDFPreviewerModal,
+    ),
   ),
-  SignInModal: lazy(() =>
-    import('./components/modals').then(module => ({
-      default: module.SignInModal,
-    })),
+  SignInModal: preloadable(() =>
+    import('./components/modals/sign-in-modal').then(
+      modal => modal.SignInModal,
+    ),
   ),
-  TransferBoardModal: lazy(() =>
-    import('./components/modals').then(module => ({
-      default: module.TransferBoardModal,
-    })),
+  TransferBoardModal: preloadable(() =>
+    import('./components/modals/transfer-board-modal').then(
+      modal => modal.TransferBoardModal,
+    ),
   ),
-  StartGuidedVoteModal: lazy(() =>
-    import('./components/modals').then(module => ({
-      default: module.StartGuidedVoteModal,
-    })),
+  StartGuidedVoteModal: preloadable(() =>
+    import('./components/modals/start-guided-vote-modal').then(
+      modal => modal.StartGuidedVoteModal,
+    ),
   ),
 }

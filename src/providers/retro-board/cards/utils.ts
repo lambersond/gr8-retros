@@ -1,4 +1,4 @@
-import { cloneDeep, mapValues } from 'lodash'
+import { mapValues } from 'lodash'
 import { BoardCardsFilterOptions, BoardCardsSortOptions } from './enums'
 import type { BoardCardsState } from './types'
 import type { Board, Card } from '@/types'
@@ -57,18 +57,16 @@ export function withPlaces<T extends Pick<Card, 'canvasX' | 'canvasY'>>(
   return moved
 }
 
+/** Leaves every other card as it was, so that only this one is drawn again. */
 export function updateCard(
   state: BoardCardsState,
   cardId: string,
   updater: (card: Card) => Card,
 ) {
-  const newState = cloneDeep(state)
+  const card = state.cards[cardId]
+  if (!card) return state
 
-  if (newState.cards[cardId]) {
-    const updatedCard = updater(newState.cards[cardId])
-    newState.cards[cardId] = updatedCard
-  }
-  return newState
+  return { ...state, cards: { ...state.cards, [cardId]: updater(card) } }
 }
 
 /** What was read again after being offline can already have what is added. */

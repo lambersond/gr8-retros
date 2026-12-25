@@ -11,9 +11,11 @@ import {
   autoUpdate,
   FloatingPortal,
 } from '@floating-ui/react'
-import { EmojiStyle, Theme, type EmojiClickData } from 'emoji-picker-react'
 import dynamic from 'next/dynamic'
+import type { EmojiClickData, EmojiStyle, Theme } from 'emoji-picker-react'
 
+// Only types may be imported from it above: a value, even one of its enums,
+// brings the whole picker along with every form.
 const EmojiPicker = dynamic(() => import('emoji-picker-react'), { ssr: false })
 
 type Props = {
@@ -71,8 +73,8 @@ export function EmojiPickerButton({
             {...getFloatingProps()}
           >
             <EmojiPicker
-              theme={Theme.AUTO}
-              emojiStyle={EmojiStyle.NATIVE}
+              theme={'auto' as Theme}
+              emojiStyle={'native' as EmojiStyle}
               height={350}
               width={300}
               searchDisabled={false}

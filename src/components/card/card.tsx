@@ -1,5 +1,6 @@
 'use client'
 
+import { memo } from 'react'
 import { CardDefault } from './card-default'
 import { CardHidden } from './card-hidden'
 import { CardVoting } from './card-voting'
@@ -7,7 +8,8 @@ import { GuidedPhase, VotingState } from '@/enums'
 import { useBoardControlsState } from '@/providers/retro-board/controls'
 import type { CardProps } from './types'
 
-export function Card(props: Readonly<CardProps>) {
+/** Only drawn again when something about this card, or the vote, changes. */
+export const Card = memo(function Card(props: Readonly<CardProps>) {
   const { votingState, votingResults, guidedReflect } = useBoardControlsState(
     s => ({
       votingState: s.boardControls.voting.state,
@@ -39,4 +41,4 @@ export function Card(props: Readonly<CardProps>) {
   }
 
   return <CardDefault {...props} votes={votingResults[props.id]?.length} />
-}
+})

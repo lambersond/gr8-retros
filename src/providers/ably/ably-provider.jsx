@@ -25,6 +25,9 @@ function createClient() {
   return new Ably.Realtime({
     authUrl: `${process.env.NEXT_PUBLIC_SITE_URL}/api/ably/token`,
     plugins: { LiveObjects },
+    // Pages are drawn on the server too, where nothing would ever use or close
+    // the connection.
+    autoConnect: globalThis.window !== undefined,
     ...(recoveryKey ? { recover: recoveryKey } : {}),
   })
 }
