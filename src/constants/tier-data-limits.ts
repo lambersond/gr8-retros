@@ -11,6 +11,8 @@ export const MAX_BOARDS_PER_SUBSCRIPTION = {
 export const FREE_GUIDED_RETROS = 3
 /** How long starting again on the same board stays free. */
 export const GUIDED_RETRO_RESTART_HOURS = 24
+/** After this, one is taken to be over. */
+export const GUIDED_RETRO_MAX_DAYS = 7
 
 export const MAX_CARD_RETENTION: Record<PaymentTier, number> = {
   [PaymentTier.FREE]: 14,

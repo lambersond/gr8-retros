@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import Cookies from 'js-cookie'
 import { noop } from 'lodash'
 import {
@@ -8,55 +8,39 @@ import {
   signOut as nextAuthSignOut,
   useSession,
 } from 'next-auth/react'
-import { useFeatureFlags } from './use-feature-flags'
-import { COOKIE_KEY_LAST_ACCOUNT_ID, COOKIE_KEY_USER_NAME } from '@/constants'
+import { AuthEnabledContext, ServerGuestContext } from './auth-contexts'
+import { COOKIE_KEY_USER_NAME } from '@/constants'
 import { PaymentTier } from '@/enums'
 import {
   getOrCreateAnonymousId,
   getOrCreateAnonymousUser,
 } from '@/utils/anonymous-user'
 import { generateUsername } from '@/utils/username-generator'
-
-type AnonymousUser = { id: string; name: string }
+import type { AnonymousUser } from '@/types'
 
 export function useAuth() {
   const { data: session, status } = useSession()
-  const {
-    flags: { isAuthEnabled },
-  } = useFeatureFlags()
+  const isAuthEnabled = useContext(AuthEnabledContext)
+  const serverGuest = useContext(ServerGuestContext)
 
   const [anonymousUser, setAnonymousUser] = useState<AnonymousUser | undefined>(
     () => {
-      if (globalThis.window === undefined) return
+      if (globalThis.window === undefined) return serverGuest
       return getOrCreateAnonymousUser()
     },
   )
-  const [lastAccountId] = useState(() =>
-    Cookies.get(COOKIE_KEY_LAST_ACCOUNT_ID),
-  )
 
   useEffect(() => {
-    const authedId = session?.user?.id
     const authedName = session?.user?.name
-
-    if (authedId) {
-      if (Cookies.get(COOKIE_KEY_LAST_ACCOUNT_ID) !== authedId) {
-        Cookies.set(COOKIE_KEY_LAST_ACCOUNT_ID, authedId)
-      }
-      if (authedName && Cookies.get(COOKIE_KEY_USER_NAME) !== authedName) {
-        Cookies.set(COOKIE_KEY_USER_NAME, authedName)
-      }
-      return
+    if (authedName && Cookies.get(COOKIE_KEY_USER_NAME) !== authedName) {
+      Cookies.set(COOKIE_KEY_USER_NAME, authedName)
     }
-
-    if (status === 'unauthenticated') Cookies.remove(COOKIE_KEY_LAST_ACCOUNT_ID)
-  }, [session?.user?.id, session?.user?.name, status])
+  }, [session?.user?.name])
 
   const signOut = useCallback(async () => {
     if (globalThis.window !== undefined) {
       const newName = generateUsername()
       Cookies.set(COOKIE_KEY_USER_NAME, newName)
-      Cookies.remove(COOKIE_KEY_LAST_ACCOUNT_ID)
       setAnonymousUser({ id: getOrCreateAnonymousId(), name: newName })
     }
 
@@ -65,19 +49,13 @@ export function useAuth() {
 
   const effective = useMemo(() => {
     const isAuthenticated = status === 'authenticated' && !!session?.user?.id
-
-    // While the session loads, a returning user keeps the id they are about to
-    // get, so their own cards and controls don't flash as someone else's.
-    const pendingId = status === 'loading' ? lastAccountId : undefined
-    const id = isAuthenticated
-      ? session.user.id
-      : (pendingId ?? anonymousUser?.id ?? '')
+    const id = isAuthenticated ? session.user.id : (anonymousUser?.id ?? '')
     const name =
       (isAuthenticated ? session.user.name : anonymousUser?.name) ??
       'Anonymous User'
 
     return { isAuthenticated, id, name }
-  }, [anonymousUser?.id, anonymousUser?.name, lastAccountId, session, status])
+  }, [anonymousUser?.id, anonymousUser?.name, session, status])
 
   const user = useMemo(() => {
     return {

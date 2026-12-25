@@ -1,11 +1,10 @@
 import clsx from 'clsx'
 import { Info, Plus } from 'lucide-react'
-import { useTheme } from 'next-themes'
 import { IconButton, Tooltip } from '../../../common'
 import { GroupingProblemMessage } from '../../grouping-problem-message'
 import { useColumn } from '../../hooks/use-column'
 import { useColumnDragDrop } from '../../hooks/use-column-drag-drop'
-import { getTitleStyles, getWrapperStyles } from './utils'
+import { getColumnColors } from '../utils'
 import {
   Card,
   CardGroup,
@@ -22,40 +21,36 @@ export function Column({ type, columnConfig }: Readonly<ColumnProps>) {
     columnConfig?.tagline ?? 'Add Card Content',
     columnConfig?.placeholder ?? 'Enter card content...',
   )
-  const { resolvedTheme } = useTheme()
-  const isDark = resolvedTheme === 'dark'
-  const activeStyle = columnConfig
-  const colors = isDark ? activeStyle.dark : activeStyle.light
-  const label = [activeStyle.emoji, activeStyle.label].filter(Boolean).join(' ')
+  const label = [columnConfig.emoji, columnConfig.label]
+    .filter(Boolean)
+    .join(' ')
 
-  const { isVoteOpen, isVotingIdle, votingResults, guidedReflect } =
-    useBoardControlsState(s => ({
-      isVoteOpen: s.boardControls.voting.state === VotingState.OPEN,
-      isVotingIdle: s.boardControls.voting.state === VotingState.IDLE,
-      votingResults: s.boardControls.voting.results,
-      guidedReflect:
-        !!s.boardControls.guided?.isActive &&
-        s.boardControls.guided.phase === GuidedPhase.REFLECT,
-    }))
+  const {
+    isVoteOpen,
+    isVotingIdle,
+    votingResults,
+    guidedReflect,
+    mayBeReflecting,
+  } = useBoardControlsState(s => ({
+    isVoteOpen: s.boardControls.voting.state === VotingState.OPEN,
+    isVotingIdle: s.boardControls.voting.state === VotingState.IDLE,
+    votingResults: s.boardControls.voting.results,
+    guidedReflect:
+      !!s.boardControls.guided?.isActive &&
+      s.boardControls.guided.phase === GuidedPhase.REFLECT,
+    mayBeReflecting: s.mayBeReflecting,
+  }))
 
   // In the guided Reflect phase, only the current user's own cards are shown
   // (at the top); everyone else's are collapsed into a single hidden stack.
+  const isOthersCard = (item: (typeof items)[number]) =>
+    item.kind === 'card' && item.data.creatorId !== user.id
   const ownItems = guidedReflect
-    ? items.filter(
-        item => item.kind === 'group' || item.data.creatorId === user?.id,
-      )
+    ? items.filter(item => !isOthersCard(item))
     : items
   const hiddenReflectionCount = guidedReflect
     ? items.length - ownItems.length
     : 0
-
-  // The hidden-reflections stack gets an animated color ring in this column's
-  // palette (see .reflect-ring in globals.css).
-  const ringStyle = {
-    ['--reflect-c1']: colors.border,
-    ['--reflect-c2']: colors.titleBg,
-    ['--reflect-c3']: colors.titleText,
-  } as React.CSSProperties
 
   const {
     dropState,
@@ -72,18 +67,15 @@ export function Column({ type, columnConfig }: Readonly<ColumnProps>) {
   return (
     <summary
       className={clsx(
-        'flex flex-col min-h-0 h-full rounded-lg border-2 relative',
+        'column-colors flex flex-col min-h-0 h-full rounded-lg border-2 border-(--column-border) bg-(--column-bg) relative',
         isOverInsert && 'ring-2 ring-primary',
       )}
-      style={getWrapperStyles(colors)}
+      style={getColumnColors(columnConfig)}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
-      <p
-        className='text-xl tracking-tight font-semibold w-full text-left wrap-anywhere p-3 pr-10 rounded-t-md'
-        style={getTitleStyles(colors)}
-      >
+      <p className='text-xl tracking-tight font-semibold w-full text-left wrap-anywhere p-3 pr-10 rounded-t-md bg-(--column-title-bg) text-(--column-title-text)'>
         {label}
       </p>
       <div className='absolute top-1 right-1'>
@@ -117,7 +109,10 @@ export function Column({ type, columnConfig }: Readonly<ColumnProps>) {
         {isOverInsert && dropState.index === 0 && <InsertionLine />}
 
         {ownItems.map((item, i: number) => (
-          <div key={`${item.kind}-${item.data.id}`}>
+          <div
+            key={`${item.kind}-${item.data.id}`}
+            className={clsx(mayBeReflecting && isOthersCard(item) && 'veiled')}
+          >
             {item.kind === 'card' && (
               <Card
                 canEdit={item.data.creatorId === user?.id}
@@ -157,10 +152,7 @@ export function Column({ type, columnConfig }: Readonly<ColumnProps>) {
           </div>
         ))}
         {hiddenReflectionCount > 0 && (
-          <ReflectingStack
-            count={hiddenReflectionCount}
-            ringStyle={ringStyle}
-          />
+          <ReflectingStack count={hiddenReflectionCount} />
         )}
       </div>
     </summary>

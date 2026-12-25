@@ -2,6 +2,7 @@ import clsx from 'clsx'
 import { Square, SquareCheckBig } from 'lucide-react'
 import Link from 'next/link'
 import { IconButton, Tooltip } from '@/components/common'
+import { LinkSpinner } from '@/components/link-spinner'
 import type { ActionItemRowProps } from './types'
 
 export function ActionItemRow({
@@ -40,6 +41,7 @@ export function ActionItemRow({
             )}
           >
             {item.content}
+            <LinkSpinner className='absolute ml-2' />
           </Link>
         </Tooltip>
         {item.card?.content && (

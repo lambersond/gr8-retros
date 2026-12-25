@@ -3,7 +3,7 @@
 import { useCallback } from 'react'
 import { useChannel } from 'ably/react'
 import { AlertTriangle, Trash2 } from 'lucide-react'
-import { useTheme } from 'next-themes'
+import { getColumnColors } from '../utils'
 import { Card, CardGroup } from '@/components/card'
 import { IconButton } from '@/components/common'
 import { useAuth } from '@/hooks/use-auth'
@@ -27,14 +27,12 @@ const ORPHANED_COLORS = {
     border: '#f59e0b',
     titleBg: '#fde68a',
     titleText: '#92400e',
-    subtitleText: '#92400e',
   },
   dark: {
     bg: '#422006',
     border: '#b45309',
     titleBg: '#78350f',
     titleText: '#fde68a',
-    subtitleText: '#fcd34d',
   },
 }
 
@@ -48,9 +46,6 @@ export function OrphanedColumn({
   const dispatch = useBoardCardsDispatch()
   const { openModal } = useModals()
   const { user } = useAuth()
-  const { resolvedTheme } = useTheme()
-  const colors =
-    resolvedTheme === 'dark' ? ORPHANED_COLORS.dark : ORPHANED_COLORS.light
 
   const handleRemoveAll = useCallback(() => {
     const cardIds = items
@@ -105,16 +100,10 @@ export function OrphanedColumn({
 
   return (
     <div
-      className='flex flex-col min-h-0 h-full rounded-lg border-2 relative'
-      style={{
-        backgroundColor: colors.bg,
-        borderColor: colors.border,
-      }}
+      className='column-colors flex flex-col min-h-0 h-full rounded-lg border-2 border-(--column-border) bg-(--column-bg) relative'
+      style={getColumnColors(ORPHANED_COLORS)}
     >
-      <div
-        className='flex items-center justify-between p-3 rounded-t-md max-h-13'
-        style={{ backgroundColor: colors.titleBg, color: colors.titleText }}
-      >
+      <div className='flex items-center justify-between p-3 rounded-t-md max-h-13 bg-(--column-title-bg) text-(--column-title-text)'>
         <p className='text-xl tracking-tight font-semibold flex items-center gap-2'>
           <AlertTriangle className='size-5' />
           Orphaned Cards
@@ -127,10 +116,7 @@ export function OrphanedColumn({
           onClick={handleRemoveAll}
         />
       </div>
-      <p
-        className='px-3 pt-2 pb-1 text-xs'
-        style={{ color: colors.subtitleText }}
-      >
+      <p className='px-3 pt-2 pb-1 text-xs text-[#92400e] dark:text-[#fcd34d]'>
         These cards belong to columns that no longer exist. Drag them to a
         column or remove them.
       </p>

@@ -21,7 +21,7 @@ import {
   type PermissionKey,
   userHasPermission,
 } from '@/lib/roles'
-import type { BoardSettingsWithPermissions } from './types'
+import type { BoardSettingsWithPermissions, RolePermissions } from './types'
 import type { BoardRole } from '@/enums'
 import type { BoardSettings } from '@/types'
 
@@ -44,7 +44,7 @@ const getBaseSettings = (): BoardSettingsWithPermissions => {
   return baseSettings
 }
 
-export function getSettingsWithPermissions(
+function getSettingsWithPermissions(
   settings: BoardSettings,
   userRole: BoardRole,
 ) {
@@ -213,27 +213,13 @@ export function getSettingsWithPermissions(
   return baseSettings
 }
 
-export function getUserBoardPermissions(
+function getUserBoardPermissions(
   userRole: BoardRole,
-  settings?: BoardSettings,
+  settings: BoardSettings,
 ): BoardPermissions {
-  const staticPermissions = getStaticBoardPermissions(userRole)
-  if (settings) {
-    const dynamicPermissions = getDynamicBoardPermissions(userRole, settings)
-    return {
-      ...staticPermissions,
-      ...dynamicPermissions,
-    }
-  }
   return {
-    ...staticPermissions,
-    'music.restricted.canControl': false,
-    'timer.restricted.canControl': false,
-    'upvoting.restricted.canUpvote': false,
-    'actionItems.restricted.canManage': false,
-    'actionItems.restricted.canAdd': false,
-    'comments.restricted.canComment': false,
-    'voting.restricted.canVote': false,
+    ...getStaticBoardPermissions(userRole),
+    ...getDynamicBoardPermissions(userRole, settings),
   }
 }
 
@@ -340,7 +326,7 @@ function getDynamicBoardPermissions(
   } satisfies Record<DynamcicPermissionKey, boolean>
 }
 
-export function getUserLevels(userRole: BoardRole) {
+function getUserLevels(userRole: BoardRole) {
   return {
     hasOwner: hasMinimumRole('OWNER', userRole),
     hasAdmin: hasMinimumRole('ADMIN', userRole),
@@ -350,30 +336,19 @@ export function getUserLevels(userRole: BoardRole) {
   }
 }
 
-export function createInitialState({
-  boardName,
-  settings,
-}: {
-  boardName: string
-  settings: BoardSettings
-}) {
+/** For someone who is not on the member list, what a viewer may do. */
+export function getRolePermissions(
+  settings: BoardSettings,
+  userRole: BoardRole = 'VIEWER',
+): RolePermissions {
   return {
-    boardName,
-    settings: settings,
-    sidebarOpen: false,
-    userRole: 'VIEWER' as BoardRole,
     boardSettingsWithPermissions: getSettingsWithPermissions(
       settings,
-      'VIEWER',
+      userRole,
     ),
-    userPermissions: getUserBoardPermissions('VIEWER', settings),
-    user: {
-      hasOwner: false,
-      hasAdmin: false,
-      hasFacilitator: false,
-      hasMember: false,
-      hasViewer: false,
-    },
+    userRole,
+    userPermissions: getUserBoardPermissions(userRole, settings),
+    user: getUserLevels(userRole),
   }
 }
 

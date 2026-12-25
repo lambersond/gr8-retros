@@ -14,9 +14,11 @@ import type { Board } from '@/types'
 
 export function RetroBoardProviders({
   board,
+  mayBeGuided,
   children,
 }: Readonly<{
   board: Board
+  mayBeGuided: boolean
   children: React.ReactNode
 }>) {
   return (
@@ -25,7 +27,10 @@ export function RetroBoardProviders({
       boardName={board.name || board.id}
     >
       <ViewingMembersProvider channelName={board.id}>
-        <RetroBoardControlsProvider boardId={board.id}>
+        <RetroBoardControlsProvider
+          boardId={board.id}
+          mayBeGuided={mayBeGuided}
+        >
           <BoardColumnsProvider board={board}>
             <BoardCardsProvider board={board}>
               <SessionStatsProvider boardId={board.id}>

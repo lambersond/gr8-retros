@@ -321,7 +321,7 @@ model Comment {
 }
 
 /**
-  * A guided retro started on a board whose owner isn't on a paid plan.
+  * A guided retro started on a board.
 */
 model GuidedRetroStart {
   id         String   @id @default(cuid())
@@ -329,7 +329,7 @@ model GuidedRetroStart {
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   // Which of the person's free guided retros this used: 1, 2, 3. Unique, so two
   // starts at the same moment can't both take the same one, or an extra one.
-  // Null when their own plan covered it.
+  // Null when a paid plan covered it: their own or that of the board's owner.
   freeNumber Int?
 
   // Not a relation: it still counts once the board has been deleted.

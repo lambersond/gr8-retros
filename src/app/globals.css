@@ -107,9 +107,44 @@ summary::-webkit-details-marker {
   display: none;
 }
 
-/* Guided Reflect phase: an animated conic-gradient ring around each of the
-   author's own cards, spinning counter-clockwise (negative angle) using the
-   card's own column colors, fed in as --reflect-c1/2/3. */
+/* A column's colors for the theme that is on. Both sets are on the column
+   itself: see getColumnColors. */
+.column-colors {
+  --column-bg: var(--column-light-bg);
+  --column-border: var(--column-light-border);
+  --column-title-bg: var(--column-light-title-bg);
+  --column-title-text: var(--column-light-title-text);
+}
+
+.dark .column-colors {
+  --column-bg: var(--column-dark-bg);
+  --column-border: var(--column-dark-border);
+  --column-title-bg: var(--column-dark-title-bg);
+  --column-title-text: var(--column-dark-title-text);
+}
+
+/* Other people's cards, until the board knows whether they are to be hidden:
+   only their shapes. In case it can't connect they appear by themselves, but
+   not before a slow one had the time to. */
+.veiled {
+  border-radius: var(--radius-lg);
+  background: var(--color-card);
+}
+
+.veiled > * {
+  visibility: hidden;
+  animation: lift-veil 0s 30s forwards;
+}
+
+@keyframes lift-veil {
+  to {
+    visibility: visible;
+  }
+}
+
+/* Guided Reflect phase: an animated conic-gradient ring around the hidden
+   cards, spinning counter-clockwise (negative angle) in the colors of their
+   column. */
 @property --reflect-angle {
   syntax: "<angle>";
   inherits: false;
@@ -127,10 +162,10 @@ summary::-webkit-details-marker {
   border-radius: 0.65rem;
   background: conic-gradient(
     from var(--reflect-angle),
-    var(--reflect-c1, var(--color-primary)),
-    var(--reflect-c2, var(--color-secondary)),
-    var(--reflect-c3, var(--color-primary)),
-    var(--reflect-c1, var(--color-primary))
+    var(--column-border),
+    var(--column-title-bg),
+    var(--column-title-text),
+    var(--column-border)
   );
   animation: reflect-border-spin 4s linear infinite;
 }

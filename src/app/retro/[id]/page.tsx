@@ -1,15 +1,11 @@
-import { Suspense } from 'react'
-import { CircularLoader } from '@/components/common'
 import { RetroBoardContainer as RetroBoard } from '@/components/retro-board/retro-board-container'
 
+// No loading state: the board is ready before the page's scripts are, so a
+// loader would only come between them.
 export default async function RetroPage({
   params,
 }: Readonly<{ params: Promise<{ id: string }> }>) {
   const { id } = await params
 
-  return (
-    <Suspense fallback={<CircularLoader fullscreen />}>
-      <RetroBoard id={id} />
-    </Suspense>
-  )
+  return <RetroBoard id={id} />
 }

@@ -2,11 +2,6 @@ import {
   BoardSettingsInternalActionType,
   BoardSettingsMessageType,
 } from './enums'
-import {
-  getSettingsWithPermissions,
-  getUserBoardPermissions,
-  getUserLevels,
-} from './utils'
 import { BoardRole } from '@/enums'
 import type { BoardSettingsReducerAction, ActionHandler } from './types'
 
@@ -20,21 +15,6 @@ export const boardCardActionHandlers = {
     ...state,
     sidebarOpen: true,
   }),
-
-  [BoardSettingsInternalActionType.UPDATE_PERMISSIONS]: (state, action) => {
-    const { userRole = BoardRole.VIEWER } = action.payload
-    const boardSettingsWithPermissions = getSettingsWithPermissions(
-      state.settings,
-      userRole,
-    )
-    return {
-      ...state,
-      boardSettingsWithPermissions,
-      userRole,
-      userPermissions: getUserBoardPermissions(userRole, state.settings),
-      user: getUserLevels(userRole),
-    }
-  },
 
   [BoardSettingsMessageType.UPDATE_BOARD_SETTINGS]: (state, action) => {
     const { members, ...updatedSettings } = action.payload

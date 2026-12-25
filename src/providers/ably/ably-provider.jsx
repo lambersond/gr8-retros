@@ -13,9 +13,13 @@ import { getOrCreateAnonymousId } from '@/utils/anonymous-user'
 export const ABLY_RECONNECTED_EVENT = 'ably:reconnected'
 
 function createClient() {
+  // Pages are drawn on the server too, where nothing would ever use or close
+  // the connection, or stop the timer LiveObjects starts for each channel.
+  const isBrowser = globalThis.window !== undefined
+
   // The token request below names a guest's connection after this cookie, so it
   // has to exist first.
-  if (globalThis.window !== undefined) {
+  if (isBrowser) {
     getOrCreateAnonymousId()
     listenForLeaving()
   }
@@ -24,10 +28,8 @@ function createClient() {
 
   return new Ably.Realtime({
     authUrl: `${process.env.NEXT_PUBLIC_SITE_URL}/api/ably/token`,
-    plugins: { LiveObjects },
-    // Pages are drawn on the server too, where nothing would ever use or close
-    // the connection.
-    autoConnect: globalThis.window !== undefined,
+    plugins: isBrowser ? { LiveObjects } : {},
+    autoConnect: isBrowser,
     ...(recoveryKey ? { recover: recoveryKey } : {}),
   })
 }

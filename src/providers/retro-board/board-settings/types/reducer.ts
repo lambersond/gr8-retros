@@ -1,18 +1,12 @@
 import type { BoardSettingsInternalActionType } from '../enums'
 import type { BoardSettingsMessageData } from './channel-messages'
-import type { BoardSettingsState } from './provider'
-import type { BoardRole } from '@/enums'
-import type { MessageStructRequiredPayload } from '@/types'
+import type { BoardSettingsReducerState } from './provider'
 
 export type ActionHandler<
   A extends BoardSettingsReducerAction = BoardSettingsReducerAction,
-> = (state: BoardSettingsState, action: A) => BoardSettingsState
+> = (state: BoardSettingsReducerState, action: A) => BoardSettingsReducerState
 
 export type BoardSettingsReducerAction =
   | { type: BoardSettingsInternalActionType.OPEN_SIDEBAR }
   | { type: BoardSettingsInternalActionType.CLOSE_SIDEBAR }
-  | MessageStructRequiredPayload<
-      BoardSettingsInternalActionType.UPDATE_PERMISSIONS,
-      { userRole: BoardRole | undefined }
-    >
   | BoardSettingsMessageData
