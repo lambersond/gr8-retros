@@ -8,14 +8,15 @@ import { canOpenBoard } from '@/server/board-access/utils'
 import { boardAccessRequestService } from '@/server/board-access-request'
 import { canvasService } from '@/server/canvas'
 import { userService } from '@/server/user'
-import type { CreateBoardProps } from './types'
+import { isPaidTier } from '@/utils/payment-tier'
+import type { BoardWithAccess, CreateBoardProps } from './types'
 
 type OpenedBoard = NonNullable<
   Awaited<ReturnType<typeof repository.findBoardById>>
 >
 
 export async function getBoardById(id: string) {
-  return openBoard(id, await repository.getOrCreateBoardById(id))
+  return openBoard(await repository.getOrCreateBoardById(id))
 }
 
 /**
@@ -24,32 +25,56 @@ export async function getBoardById(id: string) {
  */
 export async function getOpenBoardAgain(id: string) {
   const board = await repository.findBoardById(id)
-  return board ? openBoard(id, board) : undefined
+  return board ? openBoard(board) : undefined
 }
 
-async function openBoard(id: string, board: OpenedBoard) {
+/** For the page where people add notes from their phone. Never makes a board. */
+export async function getBoardForNotes(id: string) {
   const userId = await getSessionUserIdOrCookie()
-  const boardTier = board.settings?.members.find(
-    member => member.role === 'OWNER',
-  )?.user.paymentTier
+  const board = await repository.findBoardForNotes(id, userId)
+  if (!board) return
 
-  if (board.settings && !canOpenBoard(board.settings, userId)) {
-    const requestStatus = await boardAccessRequestService.getUserRequestStatus(
-      userId,
-      board.settings.id,
-    )
+  const access = await findRefusal(board, userId)
+  if (access) return { access }
 
-    return {
-      authorized: false,
-      board: undefined,
-      access: {
-        settingsId: board.settings.id,
-        boardId: id,
-        boardName: board.name ?? id,
-        requestStatus,
-      },
-    }
+  const { isCanvas = false } = board.settings ?? {}
+  return {
+    board: {
+      id: board.id,
+      name: board.name ?? board.id,
+      isCanvas,
+      isLocked: isCanvas && !isPaidTier(getOwnerTier(board.settings)),
+    },
   }
+}
+
+const getOwnerTier = (settings: BoardWithAccess['settings']) =>
+  settings?.members.find(member => member.role === 'OWNER')?.user.paymentTier
+
+// What the screen that lets people ask for access needs, if they have none.
+async function findRefusal(
+  { id, name, settings }: BoardWithAccess,
+  userId: string,
+) {
+  if (!settings || canOpenBoard(settings, userId)) return
+
+  return {
+    settingsId: settings.id,
+    boardId: id,
+    boardName: name ?? id,
+    requestStatus: await boardAccessRequestService.getUserRequestStatus(
+      userId,
+      settings.id,
+    ),
+  }
+}
+
+async function openBoard(board: OpenedBoard) {
+  const userId = await getSessionUserIdOrCookie()
+  const boardTier = getOwnerTier(board.settings)
+
+  const access = await findRefusal(board, userId)
+  if (access) return { authorized: false, board: undefined, access }
 
   if (board.settings) (board.settings as any).boardTier = boardTier
 

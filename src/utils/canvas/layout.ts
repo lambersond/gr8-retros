@@ -14,10 +14,10 @@ import {
 } from './constants'
 import type {
   Box,
-  CanvasBoard,
   CanvasCard,
   CanvasLayout,
   CanvasOutline,
+  PlacedBoard,
   Places,
   Point,
   Rect,
@@ -111,7 +111,7 @@ function settle(boxes: Box[], fixed: Rect[]) {
   return settled
 }
 
-const groupSize = (cards: CanvasCard[]): Size => ({
+const groupSize = (cards: Pick<CanvasCard, 'content'>[]): Size => ({
   width: CARD_WIDTH + 2 * GROUP_PADDING,
   height:
     GROUP_HEADER +
@@ -134,7 +134,7 @@ export const cardsInGroup = <T extends CanvasOutline['cards'][number]>(
  * for the `fixed` areas that it keeps clear on this one.
  */
 export function layoutCanvas(
-  { cards, groups }: CanvasBoard,
+  { cards, groups }: PlacedBoard,
   fixed: Rect[] = [],
 ): CanvasLayout {
   const members = Object.fromEntries(

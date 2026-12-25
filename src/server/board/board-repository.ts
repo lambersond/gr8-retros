@@ -106,6 +106,33 @@ export async function findBoardById(rawId: string) {
   })
 }
 
+/** Without what is on it. `members` holds at most its owner and that user. */
+export async function findBoardForNotes(rawId: string, userId: string) {
+  return prisma.retroSession.findUnique({
+    where: { id: decodeBoardId(rawId) },
+    select: {
+      id: true,
+      name: true,
+      settings: {
+        select: {
+          id: true,
+          isPrivate: true,
+          privateOpenAccess: true,
+          ownerId: true,
+          isCanvas: true,
+          members: {
+            where: { OR: [{ role: 'OWNER' }, { userId }] },
+            select: {
+              role: true,
+              user: { select: { id: true, paymentTier: true } },
+            },
+          },
+        },
+      },
+    },
+  })
+}
+
 export async function deleteBoardsOlderThanDate(cutoffDate: Date) {
   return prisma.retroSession.deleteMany({
     where: {

@@ -8,6 +8,10 @@ describe('server/canvas/schemas', () => {
     expect(notesSchema.parse([note])).toEqual([
       { id: ID, content: 'Slow builds', x: 2, y: -10_000 },
     ])
+    // From a phone.
+    expect(notesSchema.parse([{ id: ID, content: 'x' }])).toEqual([
+      { id: ID, content: 'x' },
+    ])
     expect(placesSchema.parse({ a: { x: 0.4, y: 1e9 } })).toEqual({
       a: { x: 0, y: 10_000 },
     })
@@ -19,7 +23,7 @@ describe('server/canvas/schemas', () => {
     ['an id of its own making', [{ ...note, id: 'x' }]],
     ['an empty note', [{ ...note, content: '  ' }]],
     ['a note that is too long', [{ ...note, content: 'x'.repeat(256) }]],
-    ['a note without a place', [{ id: ID, content: 'x', x: 0 }]],
+    ['half a place', [{ id: ID, content: 'x', x: 0 }]],
   ])('refuses %s', (_, notes) => {
     expect(notesSchema.safeParse(notes).success).toBe(false)
   })

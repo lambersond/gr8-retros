@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { useOutbox } from './use-outbox'
+import { useOutbox } from '../hooks/use-outbox'
 import { useBoardId } from '@/hooks/use-board-id'
 import {
   BoardCardsMessageType,

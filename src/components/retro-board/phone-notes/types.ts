@@ -1,0 +1,19 @@
+export type NotesBoard = {
+  id: string
+  name: string
+  isCanvas: boolean
+  /** The canvas's owner has no plan any more. */
+  isLocked: boolean
+}
+
+export type MyNote = {
+  id: string
+  content: string
+  status: 'sending' | 'failed' | 'sent'
+}
+
+export type NoteFormProps = {
+  draft: string
+  onChange: (draft: string) => void
+  onSend: (notes: string[]) => void
+}

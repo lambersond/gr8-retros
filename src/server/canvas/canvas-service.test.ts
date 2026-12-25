@@ -12,6 +12,7 @@ import {
 import { BoardRole, PaymentTier } from '@/enums'
 import { publishMessageToChannel } from '@/lib/ably'
 import { ForbiddenError } from '@/lib/errors'
+import { LANE_WIDTH } from '@/utils/canvas/constants'
 
 jest.mock('@/lib/ably', () => ({ publishMessageToChannel: jest.fn() }))
 
@@ -123,6 +124,30 @@ describe('server/canvas/canvas-service', () => {
     expect(publishMessageToChannel).toHaveBeenCalledWith('board-1', [
       { data: { type: 'ADD_CARD', payload: { id: 'n' } } },
     ])
+  })
+
+  it('finds a free place for a note from a phone', async () => {
+    given({})
+    const there = { content: '', canvasX: 24, canvasY: 24 }
+    prismaMock.card.findMany.mockResolvedValueOnce([there] as never)
+
+    await addNotes({
+      boardId: 'board-1',
+      creatorId: 'me',
+      creatorName: 'Ann',
+      notes: [
+        { id: 'phone', content: 'Flaky tests' },
+        { id: 'laptop', content: 'Slow builds', x: 900, y: 0 },
+      ],
+    })
+
+    const [args] = prismaMock.card.createMany.mock.lastCall ?? []
+    expect(args).toMatchObject({
+      data: [
+        { id: 'phone', canvasX: 24 + LANE_WIDTH, canvasY: 24 },
+        { id: 'laptop', canvasX: 900, canvasY: 0 },
+      ],
+    })
   })
 
   it('makes a column of each group, without a plan too', async () => {

@@ -8,15 +8,20 @@ import { toPoint } from '@/utils/canvas/layout'
 
 const point = { x: z.number(), y: z.number() }
 
+const note = {
+  id: z.uuid(),
+  content: z.string().trim().min(1).max(MAX_NOTE_LENGTH),
+}
+
 export const notesSchema = z
   .array(
-    z
-      .object({
-        id: z.uuid(),
-        content: z.string().trim().min(1).max(MAX_NOTE_LENGTH),
-        ...point,
-      })
-      .transform(note => ({ ...note, ...toPoint(note) })),
+    z.union([
+      z
+        .object({ ...note, ...point })
+        .transform(placed => ({ ...placed, ...toPoint(placed) })),
+      // From a phone. Strict, as half a place is a mistake.
+      z.strictObject(note),
+    ]),
   )
   .min(1)
   .max(MAX_NOTES_PER_SAVE)

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { isComposing } from './is-composing'
+import { isComposing } from '../is-composing'
 import { useGroupName } from './use-group-name'
 import { SaveFailedMessage } from '@/components/save-failed-message'
 import { useGroupActions } from '@/providers/retro-board/cards'

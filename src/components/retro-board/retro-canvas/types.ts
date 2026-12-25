@@ -1,3 +1,4 @@
+import type { usePhonePanel } from './use-phone-panel'
 import type { ColumnInfo } from '@/components/column-badge'
 import type { GroupingProblem } from '@/providers/retro-board/cards'
 import type {
@@ -47,9 +48,6 @@ export type FrameNode = Node<
 >
 export type CanvasNode = CardNode | FrameNode
 
-/** Something on its way to the server, which can take a few tries. */
-export type Outgoing<T> = { value: T; hasFailed: boolean }
-
 export type NoteComposerProps = {
   box: Rect
   look: NoteLook
@@ -67,6 +65,7 @@ export type CanvasBarProps = {
   problem?: GroupingProblem
   hasFailedNotes: boolean
   addNoteRef: React.Ref<HTMLButtonElement>
+  phonePanel: ReturnType<typeof usePhonePanel>
   onAddNote: () => void
   onRetryNotes: () => void
 }
