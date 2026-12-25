@@ -1,10 +1,18 @@
+import clsx from 'clsx'
 import { Plus } from 'lucide-react'
+import Link from 'next/link'
 import { GroupingProblemMessage } from '../grouping-problem-message'
+import { UnsavedNotesMessage } from '../unsaved-notes-message'
+import { AddFromPhone } from './add-from-phone'
 import { TurnIntoColumnsButton } from './turn-into-columns-button'
-import { UnsavedNotesMessage } from './unsaved-notes-message'
+import { useBoardId } from '@/hooks/use-board-id'
 import { useBoardPermissions } from '@/providers/retro-board/board-settings'
+import { phoneNotesPath } from '@/utils/canvas/canvas-url'
 import type { CanvasBarProps } from './types'
 import type { CanvasBoard } from '@/utils/canvas/types'
+
+const ADD_BUTTON =
+  'flex items-center gap-1 rounded-md bg-primary/85 px-3 py-1.5 text-sm font-semibold text-text-primary hover:bg-primary'
 
 function getHint({ cards, groups }: CanvasBoard, isTouch: boolean) {
   if (cards.length === 0) {
@@ -26,21 +34,32 @@ export function CanvasBar({
   onAddNote,
   onRetryNotes,
 }: Readonly<CanvasBarProps>) {
+  const boardId = useBoardId()
   const { user } = useBoardPermissions()
   const hasProblem = hasFailedNotes || !!problem
 
   return (
     <div className='flex min-h-13 flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2'>
       {!isLocked && (
-        <button
-          type='button'
-          ref={addNoteRef}
-          onClick={onAddNote}
-          className='flex items-center gap-1 rounded-md bg-primary/85 px-3 py-1.5 text-sm font-semibold text-text-primary cursor-pointer hover:bg-primary'
-        >
-          <Plus aria-hidden className='size-4' />
-          Add note
-        </button>
+        <>
+          <button
+            type='button'
+            ref={addNoteRef}
+            onClick={onAddNote}
+            className={clsx(ADD_BUTTON, 'cursor-pointer max-sm:hidden')}
+          >
+            <Plus aria-hidden className='size-4' />
+            Add note
+          </button>
+          <Link
+            href={phoneNotesPath(boardId)}
+            className={clsx(ADD_BUTTON, 'sm:hidden')}
+          >
+            <Plus aria-hidden className='size-4' />
+            Add notes
+          </Link>
+          <AddFromPhone />
+        </>
       )}
       <div className='text-sm text-text-secondary max-sm:order-last max-sm:basis-full max-sm:empty:hidden'>
         {hasFailedNotes && <UnsavedNotesMessage onRetry={onRetryNotes} />}

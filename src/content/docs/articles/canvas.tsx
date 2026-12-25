@@ -47,6 +47,29 @@ export default function Canvas() {
         can try again.
       </p>
 
+      <h2>Adding Notes From a Phone</h2>
+      <p>
+        Choose <strong>Add from phone</strong> to show a code that everyone in
+        the room can scan. It opens a page with a box to type in. What you send
+        appears on everyone&rsquo;s canvas, in the first free spot from the top
+        left.
+      </p>
+      <ul>
+        <li>
+          Nobody has to sign in, unless the board is private and guests
+          can&rsquo;t open it.
+        </li>
+        <li>Paste a list to send a note for each line.</li>
+        <li>
+          If you open the canvas itself on a phone, <strong>Add notes</strong>{' '}
+          takes you to the same page.
+        </li>
+        <li>
+          Once the canvas has columns, the page leads to the board instead. You
+          can still send what you were typing.
+        </li>
+      </ul>
+
       <h2>Moving and Grouping</h2>
       <ul>
         <li>

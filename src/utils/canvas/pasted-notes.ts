@@ -14,6 +14,14 @@ export const canPaste = (notes: string[]) =>
   notes.length <= MAX_PASTED_NOTES &&
   notes.every(note => note.length <= MAX_NOTE_LENGTH)
 
+/** What is wrong with notes that `canPaste` refuses, for the person adding them. */
+export function describeProblem(notes: string[]) {
+  if (canPaste(notes)) return
+  return notes.length === 1
+    ? `${notes[0].length} of ${MAX_NOTE_LENGTH} characters`
+    : `Up to ${MAX_PASTED_NOTES} lines of ${MAX_NOTE_LENGTH} characters`
+}
+
 const FITTING = new RegExp(
   String.raw`\S[^]{0,${MAX_NOTE_LENGTH - 1}}(?!\S)|\S{${MAX_NOTE_LENGTH}}`,
   'g',

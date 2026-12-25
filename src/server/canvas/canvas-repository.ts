@@ -9,8 +9,9 @@ import {
 import { getTailPosition } from '@/server/card-group/restore-utils'
 import { NOTES_COLUMN } from '@/utils/canvas/constants'
 import { planColumns } from '@/utils/canvas/plan-columns'
+import { findRoom } from '@/utils/canvas/room'
 import type { AddNotesParams } from './types'
-import type { Places } from '@/utils/canvas/types'
+import type { CanvasGroup, NewNote, Places } from '@/utils/canvas/types'
 import type { Prisma } from '@prisma/client'
 
 type Tx = Prisma.TransactionClient
@@ -67,6 +68,52 @@ async function findNotesColumn(tx: Tx, boardId: string) {
   return types.includes(NOTES_COLUMN) ? NOTES_COLUMN : types.at(-1)
 }
 
+async function findGroups(tx: Tx, boardId: string): Promise<CanvasGroup[]> {
+  const groups = await tx.cardGroup.findMany({
+    where: { retroSessionId: boardId },
+    select: { id: true, label: true, canvasX: true, canvasY: true },
+  })
+  return groups.map(({ id, label, canvasX, canvasY }) => ({
+    id,
+    label,
+    at: { x: canvasX ?? 0, y: canvasY ?? 0 },
+  }))
+}
+
+const hasNoPlace = (note: NewNote) => note.x === undefined
+
+/** Gives those that have no place one that is free, in the order they came. */
+async function findPlaces(tx: Tx, boardId: string, notes: NewNote[]) {
+  const contents = notes.filter(note => hasNoPlace(note)).map(n => n.content)
+  if (contents.length === 0) return notes
+
+  const cards = await tx.card.findMany({
+    where: { retroSessionId: boardId },
+    select: {
+      id: true,
+      content: true,
+      createdAt: true,
+      cardGroupId: true,
+      canvasX: true,
+      canvasY: true,
+    },
+  })
+  const groupIds = new Set(cards.map(card => card.cardGroupId))
+  const groups = await findGroups(tx, boardId)
+  const spots = findRoom(contents, {
+    cards: cards.map(({ canvasX, canvasY, cardGroupId, ...card }) => ({
+      ...card,
+      cardGroupId: cardGroupId ?? undefined,
+      at: { x: canvasX ?? 0, y: canvasY ?? 0 },
+    })),
+    // Those with nothing in them aren't on the canvas.
+    groups: groups.filter(group => groupIds.has(group.id)),
+  })
+  return notes.map(note =>
+    hasNoPlace(note) ? { ...note, ...spots.shift() } : note,
+  )
+}
+
 /**
  * Adds notes, oldest first. The browser makes their ids, so sending them again
  * adds nothing twice. Returns them as they are now.
@@ -77,13 +124,19 @@ export async function addNotes({
   creatorName,
   notes,
 }: AddNotesParams) {
-  return withSharedBoardLock(boardId, async tx => {
+  // To find a place, nobody else can be putting something there.
+  const withLock = notes.some(note => hasNoPlace(note))
+    ? withBoardLock
+    : withSharedBoardLock
+
+  return withLock(boardId, async tx => {
+    const placed = await findPlaces(tx, boardId, notes)
     const column = (await findNotesColumn(tx, boardId)) ?? NOTES_COLUMN
     const position = await getTailPosition(tx, boardId, column)
     const now = Date.now()
 
     await tx.card.createMany({
-      data: notes.map(({ id, content, x, y }, i) => ({
+      data: placed.map(({ id, content, x, y }, i) => ({
         id,
         content,
         canvasX: x,
@@ -127,18 +180,8 @@ export async function turnIntoColumns(boardId: string) {
       where: { retroSessionId: boardId },
       select: { id: true, createdAt: true, cardGroupId: true },
     })
-    const groups = await tx.cardGroup.findMany({
-      where: { retroSessionId: boardId },
-      select: { id: true, label: true, canvasX: true, canvasY: true },
-    })
-    const columns = planColumns({
-      cards,
-      groups: groups.map(({ id, label, canvasX, canvasY }) => ({
-        id,
-        label,
-        at: { x: canvasX ?? 0, y: canvasY ?? 0 },
-      })),
-    })
+    const groups = await findGroups(tx, boardId)
+    const columns = planColumns({ cards, groups })
 
     await tx.boardColumn.deleteMany({ where: { boardSettingsId: settings.id } })
     await tx.boardColumn.createMany({

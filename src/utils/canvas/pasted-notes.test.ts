@@ -1,4 +1,9 @@
-import { canPaste, toFittingNotes, toPastedNotes } from './pasted-notes'
+import {
+  canPaste,
+  describeProblem,
+  toFittingNotes,
+  toPastedNotes,
+} from './pasted-notes'
 
 const x = (length: number) => 'x'.repeat(length)
 
@@ -35,5 +40,15 @@ describe('canPaste', () => {
     ['a line too long for a note', ['short', 'x'.repeat(256)], false],
   ])('%s', (_, notes, isAllowed) => {
     expect(canPaste(notes)).toBe(isAllowed)
+  })
+})
+
+describe('describeProblem', () => {
+  it.each([
+    ['nothing about what fits', ['x'], undefined],
+    ['how long a note is', [x(256)], '256 of 255 characters'],
+    ['what a list can have', ['x', x(256)], 'Up to 50 lines of 255 characters'],
+  ])('says %s', (_, notes, problem) => {
+    expect(describeProblem(notes)).toBe(problem)
   })
 })

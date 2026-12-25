@@ -1,7 +1,7 @@
 import { GAP, LANE_WIDTH } from './constants'
-import { cardSize, overlaps } from './layout'
-import { countLanes, findSpot, findSpots } from './room'
-import type { Point } from './types'
+import { cardSize, layoutCanvas, overlaps } from './layout'
+import { countLanes, findRoom, findSpot, findSpots } from './room'
+import type { PlacedBoard, Point } from './types'
 
 const { width, height } = cardSize('')
 const STEP = height + GAP
@@ -61,4 +61,54 @@ it('finds a spot for each of a list, by how tall it is', () => {
     const others = [...taken, ...rects.slice(0, i)]
     expect(others.some(other => overlaps(rect, other))).toBe(false)
   }
+})
+
+// Where the first note without a place goes.
+const top = 24
+const lane = (n: number) => 24 + n * LANE_WIDTH
+const createdAt = new Date(2026, 0, 1)
+const card = (id: string, at: Point, cardGroupId?: string) => ({
+  id,
+  content: '',
+  createdAt,
+  cardGroupId,
+  at,
+})
+const onBoard = (
+  cards: PlacedBoard['cards'],
+  groups: PlacedBoard['groups'] = [],
+) => ({ cards, groups })
+
+describe('findRoom', () => {
+  it('fills rows of four from the top left', () => {
+    const spots = findRoom(['', '', '', '', ''], onBoard([]))
+
+    expect(spots).toEqual([
+      ...[0, 1, 2, 3].map(n => ({ x: lane(n), y: top })),
+      { x: lane(0), y: top + STEP },
+    ])
+  })
+
+  it('leaves notes and groups alone, and uses the gaps between them', () => {
+    const board = onBoard(
+      [
+        card('a', { x: lane(0), y: top }),
+        card('b', { x: 0, y: 0 }, 'pair'),
+        card('c', { x: 0, y: 0 }, 'pair'),
+        card('d', { x: lane(3), y: top }),
+      ],
+      [{ id: 'pair', label: 'Pair', at: { x: lane(2) - 10, y: top - 10 } }],
+    )
+    const taken = Object.values(layoutCanvas(board))
+    const spots = findRoom(['', '', 'two\nlines'], board)
+
+    expect(spots.slice(0, 2)).toEqual([
+      { x: lane(1), y: top },
+      { x: lane(0), y: top + STEP },
+    ])
+    for (const spot of spots) {
+      const rect = { ...spot, ...cardSize('') }
+      expect(taken.some(other => overlaps(rect, other))).toBe(false)
+    }
+  })
 })

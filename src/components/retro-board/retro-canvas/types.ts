@@ -47,9 +47,6 @@ export type FrameNode = Node<
 >
 export type CanvasNode = CardNode | FrameNode
 
-/** Something on its way to the server, which can take a few tries. */
-export type Outgoing<T> = { value: T; hasFailed: boolean }
-
 export type NoteComposerProps = {
   box: Rect
   look: NoteLook

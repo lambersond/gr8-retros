@@ -1,29 +1,20 @@
 import { use, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { isComposing } from './is-composing'
+import { isComposing } from '../is-composing'
 import { ModalStateCtx } from '@/hooks/modal-contexts'
 import {
   CARD_FOOTER,
   CARD_PADDING,
   LINE_HEIGHT,
   MAX_NOTE_LENGTH,
-  MAX_PASTED_NOTES,
 } from '@/utils/canvas/constants'
 import { cardSize } from '@/utils/canvas/layout'
 import {
   canPaste,
+  describeProblem,
   toFittingNotes,
   toPastedNotes,
 } from '@/utils/canvas/pasted-notes'
 import type { NoteComposerProps } from './types'
-
-function getProblem(length: number, isPasteRefused: boolean) {
-  if (length > MAX_NOTE_LENGTH) {
-    return `${length} of ${MAX_NOTE_LENGTH} characters`
-  }
-  if (isPasteRefused) {
-    return `Up to ${MAX_PASTED_NOTES} lines of ${MAX_NOTE_LENGTH} characters`
-  }
-}
 
 /**
  * The box a new note is typed in, right where it will be. It stays open for the
@@ -38,7 +29,8 @@ export function NoteComposer({
   onClose,
 }: Readonly<NoteComposerProps>) {
   const [draft, setDraft] = useState('')
-  const [isPasteRefused, setIsPasteRefused] = useState(false)
+  // A pasted list with too much in it.
+  const [refused, setRefused] = useState<string[]>([])
   const fieldRef = useRef<HTMLTextAreaElement>(null)
   const note = draft.trim()
   const isTooLong = note.length > MAX_NOTE_LENGTH
@@ -53,7 +45,7 @@ export function NoteComposer({
   }, [isInFront, box])
 
   const change = (text: string) => {
-    setIsPasteRefused(false)
+    setRefused([])
     setDraft(text)
     onResize(cardSize(text).height)
   }
@@ -99,11 +91,11 @@ export function NoteComposer({
     if (notes.length < 2 || note) return
     event.preventDefault()
     const isAllowed = canPaste(notes)
-    setIsPasteRefused(!isAllowed)
+    setRefused(isAllowed ? [] : notes)
     if (isAllowed) onAdd(notes)
   }
 
-  const problem = getProblem(note.length, isPasteRefused)
+  const problem = describeProblem(refused.length > 0 ? refused : [note])
 
   return (
     <div

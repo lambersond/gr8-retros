@@ -19,6 +19,12 @@ export type CanvasCard = Pick<Card, 'id' | 'content' | 'createdAt'> & {
 export type CanvasGroup = { id: string; label: string; at: Point }
 export type CanvasBoard = { cards: CanvasCard[]; groups: CanvasGroup[] }
 
+/** What it takes to work out where everything is. */
+export type PlacedBoard = {
+  cards: Omit<CanvasCard, 'createdBy' | 'unsaved'>[]
+  groups: CanvasGroup[]
+}
+
 /** What it takes to work out the columns, for the preview and for real. */
 export type CanvasOutline = {
   cards: { id: string; createdAt: Date; cardGroupId?: string | null }[]
@@ -34,5 +40,8 @@ export type PlannedColumn = Omit<
   cardIds: string[]
 }
 
-/** A note as it is sent to the server. The browser makes its id. */
-export type NewNote = Point & { id: string; content: string }
+/**
+ * A note as it is sent to the server. The browser makes its id. Without a place,
+ * as from a phone, the server finds one.
+ */
+export type NewNote = Partial<Point> & { id: string; content: string }
