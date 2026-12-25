@@ -1,4 +1,5 @@
 import { useCallback, useRef, useSyncExternalStore } from 'react'
+import { isEqual } from 'lodash'
 
 type Unsubscribe = () => void
 type Listener = () => void
@@ -43,10 +44,14 @@ export function createStore<T>(
   }
 }
 
+/**
+ * The part of the store that `selector` picks. Many selectors build a new object
+ * each time, and every change to the controls brings new copies, so only a part
+ * that really differs counts as changed.
+ */
 export function useStoreSelector<T, S>(
   store: Store<T>,
   selector: (state: T) => S,
-  isEqual: (a: S, b: S) => boolean = Object.is,
 ): S {
   const cacheRef = useRef<{
     version: number
@@ -77,7 +82,7 @@ export function useStoreSelector<T, S>(
       value: nextSelected,
     }
     return nextSelected
-  }, [isEqual, selector, store])
+  }, [selector, store])
 
   return useSyncExternalStore(store.subscribe, getSnapshot, getSnapshot)
 }

@@ -9,7 +9,7 @@ export type PDFPreviewModalProps = {
   title?: string
 } & ReportDetailsModalProps
 
-type ReportDetailsModalProps = {
+export type ReportDetailsModalProps = {
   type: 'ReportDetails'
   columns: ReportDetailsColumn[]
   stats: ReportDetailsStats

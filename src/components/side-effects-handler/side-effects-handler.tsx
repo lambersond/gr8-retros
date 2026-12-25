@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
+import { usePreloadPopUps } from './use-preload-pop-ups'
 import { useAutoStartGuidedRetro } from '@/components/board-controls'
 import { VotingState } from '@/enums'
 import {
@@ -19,12 +20,21 @@ import { useBoardControlsState } from '@/providers/retro-board/controls'
  */
 export function SideEffectsHandler() {
   useAutoStartGuidedRetro()
+  usePreloadPopUps()
   const cardDispatcher = useBoardCardsDispatch()
-  const { votingState, votingResults } = useBoardControlsState(s => ({
-    votingState: s.boardControls.voting.state,
-    votingResults: s.boardControls.voting.results,
-  }))
+  const { votingState, votingResults, guided, discussion } =
+    useBoardControlsState(s => ({
+      votingState: s.boardControls.voting.state,
+      votingResults: s.boardControls.voting.results,
+      guided: s.boardControls.guided,
+      discussion: s.boardControls.facilitatorMode.isActive
+        ? s.boardControls
+        : undefined,
+    }))
 
+  // Also with each step of a guided retro, and with any change to the controls
+  // during a discussion: a filter is only picked for one's own screen, and there
+  // everyone has to be on the same card.
   useEffect(() => {
     switch (votingState) {
       case VotingState.IDLE: {
@@ -51,7 +61,7 @@ export function SideEffectsHandler() {
         break
       }
     }
-  }, [votingState, votingResults])
+  }, [votingState, votingResults, guided, discussion])
 
   return <></>
 }

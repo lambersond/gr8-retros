@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowDown, SidebarCloseIcon } from 'lucide-react'
 import { Comment } from '../comment'
 import { Sidebar, SidebarItem } from '../common'
-import { AddCommentForm } from '../forms/add-comment-form'
 import { useCardComments, useGroupComments } from '../retro-board'
+import { AddCommentForm } from './add-comment-form'
 import { useAuth } from '@/hooks/use-auth'
 import {
   useCommentsActions,
@@ -134,10 +134,14 @@ export function CommentsSidebar() {
         )}
         <div className='flex-1' id='spacer' />
         {canComment && (
-          <AddCommentForm
-            onSubmit={handleAddComment}
-            memberCards={isGroupMode ? memberCards : undefined}
-          />
+          // As tall as the form for a group, the taller one, so that the newest
+          // comment stays in view.
+          <Suspense fallback={<div className='h-38 shrink-0' />}>
+            <AddCommentForm
+              onSubmit={handleAddComment}
+              memberCards={isGroupMode ? memberCards : undefined}
+            />
+          </Suspense>
         )}
       </div>
     </Sidebar>

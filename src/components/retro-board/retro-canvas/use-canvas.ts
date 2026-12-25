@@ -22,7 +22,6 @@ async function saveEach(
 
 /** The board as the canvas shows it, and saving what people do on it. */
 export function useCanvas() {
-  // Kept whole: deleting a card changes its `cards` in place.
   const boardCards = useBoardCards()
   const { unsaved, addNotes, retry } = useNewNotes()
   const { moved, move, hasFailed: hasMoveFailed } = useMoves()

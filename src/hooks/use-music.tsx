@@ -98,9 +98,10 @@ export function useMusic(): UseMusicReturn {
     const sameSrc = el.getAttribute('src') === src || el.src?.endsWith(src)
 
     if (!hasSrc || !sameSrc) {
+      // Only its start: most people never play it. With nothing at all, Chrome
+      // stays silent in a tab that is in the background when it is started.
+      el.preload = 'metadata'
       el.src = src
-      el.preload = 'auto' // or 'metadata'
-      el.load()
     }
   }, [selectedTrackOption])
 

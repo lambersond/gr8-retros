@@ -190,6 +190,33 @@ describe('providers/retro-board/cards/reducer', () => {
     expect(Object.keys(groups)).toEqual(['g'])
   })
 
+  // The others are only drawn again when they are a different object.
+  it.each<[string, BoardCardsReducerAction, string[]]>([
+    [
+      'changes',
+      { type: BoardCardsMessageType.TOGGLE_UPVOTE, cardId: 'a', userId: 'ann' },
+      ['a', 'b'],
+    ],
+    [
+      'is deleted',
+      { type: BoardCardsMessageType.DELETE_CARD, cardId: 'a' },
+      ['b'],
+    ],
+  ])('leaves the other cards alone when one %s', (_, action, left) => {
+    const before = createInitialState({
+      cards: ['a', 'b'].map(id => ({ id, upvotedBy: [] })),
+      cardGroups: [],
+    } as unknown as Board)
+    const { a, b } = before.cards
+
+    const { cards } = reducer(before, action)
+
+    expect(Object.keys(cards)).toEqual(left)
+    expect(cards.b).toBe(b)
+    expect(cards.a).not.toBe(a)
+    expect(before.cards).toEqual({ a: { id: 'a', upvotedBy: [] }, b })
+  })
+
   // Who added it hears of it twice, and a lot can happen in between.
   it('does not take a card back to how it was when it was added', () => {
     const state = createInitialState({

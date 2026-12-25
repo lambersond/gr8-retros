@@ -13,13 +13,6 @@ jest.mock('next-auth/react', () => ({
   signIn: jest.fn(),
 }))
 
-// Opening any modal lazy-loads the whole modal barrel, which includes the PDF
-// previewer. @react-pdf/renderer (via yoga-layout's top-level await) can't load
-// under Jest, and these tests don't exercise it.
-jest.mock('@/components/modals/pdf-previewer-modal', () => ({
-  PDFPreviewerModal: () => {},
-}))
-
 describe('hooks/use-modals', () => {
   it('should throw error if not wrapped in provider', () => {
     expect(() => renderHook(() => useModals())).toThrow(

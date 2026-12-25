@@ -11,16 +11,14 @@ import type {
 
 export function useBoardControlsState<S>(
   selector: (state: RetroBoardControlsState) => S,
-  isEqual?: (a: S, b: S) => boolean,
 ): S {
   const store = useContext(RetroBoardControlsStateStoreContext)
-  return useStoreSelector(store, selector, isEqual)
+  return useStoreSelector(store, selector)
 }
 
 export function useBoardControlsActions<S>(
   selector: (actions: RetroBoardControlsActions) => S,
-  isEqual?: (a: S, b: S) => boolean,
 ): S {
   const store = useContext(RetroBoardControlsActionsStoreContext)
-  return useStoreSelector(store, selector, isEqual)
+  return useStoreSelector(store, selector)
 }

@@ -10,6 +10,11 @@ import type { ChangelogUpdate } from '@/server/sleekplan'
 // of truth so the app-bar avatar/popover and the /me list stay in sync.
 const STORAGE_KEY = 'changelog:viewed'
 
+// Always the same empty list. This is around every page, and a change to it
+// while the page starts makes React drop what the server sent and show the
+// loader again.
+const NO_ENTRIES: ChangelogUpdate[] = []
+
 interface ChangelogContextValue {
   entries: ChangelogUpdate[]
   ready: boolean
@@ -45,19 +50,14 @@ export function ChangelogProvider({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   const { isAuthenticated } = useAuth()
-  const [entries, setEntries] = useState<ChangelogUpdate[]>([])
+  const [entries, setEntries] = useState<ChangelogUpdate[]>(NO_ENTRIES)
   const [viewed, setViewed] = useState<Set<number>>(() => new Set())
   const [ready, setReady] = useState(false)
-
-  // Load persisted viewed ids once on the client.
-  useEffect(() => {
-    setViewed(loadViewed())
-  }, [])
 
   // Fetch entries (the server route holds the Sleekplan key) once signed in.
   useEffect(() => {
     if (!isAuthenticated) {
-      setEntries([])
+      setEntries(NO_ENTRIES)
       setReady(false)
       return
     }
@@ -66,10 +66,12 @@ export function ChangelogProvider({
     fetch('/api/changelog')
       .then(res => (res.ok ? res.json() : { items: [] }))
       .then((data: { items?: ChangelogUpdate[] }) => {
-        if (active) setEntries(data.items ?? [])
+        if (!active) return
+        setViewed(loadViewed())
+        setEntries(data.items ?? NO_ENTRIES)
       })
       .catch(() => {
-        if (active) setEntries([])
+        if (active) setEntries(NO_ENTRIES)
       })
       .finally(() => {
         if (active) setReady(true)

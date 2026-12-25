@@ -58,7 +58,7 @@ describe('components/comments-sidebar', () => {
   it('keeps a comment that was not saved, and clears it once it is', async () => {
     mockAddComment.mockRejectedValueOnce(new Error('offline'))
     const { user } = useUser(<CommentsSidebar />)
-    const field = screen.getByPlaceholderText('Add a comment...')
+    const field = await screen.findByPlaceholderText('Add a comment...')
 
     await user.type(field, 'Good point{Enter}')
     expect(await screen.findByRole('alert')).toBeInTheDocument()
@@ -77,7 +77,7 @@ describe('components/comments-sidebar', () => {
     const { user, rerender } = useUser(<CommentsSidebar />)
     const comment = async () => {
       await user.type(
-        screen.getByPlaceholderText('Add a comment...'),
+        await screen.findByPlaceholderText('Add a comment...'),
         'Good point{Enter}',
       )
       return mockAddComment.mock.lastCall[1]

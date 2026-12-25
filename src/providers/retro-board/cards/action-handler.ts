@@ -1,5 +1,5 @@
 /* eslint-disable unicorn/no-null */
-import { mapValues } from 'lodash'
+import { mapValues, omit } from 'lodash'
 import {
   BoardCardsMessageType,
   BoardCardsInternalActionType,
@@ -30,8 +30,7 @@ export const boardCardActionHandlers: {
     }))
   },
   [BoardCardsMessageType.DELETE_CARD]: (state, action) => {
-    delete state.cards[action.cardId]
-    return { ...state }
+    return { ...state, cards: omit(state.cards, action.cardId) }
   },
   [BoardCardsMessageType.DELETE_ALL_CARDS]: state => {
     return {
