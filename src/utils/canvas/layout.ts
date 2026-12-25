@@ -10,6 +10,7 @@ import {
   GROUP_HEADER,
   GROUP_PADDING,
   LINE_HEIGHT,
+  MAX_PLACES_PER_SAVE,
 } from './constants'
 import type {
   Box,
@@ -34,12 +35,13 @@ export const toPoint = ({ x, y }: Point): Point => ({
 })
 
 /**
- * Places someone sent. Anyone on the board's channel can send anything, so
- * whatever isn't a place is left out.
+ * Places someone sent. Anyone on the board can send anything, so whatever isn't
+ * a place is left out, and so is more than anyone moves at once.
  */
 export function toPlaces(value: unknown): Places {
   const places: Places = {}
-  for (const [id, at] of Object.entries(value ?? {})) {
+  const sent = Object.entries(value ?? {}).slice(0, MAX_PLACES_PER_SAVE)
+  for (const [id, at] of sent) {
     const { x, y } = (at ?? {}) as Partial<Point>
     if (Number.isFinite(x) && Number.isFinite(y)) {
       places[id] = toPoint(at as Point)

@@ -48,7 +48,8 @@ export function useNewNotes() {
   const { items, add, retry } = useOutbox(send, MAX_NOTES_PER_SAVE)
 
   // Once more on its own when the connection is back, and when the canvas turns
-  // into columns: these then go in with the notes that weren't in a group.
+  // into columns: these then go in with the notes that weren't in a group, or
+  // else in the last column.
   const hasFailed = items.some(item => item.hasFailed)
   useEffect(() => {
     if (!hasFailed) return

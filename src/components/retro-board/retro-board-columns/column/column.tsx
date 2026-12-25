@@ -81,12 +81,10 @@ export function Column({ type, columnConfig }: Readonly<ColumnProps>) {
       onDrop={handleDrop}
     >
       <p
-        className='text-xl tracking-tight font-semibold w-full text-left p-3 pr-10 rounded-t-md'
+        className='text-xl tracking-tight font-semibold w-full text-left wrap-anywhere p-3 pr-10 rounded-t-md'
         style={getTitleStyles(colors)}
       >
-        <span className='line-clamp-2 wrap-anywhere' title={label}>
-          {label}
-        </span>
+        {label}
       </p>
       <div className='absolute top-1 right-1'>
         {isVotingIdle ? (

@@ -64,7 +64,10 @@ export default function Canvas() {
           Click a group&rsquo;s name to change it. The name is what its column
           will be called.
         </li>
-        <li>Click one of your own notes to edit or delete it.</li>
+        <li>
+          Click one of your own notes to edit it. You can also delete it there,
+          once it isn&rsquo;t in a group.
+        </li>
       </ul>
 
       <h2>Turning It Into Columns</h2>
@@ -74,7 +77,9 @@ export default function Canvas() {
         columns you will get. Every group becomes a column with the
         group&rsquo;s name, from left to right as they are on the canvas. Notes
         that aren&rsquo;t in a group go in a column called{' '}
-        <strong>Everything else</strong>.
+        <strong>Everything else</strong>. What someone is still typing at that
+        moment goes there too, or in the last column if every note was in a
+        group.
       </p>
       <p>
         Everyone&rsquo;s screen switches at the same time. After that you can

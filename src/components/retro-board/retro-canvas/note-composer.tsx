@@ -9,7 +9,11 @@ import {
   MAX_PASTED_NOTES,
 } from '@/utils/canvas/constants'
 import { cardSize } from '@/utils/canvas/layout'
-import { canPaste, toPastedNotes } from '@/utils/canvas/pasted-notes'
+import {
+  canPaste,
+  toFittingNotes,
+  toPastedNotes,
+} from '@/utils/canvas/pasted-notes'
 import type { NoteComposerProps } from './types'
 
 function getProblem(length: number, isPasteRefused: boolean) {
@@ -55,11 +59,11 @@ export function NoteComposer({
   }
 
   // Nothing says so when a focused field is removed, as it is when the canvas
-  // turns into columns. What was typed is still added.
+  // turns into columns. What was typed is still added, in parts if it has to be.
   const leftoverRef = useRef(() => {})
   useLayoutEffect(() => {
     leftoverRef.current = () => {
-      if (note && !isTooLong) onClose(note)
+      if (note) onAdd(toFittingNotes(note))
     }
   })
   useEffect(() => () => leftoverRef.current(), [])

@@ -67,7 +67,8 @@ export function useComposer({
     open,
     openAt,
     resize: (height: number) => {
-      if (!box) return
+      // On every key, and a new box means laying out all of the canvas again.
+      if (!box || height === box.height) return
       setBox({ ...box, height })
       if (height > box.height) show({ ...box, height })
     },

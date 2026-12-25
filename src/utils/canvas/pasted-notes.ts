@@ -13,3 +13,12 @@ export const toPastedNotes = (text: string) =>
 export const canPaste = (notes: string[]) =>
   notes.length <= MAX_PASTED_NOTES &&
   notes.every(note => note.length <= MAX_NOTE_LENGTH)
+
+const FITTING = new RegExp(
+  String.raw`\S[^]{0,${MAX_NOTE_LENGTH - 1}}(?!\S)|\S{${MAX_NOTE_LENGTH}}`,
+  'g',
+)
+
+/** A text as notes that aren't too long, cut between words where that works. */
+export const toFittingNotes = (text: string) =>
+  (text.match(FITTING) ?? []).slice(0, MAX_PASTED_NOTES)

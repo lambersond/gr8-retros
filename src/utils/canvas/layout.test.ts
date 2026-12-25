@@ -118,4 +118,9 @@ describe('toPlaces', () => {
     })
     expect(toPlaces('')).toEqual({})
   })
+
+  it('keeps no more than are saved at once', () => {
+    const many = Array.from({ length: 51 }, () => ({ x: 0, y: 0 }))
+    expect(Object.keys(toPlaces({ ...many }))).toHaveLength(50)
+  })
 })

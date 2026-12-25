@@ -1,4 +1,6 @@
-import { canPaste, toPastedNotes } from './pasted-notes'
+import { canPaste, toFittingNotes, toPastedNotes } from './pasted-notes'
+
+const x = (length: number) => 'x'.repeat(length)
 
 describe('toPastedNotes', () => {
   it.each([
@@ -13,6 +15,16 @@ describe('toPastedNotes', () => {
     ],
   ])('makes a note for each line of %s', (_, text, notes) => {
     expect(toPastedNotes(text)).toEqual(notes)
+  })
+})
+
+describe('toFittingNotes', () => {
+  it.each([
+    ['leaves a note that fits', x(255), [x(255)]],
+    ['cuts between words', `a ${x(200)}\n${x(100)}`, [`a ${x(200)}`, x(100)]],
+    ['cuts a word only if it has to', `a ${x(300)}`, ['a', x(255), x(45)]],
+  ])('%s', (_, text, notes) => {
+    expect(toFittingNotes(text)).toEqual(notes)
   })
 })
 

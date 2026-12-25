@@ -45,6 +45,9 @@ export const boardCardActionHandlers = {
         ...state.settings,
         ...updatedSettings,
         members: members ?? state.settings.members,
+        // It never becomes a canvas again. This may have been sent before it
+        // was turned into columns.
+        isCanvas: state.settings.isCanvas && updatedSettings.isCanvas !== false,
       },
     }
   },

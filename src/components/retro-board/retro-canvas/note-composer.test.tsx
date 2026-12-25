@@ -28,6 +28,8 @@ const setUp = () => {
   }
 }
 
+const LONG = `${'x'.repeat(200)} ${'y'.repeat(200)}`
+
 describe('NoteComposer', () => {
   it('adds a note on Enter and is ready for the next one', async () => {
     const { user, field, onAdd, onClose } = setUp()
@@ -67,13 +69,16 @@ describe('NoteComposer', () => {
     expect(field).toHaveFocus()
   })
 
-  it('adds what was typed when the canvas goes away', async () => {
-    const { user, unmount, onClose } = setUp()
+  it.each([
+    ['what was typed', 'Kept', ['Kept']],
+    ['a note that is too long, in parts', LONG, LONG.split(' ')],
+  ])('adds %s when the canvas goes away', async (_, text, notes) => {
+    const { user, unmount, onAdd } = setUp()
 
-    await user.keyboard('Kept')
+    await user.paste(text)
     unmount()
 
-    expect(onClose.mock.calls).toEqual([['Kept']])
+    expect(onAdd.mock.calls).toEqual([[notes]])
   })
 
   it('makes a note for each line of a pasted list, unless one was begun', async () => {
