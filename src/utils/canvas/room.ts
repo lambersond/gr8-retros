@@ -1,5 +1,5 @@
 import { minBy, range } from 'lodash'
-import { CARD_WIDTH, LANE_WIDTH } from './constants'
+import { CANVAS_LIMIT, CARD_WIDTH, LANE_WIDTH } from './constants'
 import { cardSize, layoutCanvas, slideDown, toPoint } from './layout'
 import type { PlacedBoard, Point, Rect } from './types'
 
@@ -55,19 +55,21 @@ export function findSpots(
 // The top left of an empty canvas, and as many notes across as a laptop shows.
 const ROOM = { x: 24, y: 24 }
 const ROOM_LANES = 4
+const ALL_LANES = range(ROOM.x, CANVAS_LIMIT - CARD_WIDTH, LANE_WIDTH)
 
 /**
  * Finds a spot for notes that come without one, whatever part of the canvas
- * people are looking at: as high up as it goes, and from left to right.
+ * people are looking at: as high up as it goes, and from left to right. Further
+ * to the right only once a lane is full.
  */
 export function findRoom(contents: string[], board: PlacedBoard): Point[] {
   const taken = Object.values(layoutCanvas(board))
   return contents.map(content => {
-    const spots = range(ROOM_LANES).map(lane => {
-      const x = ROOM.x + lane * LANE_WIDTH
-      return slideDown({ x, y: ROOM.y, ...cardSize(content) }, taken)
-    })
-    const spot = minBy(spots, 'y') ?? spots[0]
+    const size = cardSize(content)
+    const spots = ALL_LANES.map(x =>
+      slideDown({ x, y: ROOM.y, ...size }, taken),
+    ).filter(({ y, height }) => y + height <= CANVAS_LIMIT)
+    const spot = minBy(spots.slice(0, ROOM_LANES), 'y') ?? { ...ROOM, ...size }
     taken.push(spot)
     return toPoint(spot)
   })

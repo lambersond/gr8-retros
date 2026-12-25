@@ -1,9 +1,8 @@
 import clsx from 'clsx'
-import { Plus } from 'lucide-react'
+import { Plus, Smartphone } from 'lucide-react'
 import Link from 'next/link'
 import { GroupingProblemMessage } from '../grouping-problem-message'
 import { UnsavedNotesMessage } from '../unsaved-notes-message'
-import { AddFromPhone } from './add-from-phone'
 import { TurnIntoColumnsButton } from './turn-into-columns-button'
 import { useBoardId } from '@/hooks/use-board-id'
 import { useBoardPermissions } from '@/providers/retro-board/board-settings'
@@ -31,6 +30,7 @@ export function CanvasBar({
   problem,
   hasFailedNotes,
   addNoteRef,
+  phonePanel,
   onAddNote,
   onRetryNotes,
 }: Readonly<CanvasBarProps>) {
@@ -58,7 +58,17 @@ export function CanvasBar({
             <Plus aria-hidden className='size-4' />
             Add notes
           </Link>
-          <AddFromPhone />
+          <button
+            type='button'
+            ref={phonePanel.buttonRef}
+            aria-expanded={phonePanel.isOpen}
+            aria-controls={phonePanel.id}
+            onClick={phonePanel.toggle}
+            className='flex items-center gap-1.5 rounded-md border border-border-dark px-3 py-1.5 text-sm font-semibold text-text-primary cursor-pointer hover:bg-text-primary/10 max-sm:hidden'
+          >
+            <Smartphone aria-hidden className='size-4' />
+            Add from phone
+          </button>
         </>
       )}
       <div className='text-sm text-text-secondary max-sm:order-last max-sm:basis-full max-sm:empty:hidden'>

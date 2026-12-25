@@ -1,3 +1,4 @@
+import type { usePhonePanel } from './use-phone-panel'
 import type { ColumnInfo } from '@/components/column-badge'
 import type { GroupingProblem } from '@/providers/retro-board/cards'
 import type {
@@ -64,6 +65,7 @@ export type CanvasBarProps = {
   problem?: GroupingProblem
   hasFailedNotes: boolean
   addNoteRef: React.Ref<HTMLButtonElement>
+  phonePanel: ReturnType<typeof usePhonePanel>
   onAddNote: () => void
   onRetryNotes: () => void
 }

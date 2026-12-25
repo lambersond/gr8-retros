@@ -1,4 +1,4 @@
-import { useId, useRef } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { isComposing } from '../is-composing'
 import { describeProblem, toPastedNotes } from '@/utils/canvas/pasted-notes'
 import type { NoteFormProps } from './types'
@@ -8,6 +8,16 @@ export function NoteForm({ draft, onChange, onSend }: Readonly<NoteFormProps>) {
   const fieldRef = useRef<HTMLTextAreaElement>(null)
   const notes = toPastedNotes(draft)
   const problem = describeProblem(notes)
+
+  // The box is there before the script that goes with it, which can take a while
+  // on a phone. React doesn't know what was typed by then, and the browser would
+  // send the form its own way.
+  const [isReady, setIsReady] = useState(false)
+  useEffect(() => {
+    setIsReady(true)
+    const typed = fieldRef.current?.value
+    if (typed) onChange(typed)
+  }, [onChange])
 
   const send = () => {
     if (notes.length === 0) fieldRef.current?.focus()
@@ -54,6 +64,7 @@ export function NoteForm({ draft, onChange, onSend }: Readonly<NoteFormProps>) {
       </p>
       <button
         type='submit'
+        disabled={!isReady}
         // Leaves the focus where it is, so the phone's keyboard stays open.
         onMouseDown={event => event.preventDefault()}
         className='cursor-pointer rounded-md bg-primary/85 py-3 text-base font-semibold text-text-primary hover:bg-primary'

@@ -1,4 +1,5 @@
-import { GAP, LANE_WIDTH } from './constants'
+import { range } from 'lodash'
+import { CANVAS_LIMIT, GAP, LANE_WIDTH } from './constants'
 import { cardSize, layoutCanvas, overlaps } from './layout'
 import { countLanes, findRoom, findSpot, findSpots } from './room'
 import type { PlacedBoard, Point } from './types'
@@ -87,6 +88,15 @@ describe('findRoom', () => {
       ...[0, 1, 2, 3].map(n => ({ x: lane(n), y: top })),
       { x: lane(0), y: top + STEP },
     ])
+  })
+
+  it('goes on to the right of a lane that is full', () => {
+    const lanes = [0, 1, 2, 3].flatMap(n =>
+      range(top, CANVAS_LIMIT, STEP).map(y => ({ x: lane(n), y })),
+    )
+    const full = onBoard(lanes.map((at, i) => card(`${i}`, at)))
+
+    expect(findRoom([''], full)).toEqual([{ x: lane(4), y: top }])
   })
 
   it('leaves notes and groups alone, and uses the gaps between them', () => {

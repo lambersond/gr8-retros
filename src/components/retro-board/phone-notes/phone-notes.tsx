@@ -1,20 +1,25 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { UnsavedNotesMessage } from '../unsaved-notes-message'
 import { MyNotes } from './my-notes'
 import { NoteForm } from './note-form'
-import { useBoardRefresh } from './use-board-refresh'
 import { useMyNotes } from './use-my-notes'
+import { useNotesBoard } from './use-notes-board'
 import type { NotesBoard } from './types'
 
 /** A page to add notes to a canvas from a phone, while it is on a big screen. */
-export function PhoneNotes({ board }: Readonly<{ board: NotesBoard }>) {
+export function PhoneNotes(props: Readonly<{ board: NotesBoard }>) {
+  const { board, check } = useNotesBoard(props.board)
   const { id, name, isCanvas, isLocked } = board
-  useBoardRefresh(id)
   const [draft, setDraft] = useState('')
   const { notes, hasFailed, send, retry } = useMyNotes()
+
+  // The canvas may have been locked, or the board closed to this person.
+  useEffect(() => {
+    if (hasFailed) void check()
+  }, [hasFailed, check])
 
   // What someone is typing when the canvas turns into columns can still be sent.
   const isOpen = isCanvas ? !isLocked : draft !== ''

@@ -4,11 +4,13 @@ import { MAX_NOTE_LENGTH, MAX_PASTED_NOTES } from './constants'
 const LIST_MARKER = /^(?:[-*•–]|\d{1,3}[.)])\s+(?:\[[ x]\]\s+)?/i
 
 /** A pasted list as one note per line, without its bullets or numbers. */
-export const toPastedNotes = (text: string) =>
-  text
-    .split(/\r?\n/)
-    .map(line => line.trim().replace(LIST_MARKER, ''))
-    .filter(Boolean)
+export function toPastedNotes(text: string) {
+  const lines = text.split(/\r?\n/).map(line => line.trim())
+  const notes = lines.filter(Boolean)
+  // A single one isn't a list: "24. December was busy".
+  if (notes.length < 2) return notes
+  return notes.map(note => note.replace(LIST_MARKER, '')).filter(Boolean)
+}
 
 export const canPaste = (notes: string[]) =>
   notes.length <= MAX_PASTED_NOTES &&

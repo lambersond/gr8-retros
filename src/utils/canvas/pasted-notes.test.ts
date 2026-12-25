@@ -11,6 +11,7 @@ describe('toPastedNotes', () => {
   it.each([
     ['a plain list', 'Standups\r\n\r\n  Retros  \n', ['Standups', 'Retros']],
     ['bullets', '- one\n* two\n• three', ['one', 'two', 'three']],
+    ['a single note', '3. sprint was busy\n', ['3. sprint was busy']],
     ['numbers', '1. one\n2) two', ['one', 'two']],
     ['a to-do list', '- [ ] one\n- [x] two', ['one', 'two']],
     [

@@ -17,10 +17,12 @@ import { CanvasFrame } from './canvas-frame'
 import { LockedNotice } from './locked-notice'
 import { toNodes, withLocalState } from './nodes'
 import { NoteComposer } from './note-composer'
+import { PhonePanel } from './phone-panel'
 import { PickedCardsBar } from './picked-cards-bar'
 import { useCanvas } from './use-canvas'
 import { useCanvasDrag } from './use-canvas-drag'
 import { useComposer } from './use-composer'
+import { usePhonePanel } from './use-phone-panel'
 import { usePickedCards } from './use-picked-cards'
 import { MIN_ZOOM, useViewport } from './use-viewport'
 import { useColumnMap } from '@/components/column-badge'
@@ -80,6 +82,8 @@ export function RetroCanvas() {
     addNotes,
   })
   const { box } = composer
+  // It may be where there is no canvas to see any more.
+  const phonePanel = usePhonePanel(() => box && showForTyping(box))
   const layout = useMemo(
     () => (box ? layoutCanvas(board, [box]) : ownLayout),
     [board, box, ownLayout],
@@ -170,7 +174,7 @@ export function RetroCanvas() {
   }
 
   return (
-    <div className='relative flex min-h-0 flex-1 flex-col'>
+    <div className='flex min-h-0 flex-1 flex-col'>
       <CanvasBar
         board={board}
         isLocked={isLocked}
@@ -178,81 +182,87 @@ export function RetroCanvas() {
         problem={problem}
         hasFailedNotes={hasFailedNotes}
         addNoteRef={addNoteRef}
+        phonePanel={phonePanel}
         onAddNote={composer.open}
         onRetryNotes={retryNotes}
       />
       {isLocked && <LockedNotice />}
-      <div
-        ref={areaRef}
-        className={clsx('min-h-0 flex-1', !heldId && GLIDE)}
-        onKeyDown={handleKeyDown}
-        onKeyUp={handleKeyUp}
-        onDoubleClick={handleDoubleClick}
-      >
-        <ReactFlow
-          className='bg-page'
-          nodes={withLocalState(nodes, moved, heldId, targetId)}
-          nodeTypes={NODE_TYPES}
-          onInit={instance => {
-            start(instance, layout)
-            if (isEmpty && !isLocked) composer.open()
-          }}
-          onNodesChange={drag.letGoIfOver}
-          onNodeDragStart={(_, node) => drag.pickUp(node)}
-          onNodeDrag={drag.drag}
-          onNodeDragStop={(event, node) => {
-            // Not when the drag starts: on a touch screen that would stop the
-            // note from being draggable, and so end the drag.
-            clear()
-            void drag.drop(event, node)
-          }}
-          onNodeClick={(_, node) => node.type === 'card' && pick(node.id)}
-          onPaneClick={clear}
-          ariaLabelConfig={isLocked ? LOCKED_LABELS : LABELS}
-          elementsSelectable={false}
-          selectionKeyCode={NO_KEY}
-          multiSelectionKeyCode={NO_KEY}
-          nodeDragThreshold={4}
-          nodeExtent={EXTENT}
-          translateExtent={EXTENT}
-          panOnScroll
-          zIndexMode='manual'
-          zoomOnDoubleClick={false}
-          minZoom={MIN_ZOOM}
-          attributionPosition='bottom-left'
+      <div className='flex min-h-0 flex-1'>
+        {phonePanel.isOpen && !isLocked && (
+          <PhonePanel id={phonePanel.id} onClose={phonePanel.close} />
+        )}
+        <div
+          ref={areaRef}
+          className={clsx('min-w-0 flex-1', !heldId && GLIDE)}
+          onKeyDown={handleKeyDown}
+          onKeyUp={handleKeyUp}
+          onDoubleClick={handleDoubleClick}
         >
-          <Background bgColor='transparent' />
-          <Controls showInteractive={false} position='top-right' />
-          {box && (
-            <ViewportPortal>
-              <NoteComposer
-                box={box}
-                look={look}
-                onAdd={composer.add}
-                onResize={composer.resize}
-                onClose={closeComposer}
-              />
-            </ViewportPortal>
-          )}
-          {pickedIds.length > 0 && !heldId && (
-            <Panel position='bottom-center'>
-              <PickedCardsBar
-                key={pickedIds[0]}
-                board={board}
-                pickedIds={pickedIds}
-                action={action}
-                onAct={() => {
-                  focusLastPicked()
-                  act()
-                }}
-                onClear={() => {
-                  focusLastPicked()
-                  clear()
-                }}
-              />
-            </Panel>
-          )}
-        </ReactFlow>
+          <ReactFlow
+            className='bg-page'
+            nodes={withLocalState(nodes, moved, heldId, targetId)}
+            nodeTypes={NODE_TYPES}
+            onInit={instance => {
+              start(instance, layout)
+              if (isEmpty && !isLocked) composer.open()
+            }}
+            onNodesChange={drag.letGoIfOver}
+            onNodeDragStart={(_, node) => drag.pickUp(node)}
+            onNodeDrag={drag.drag}
+            onNodeDragStop={(event, node) => {
+              // Not when the drag starts: on a touch screen that would stop the
+              // note from being draggable, and so end the drag.
+              clear()
+              void drag.drop(event, node)
+            }}
+            onNodeClick={(_, node) => node.type === 'card' && pick(node.id)}
+            onPaneClick={clear}
+            ariaLabelConfig={isLocked ? LOCKED_LABELS : LABELS}
+            elementsSelectable={false}
+            selectionKeyCode={NO_KEY}
+            multiSelectionKeyCode={NO_KEY}
+            nodeDragThreshold={4}
+            nodeExtent={EXTENT}
+            translateExtent={EXTENT}
+            panOnScroll
+            zIndexMode='manual'
+            zoomOnDoubleClick={false}
+            minZoom={MIN_ZOOM}
+            attributionPosition='bottom-left'
+          >
+            <Background bgColor='transparent' />
+            <Controls showInteractive={false} position='top-right' />
+            {box && (
+              <ViewportPortal>
+                <NoteComposer
+                  box={box}
+                  look={look}
+                  onAdd={composer.add}
+                  onResize={composer.resize}
+                  onClose={closeComposer}
+                />
+              </ViewportPortal>
+            )}
+            {pickedIds.length > 0 && !heldId && (
+              <Panel position='bottom-center'>
+                <PickedCardsBar
+                  key={pickedIds[0]}
+                  board={board}
+                  pickedIds={pickedIds}
+                  action={action}
+                  onAct={() => {
+                    focusLastPicked()
+                    act()
+                  }}
+                  onClear={() => {
+                    focusLastPicked()
+                    clear()
+                  }}
+                />
+              </Panel>
+            )}
+          </ReactFlow>
+        </div>
       </div>
     </div>
   )
