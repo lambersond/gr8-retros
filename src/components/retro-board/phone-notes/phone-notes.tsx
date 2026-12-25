@@ -48,7 +48,15 @@ export function PhoneNotes(props: Readonly<{ board: NotesBoard }>) {
             }}
           />
         )}
-        {hasFailed && <UnsavedNotesMessage onRetry={retry} />}
+        {hasFailed && (
+          <UnsavedNotesMessage
+            onRetry={() => {
+              retry()
+              // Or it would still say that the canvas is locked.
+              void check()
+            }}
+          />
+        )}
         {notes.length > 0 && <MyNotes notes={notes} />}
         <Link
           href={`/retro/${encodeURIComponent(id)}?guest=true`}

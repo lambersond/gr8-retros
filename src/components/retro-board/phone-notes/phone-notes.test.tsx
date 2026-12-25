@@ -1,5 +1,6 @@
 import { render } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { noop } from 'lodash'
 import { renderToString } from 'react-dom/server'
 import { act, mockManyFetch, screen, useUser } from '@test-utils'
 import { PhoneNotes } from './phone-notes'
@@ -7,10 +8,13 @@ import { boardService } from '@/server/board'
 import type { NotesBoard } from './types'
 
 let mockHear: (message: { data: unknown }) => void
+let mockAttached: Promise<void>
+const mockChannel = { whenState: () => mockAttached }
 const mockRefresh = jest.fn()
 jest.mock('ably/react', () => ({
   useChannel: (_: unknown, hear: typeof mockHear) => {
     mockHear = hear
+    return { channel: mockChannel }
   },
 }))
 jest.mock('next/navigation', () => ({
@@ -37,8 +41,7 @@ const loadBoard = jest.mocked(boardService.getBoardForNotes)
 /** What the server says of the board from now on. */
 const given = (change: Partial<NotesBoard>) =>
   loadBoard.mockResolvedValue({ board: { ...CANVAS, ...change } })
-const turnIntoColumns = () =>
-  act(async () => mockHear({ data: { type: 'BOARD_CHANGED' } }))
+const hear = (type: string) => act(async () => mockHear({ data: { type } }))
 
 const setUp = (board = CANVAS) => useUser(<PhoneNotes board={board} />)
 const field = () => screen.queryByRole('textbox', { name: 'Add a note' })
@@ -51,7 +54,11 @@ const sentTo = (fetchMock: jest.Mock) =>
   ])
 
 describe('PhoneNotes', () => {
-  beforeEach(() => given({}))
+  beforeEach(() => {
+    given({})
+    // Not listening yet.
+    mockAttached = new Promise(noop)
+  })
 
   it('sends notes with Enter or the button, and is ready for the next', async () => {
     const fetchMock = mockManyFetch([{}, {}])
@@ -109,8 +116,8 @@ describe('PhoneNotes', () => {
     expect(second).toBe(first)
   })
 
-  it('says why when the canvas has been locked meanwhile', async () => {
-    mockManyFetch([{ status: 403 }])
+  it('says why when the canvas has been locked, until it no longer is', async () => {
+    mockManyFetch([{ status: 403 }, {}])
     const { user } = setUp()
     given({ isLocked: true })
 
@@ -119,6 +126,12 @@ describe('PhoneNotes', () => {
     expect(await screen.findByText(/canvas is locked/)).toBeInTheDocument()
     expect(field()).not.toBeInTheDocument()
     expect(shown()).toEqual(['Slow buildsNot sent'])
+
+    given({ isLocked: false })
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+
+    expect(shown()).toEqual(['Slow buildsSent'])
+    expect(field()).toBeInTheDocument()
   })
 
   it('leads to the board once it has columns, but lets people finish', async () => {
@@ -126,14 +139,25 @@ describe('PhoneNotes', () => {
     const { user } = setUp()
     await user.type(field()!, 'Half a no')
 
+    await hear('ADD_CARD')
+    expect(loadBoard).not.toHaveBeenCalled()
     given({ isCanvas: false })
-    await turnIntoColumns()
+    await hear('BOARD_CHANGED')
 
     expect(screen.getByRole('link')).toHaveTextContent('Open the board')
     await user.type(field()!, 'te{Enter}')
     expect(shown()).toEqual(['Half a noteSent'])
     expect(field()).not.toBeInTheDocument()
     expect(mockRefresh).not.toHaveBeenCalled()
+  })
+
+  it('knows of the columns when someone comes back to an old copy', async () => {
+    mockAttached = Promise.resolve()
+    given({ isCanvas: false })
+    setUp()
+
+    expect(await screen.findByText(/has columns/)).toBeInTheDocument()
+    expect(field()).not.toBeInTheDocument()
   })
 
   it('keeps what was typed when it comes back online for only a moment', async () => {
@@ -156,7 +180,7 @@ describe('PhoneNotes', () => {
   it('shows another screen when the board is no longer theirs to open', async () => {
     setUp()
     loadBoard.mockResolvedValue({ access: {} } as never)
-    await turnIntoColumns()
+    await hear('BOARD_CHANGED')
 
     expect(mockRefresh).toHaveBeenCalledTimes(1)
   })

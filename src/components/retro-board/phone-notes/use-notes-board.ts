@@ -39,9 +39,15 @@ export function useNotesBoard(initial: NotesBoard) {
     }
   }, [id, refresh])
 
-  useChannel({ channelName: id }, ({ data }) => {
+  const { channel } = useChannel({ channelName: id }, ({ data }) => {
     if (data?.type === 'BOARD_CHANGED') void check()
   })
+
+  // It may have columns by now: before this phone was listening, or when
+  // someone comes back here from the board. The browser then shows an old copy.
+  useEffect(() => {
+    if (initial.isCanvas) void channel.whenState('attached').then(check)
+  }, [initial.isCanvas, channel, check])
 
   useEffect(() => {
     globalThis.addEventListener(ABLY_RECONNECTED_EVENT, check)
