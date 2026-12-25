@@ -170,4 +170,36 @@ describe('providers/retro-board/cards/reducer', () => {
     expect(groups.group.votes).toBe(1)
     expect(filter).toBe(BoardCardsFilterOptions.WITH_VOTES)
   })
+
+  it('puts cards and groups somewhere else on a canvas', () => {
+    const state = createInitialState({
+      cards: [{ id: 'a' }, { id: 'b' }],
+      cardGroups: [{ id: 'g' }],
+    } as unknown as Board)
+
+    const { cards, groups } = reducer(state, {
+      type: BoardCardsMessageType.MOVE_ITEMS,
+      places: { a: { x: 1, y: 2 }, g: { x: 3, y: 4 }, gone: { x: 5, y: 6 } },
+    })
+
+    expect(cards).toEqual({
+      a: { ...state.cards.a, canvasX: 1, canvasY: 2 },
+      b: state.cards.b,
+    })
+    expect(groups.g).toMatchObject({ canvasX: 3, canvasY: 4 })
+    expect(Object.keys(groups)).toEqual(['g'])
+  })
+
+  // Who added it hears of it twice, and a lot can happen in between.
+  it('does not take a card back to how it was when it was added', () => {
+    const state = createInitialState({
+      cards: [{ id: 'a', content: 'Edited since', cardGroupId: 'g' }],
+      cardGroups: [{ id: 'g' }],
+    } as unknown as Board)
+
+    const card = { id: 'a', content: 'First' } as never
+    expect(
+      reducer(state, { type: BoardCardsMessageType.ADD_CARD, card }),
+    ).toEqual(state)
+  })
 })

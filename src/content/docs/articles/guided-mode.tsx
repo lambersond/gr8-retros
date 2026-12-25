@@ -49,8 +49,8 @@ export default function GuidedMode() {
         <BoardRoleBadge variant='simple' role={BoardRole.FACILITATOR} /> or
         above, choose <strong>Start Guided Retro</strong> in the Board Controls
         panel. The quickest way in is <strong>New Board</strong> on your profile
-        page: switch on <strong>Start as a guided retro</strong> and the board
-        opens on the Reflect phase.
+        page: pick <strong>Guided retro</strong> and the board opens on the
+        Reflect phase.
       </p>
       <ul>
         <li>

@@ -18,6 +18,7 @@ import { BoardRole } from '@/enums'
 import { ForbiddenError } from '@/lib/errors'
 import * as boardRepository from '@/server/board/board-repository'
 import { saveBoardColumns } from '@/server/board-columns/board-columns-service'
+import { canvasService } from '@/server/canvas'
 import * as cardService from '@/server/card/card-service'
 import * as cardGroupService from '@/server/card-group/card-group-service'
 import type { NextRequest } from 'next/server'
@@ -29,6 +30,7 @@ jest.mock('@/auth', () => ({
     user: { id: 'cmg1x8k2p0000v8l4h3b2a1z9', name: 'Olive' },
   }),
 }))
+jest.mock('@/lib/ably', () => ({ publishMessageToChannel: async () => {} }))
 jest.mock('@/server/ai/generate-group-label', () => ({}))
 jest.mock('next/headers', () => ({
   cookies: async () => ({ get: () => {} }),
@@ -135,6 +137,24 @@ const OPERATIONS: [string, () => Promise<unknown>][] = [
     () => cardGroupService.deleteCardGroupsByIds(['group-1']),
   ],
   ['change the columns', () => saveColumns()],
+  [
+    'add notes to a canvas',
+    () =>
+      canvasService.addNotes({
+        boardId: 'board-1',
+        creatorId: USER,
+        creatorName: 'Olive',
+        notes: [],
+      }),
+  ],
+  [
+    'move notes on a canvas',
+    () => canvasService.movePlaces('board-1', USER, {}),
+  ],
+  [
+    'turn a canvas into columns',
+    () => canvasService.turnIntoColumns('board-1', USER),
+  ],
 ]
 
 const boardIs = ({
@@ -219,6 +239,11 @@ describe('board access', () => {
   it.each([
     ['clear all cards', () => call(cards.DELETE), BoardRole.ADMIN],
     ['change the columns', () => saveColumns(), BoardRole.FACILITATOR],
+    [
+      'turn a canvas into columns',
+      () => canvasService.turnIntoColumns('board-1', USER),
+      BoardRole.FACILITATOR,
+    ],
     [
       'clear completed cards',
       () => call(completedCards.DELETE),

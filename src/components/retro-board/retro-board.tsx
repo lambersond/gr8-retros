@@ -9,7 +9,7 @@ import { CommentsSidebar } from '../comments-sidebar'
 import { SideEffectsHandler } from '../side-effects-handler'
 import { SignInGate } from '../signin-gate'
 import { BoardShareButton } from './board-share-button'
-import { RetroBoardColumns } from './retro-board-columns'
+import { BoardView } from './board-view'
 import { RetroBoardHeader } from './retro-board-header'
 import { RetroBoardProviders } from './retro-board-providers'
 import { COOKIE_KEY_RETRO_TIPS_ACK } from '@/constants/cookies'
@@ -70,7 +70,7 @@ export function RetroBoard({ board }: Readonly<{ board: Board }>) {
       <RetroBoardProviders board={board}>
         <BoardShareButton id={board.id} />
         <RetroBoardHeader id={board.id} />
-        <RetroBoardColumns />
+        <BoardView />
         <FacilitatorRemote />
         <CommentsSidebar />
         <SideEffectsHandler />

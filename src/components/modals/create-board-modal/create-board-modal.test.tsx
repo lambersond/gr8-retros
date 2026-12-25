@@ -19,7 +19,7 @@ jest.mock('next/navigation', () => ({
 }))
 
 const submit = async (
-  { isGuided }: { isGuided: boolean },
+  type: string,
   response: { status?: number; responseData: object },
   onSubmit?: () => Promise<void>,
 ) => {
@@ -28,11 +28,16 @@ const submit = async (
     response,
   ])
   const { user } = useUser(
-    <CreateBoardModal open guidedRetrosLeft={2} onSubmit={onSubmit} />,
+    <CreateBoardModal
+      open
+      guidedRetrosLeft={2}
+      includesCanvas
+      onSubmit={onSubmit}
+    />,
   )
 
   await user.type(screen.getByLabelText('Board Name'), 'Sprint 12')
-  if (isGuided) await user.click(screen.getByRole('checkbox'))
+  await user.click(screen.getByRole('radio', { name: type }))
   const button = screen.getByRole('button', { name: 'Create board' })
   await waitFor(() => expect(button).toBeEnabled())
   await user.click(button)
@@ -40,8 +45,8 @@ const submit = async (
   return fetchMock
 }
 
-const create = async (options: { isGuided: boolean }) => {
-  const fetchMock = await submit(options, { responseData: { id: 'board-1' } })
+const create = async (type: string) => {
+  const fetchMock = await submit(type, { responseData: { id: 'board-1' } })
   await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/retro/board-1'))
 
   return JSON.parse(fetchMock.mock.lastCall?.[1]?.body as string)
@@ -50,11 +55,16 @@ const create = async (options: { isGuided: boolean }) => {
 describe('components/modals/create-board-modal', () => {
   beforeEach(() => jest.clearAllMocks())
 
-  it.each([true, false])(
-    'creates the board and asks it to start a guided retro: %s',
-    async isGuided => {
-      await expect(create({ isGuided })).resolves.toEqual({
+  it.each([
+    ['Standard board', { isGuided: false, isCanvas: false }],
+    ['Guided retro', { isGuided: true, isCanvas: false }],
+    ['Canvas', { isGuided: false, isCanvas: true }],
+  ])(
+    'creates a %s, and starts it if it is guided',
+    async (type, { isGuided, isCanvas }) => {
+      await expect(create(type)).resolves.toEqual({
         boardName: 'Sprint 12',
+        isCanvas,
       })
       expect(takeGuidedStartRequest('another-board')).toBe(false)
       expect(takeGuidedStartRequest('board-1')).toBe(isGuided)
@@ -62,7 +72,7 @@ describe('components/modals/create-board-modal', () => {
   )
 
   it('stays open with the name when the board could not be created', async () => {
-    await submit({ isGuided: false }, { status: 401, responseData: {} })
+    await submit('Standard board', { status: 401, responseData: {} })
 
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     expect(screen.getByLabelText('Board Name')).toHaveValue('Sprint 12')
@@ -74,7 +84,7 @@ describe('components/modals/create-board-modal', () => {
     const onSubmit = () =>
       new Promise<void>(resolve => (finishCreating = jest.fn(resolve)))
     await submit(
-      { isGuided: false },
+      'Standard board',
       { responseData: { id: 'board-1' } },
       onSubmit,
     )

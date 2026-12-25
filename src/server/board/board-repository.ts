@@ -3,7 +3,7 @@
 import { CreateBoardProps } from './types'
 import prisma from '@/clients/prisma'
 import { decodeBoardId } from '@/lib/board-id'
-import { buildDefaultColumnData } from '@/utils/column-utils'
+import { buildDefaultColumnData, buildNotesColumn } from '@/utils/column-utils'
 import type { Prisma } from '@prisma/client'
 
 // Everything the board's page shows.
@@ -172,7 +172,7 @@ export async function updateBoardName(
 }
 
 export async function createBoard(data: CreateBoardProps) {
-  const { boardName, ownerId } = data
+  const { boardName, ownerId, isCanvas = false } = data
   // The id is the raw board name. It must match the URL-decoded route param that
   // getOrCreateBoardById and the card routes use; pre-encoding it here makes a
   // name like "My Board" persist as "My%20Board" while the board page operates
@@ -185,6 +185,7 @@ export async function createBoard(data: CreateBoardProps) {
       settings: {
         create: {
           ownerId,
+          isCanvas,
           members: {
             create: {
               userId: ownerId,
@@ -192,7 +193,9 @@ export async function createBoard(data: CreateBoardProps) {
             },
           },
           columns: {
-            createMany: { data: buildDefaultColumnData() },
+            createMany: {
+              data: isCanvas ? [buildNotesColumn()] : buildDefaultColumnData(),
+            },
           },
         },
       },

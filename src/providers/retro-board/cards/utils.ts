@@ -2,6 +2,7 @@ import { cloneDeep, mapValues } from 'lodash'
 import { BoardCardsFilterOptions, BoardCardsSortOptions } from './enums'
 import type { BoardCardsState } from './types'
 import type { Board, Card } from '@/types'
+import type { Places } from '@/utils/canvas/types'
 
 export function createInitialState(
   board: Board,
@@ -42,6 +43,18 @@ export function withGroupMembers(state: BoardCardsState): BoardCardsState {
         .map(card => card.id),
     })),
   }
+}
+
+/** Puts cards or groups somewhere else on the canvas. */
+export function withPlaces<T extends Pick<Card, 'canvasX' | 'canvasY'>>(
+  items: Record<string, T>,
+  places: Places,
+) {
+  const moved = { ...items }
+  for (const [id, { x, y }] of Object.entries(places)) {
+    if (moved[id]) moved[id] = { ...moved[id], canvasX: x, canvasY: y }
+  }
+  return moved
 }
 
 export function updateCard(

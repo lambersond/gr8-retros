@@ -4,6 +4,8 @@ import { nameAfterCard } from './default-name'
 import { restoreGroupCards } from './restore-utils'
 import prisma from '@/clients/prisma'
 import { decodeBoardId } from '@/lib/board-id'
+import { withBoardLock } from '@/server/board/with-board-lock'
+import { isCanvas, savePlaces } from '@/server/canvas/canvas-repository'
 import type {
   EditCardGroupParams,
   GroupCardsParams,
@@ -15,20 +17,6 @@ import type {
 import type { Prisma } from '@prisma/client'
 
 type Tx = Prisma.TransactionClient
-
-/**
- * Changes a board's groups, one person at a time, so what `change` reads is
- * still true when it writes. The lock is Postgres's own kind for this rather
- * than the board's row: a vote or an edit locks its card and then the board, so
- * holding the board while waiting for a card would deadlock with them. It lets
- * go by itself when the transaction ends.
- */
-function changeGroups<T>(boardId: string, change: (tx: Tx) => Promise<T>) {
-  return prisma.$transaction(async tx => {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${boardId}, 0))`
-    return change(tx)
-  })
-}
 
 const findCard = (tx: Tx, boardId: string, cardId: string) =>
   tx.card.findFirst({
@@ -79,7 +67,7 @@ export async function groupCards(params: GroupCardsParams) {
   const { boardId, cardId, targetCardId, fromGroupId } = params
   if (cardId === targetCardId) return
 
-  return changeGroups(boardId, async tx => {
+  return withBoardLock(boardId, async tx => {
     const card = await findCard(tx, boardId, cardId)
     const target = await findCard(tx, boardId, targetCardId)
     if (!card || !target) return
@@ -87,6 +75,8 @@ export async function groupCards(params: GroupCardsParams) {
     const isTogether =
       !!target.cardGroupId && target.cardGroupId === card.cardGroupId
     if (!isTogether && !isStillIn(card, fromGroupId)) return
+    // Turned into columns meanwhile, and a group belongs in one of those.
+    if (params.at && !(await isCanvas(tx, boardId))) return
 
     const { id } = target.cardGroupId
       ? { id: target.cardGroupId }
@@ -96,8 +86,11 @@ export async function groupCards(params: GroupCardsParams) {
             column: params.column,
             position: params.position,
             label: params.label || nameAfterCard(target.content),
+            canvasX: params.at?.x,
+            canvasY: params.at?.y,
           },
         })
+    await savePlaces(tx, boardId, params.places)
     return {
       group: await putInGroup(tx, id, [cardId, targetCardId]),
       ended: await endIfTooSmall(tx, boardId, fromGroupId),
@@ -109,7 +102,7 @@ export async function groupCards(params: GroupCardsParams) {
 export async function joinCardGroup(params: JoinCardGroupParams) {
   const { boardId, cardId, cardGroupId, fromGroupId } = params
 
-  return changeGroups(boardId, async tx => {
+  return withBoardLock(boardId, async tx => {
     const card = await findCard(tx, boardId, cardId)
     const group = await tx.cardGroup.findFirst({
       where: { id: cardGroupId, retroSessionId: boardId },
@@ -120,6 +113,7 @@ export async function joinCardGroup(params: JoinCardGroupParams) {
     const isIn = card.cardGroupId === cardGroupId
     if (!isIn && !isStillIn(card, fromGroupId)) return
 
+    await savePlaces(tx, boardId, params.places)
     return {
       group: await putInGroup(tx, cardGroupId, [cardId]),
       ended: await endIfTooSmall(tx, boardId, fromGroupId),
@@ -131,13 +125,14 @@ export async function joinCardGroup(params: JoinCardGroupParams) {
 export async function leaveCardGroup(params: LeaveCardGroupParams) {
   const { boardId, cardId, fromGroupId } = params
 
-  return changeGroups(boardId, async tx => {
+  return withBoardLock(boardId, async tx => {
     const card = await tx.card.findFirst({
       where: { id: cardId, retroSessionId: boardId, cardGroupId: fromGroupId },
       select: { id: true, column: true, cardGroup: true },
     })
     if (!card?.cardGroup) return
 
+    await savePlaces(tx, boardId, params.places)
     const left = await restoreGroupCards(tx, card.cardGroup, [card])
     const ended = await endIfTooSmall(tx, boardId, fromGroupId)
     return {
@@ -155,7 +150,7 @@ export async function leaveCardGroup(params: LeaveCardGroupParams) {
 export async function mergeCardGroups(params: MergeCardGroupsParams) {
   const { boardId, sourceGroupId, targetGroupId, label } = params
 
-  return changeGroups(boardId, async tx => {
+  return withBoardLock(boardId, async tx => {
     const groups = await tx.cardGroup.findMany({
       where: {
         id: { in: [sourceGroupId, targetGroupId] },

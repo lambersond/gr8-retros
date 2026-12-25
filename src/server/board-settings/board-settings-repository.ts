@@ -185,7 +185,7 @@ export async function resetBoardSettings(settingsId: string, ownerId: string) {
 
   return prisma.$transaction(async tx => {
     // 1. Reset all settings to defaults
-    await tx.boardSettings.update({
+    const { isCanvas } = await tx.boardSettings.update({
       where: { id: settingsId },
       data: {
         isPrivate: false,
@@ -223,14 +223,19 @@ export async function resetBoardSettings(settingsId: string, ownerId: string) {
       },
     })
 
-    // 2. Replace columns with standard defaults
-    await tx.boardColumn.deleteMany({ where: { boardSettingsId: settingsId } })
-    await tx.boardColumn.createMany({
-      data: defaultColumns.map(col => ({
-        boardSettingsId: settingsId,
-        ...col,
-      })),
-    })
+    // 2. Replace columns with standard defaults. The notes of a canvas are all
+    // in its one column.
+    if (!isCanvas) {
+      await tx.boardColumn.deleteMany({
+        where: { boardSettingsId: settingsId },
+      })
+      await tx.boardColumn.createMany({
+        data: defaultColumns.map(col => ({
+          boardSettingsId: settingsId,
+          ...col,
+        })),
+      })
+    }
 
     // 3. Delete invite links
     await tx.boardInvite.deleteMany({ where: { boardSettingsId: settingsId } })

@@ -137,8 +137,8 @@ export function CustomizeBoardColumnsModal({
       } else if ((typeCounts.get(trimmedType) ?? 0) > 1) {
         err.columnType = 'Must be unique'
       }
-      if (trimmedLabel.length < 3) {
-        err.label = 'Must be more than 2 characters'
+      if (!trimmedLabel) {
+        err.label = 'Must have a name'
       }
       if (Object.keys(err).length > 0) errors[col.id] = err
     }

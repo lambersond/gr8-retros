@@ -26,11 +26,18 @@ import type {
   LeaveCardGroupParams,
   MergeCardGroupsParams,
 } from '@/types'
+import type { Places } from '@/utils/canvas/types'
 
 const PROBLEM_SHOWN_MS = 8000
 
 const toDeletions = (ended?: EndedGroup): BoardCardsReducerAction[] =>
   ended ? [{ type: BoardCardsMessageType.DELETE_CARD_GROUP, ...ended }] : []
+
+// On a canvas. Goes out before what frees a card, so it turns up in its place.
+const toMoves = (places: Places = {}): BoardCardsReducerAction[] =>
+  Object.keys(places).length > 0
+    ? [{ type: BoardCardsMessageType.MOVE_ITEMS, places }]
+    : []
 
 /**
  * Puts cards in groups and takes them out, wherever that is done from. Each
@@ -92,8 +99,10 @@ export function useGroupActions() {
   const shareGroup = (
     { group, ended }: { group: CardGroupState; ended?: EndedGroup },
     movedCardIds: string[],
+    places?: Places,
   ) => {
     share(
+      ...toMoves(places),
       {
         type: BoardCardsMessageType.CREATE_CARD_GROUP,
         group,
@@ -129,7 +138,8 @@ export function useGroupActions() {
       perform(
         () => groupCards({ boardId, ...params }),
         saved => {
-          shareGroup(saved, [params.cardId, params.targetCardId])
+          const movedCardIds = [params.cardId, params.targetCardId]
+          shareGroup(saved, movedCardIds, params.places)
           if (!params.label) void nameWithAi(saved.group)
         },
       ),
@@ -140,6 +150,7 @@ export function useGroupActions() {
         ({ group, ended }) => {
           // Not the whole group: that could undo a name being given right now.
           share(
+            ...toMoves(params.places),
             {
               type: BoardCardsMessageType.ADD_CARD_TO_GROUP,
               cardId: params.cardId,
@@ -157,6 +168,7 @@ export function useGroupActions() {
         ({ isEnded, restoredCards }) => {
           const groupId = params.fromGroupId
           share(
+            ...toMoves(params.places),
             isEnded
               ? {
                   type: BoardCardsMessageType.DELETE_CARD_GROUP,

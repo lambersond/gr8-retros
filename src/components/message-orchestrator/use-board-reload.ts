@@ -25,8 +25,9 @@ const RETRY_DELAY_MS = 1000
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 
 /**
- * Gets the whole board again after this tab was offline: whatever happened in
- * the meantime was never sent to it. Returns what to call for every message.
+ * Gets the whole board again after this tab was offline, as whatever happened in
+ * the meantime was never sent to it, and when a canvas has become columns, which
+ * changes everything at once. `noteMessage` has to hear of every message.
  */
 export function useBoardReload(boardId: string) {
   const router = useRouter()
@@ -89,7 +90,9 @@ export function useBoardReload(boardId: string) {
     return () => globalThis.removeEventListener(ABLY_RECONNECTED_EVENT, reload)
   }, [reload])
 
-  return useCallback(() => {
+  const noteMessage = useCallback(() => {
     messagesRef.current += 1
   }, [])
+
+  return { reload, noteMessage }
 }

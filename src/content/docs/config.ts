@@ -4,6 +4,7 @@ import {
   Hammer,
   Settings,
   SlidersHorizontal,
+  StickyNote,
   Waypoints,
 } from 'lucide-react'
 import type { DocRegistry, DocSection } from './types'
@@ -33,6 +34,7 @@ export const docsNav: DocSection[] = [
         slug: 'guided-mode',
         icon: Waypoints,
       },
+      { title: 'Canvas', slug: 'canvas', icon: StickyNote },
       {
         title: 'Retro Actions',
         slug: 'retro-actions',
@@ -51,6 +53,7 @@ export const docsRegistry: DocRegistry = {
   'board-settings': lazy(() => import('./articles/board-settings')),
   'board-controls': lazy(() => import('./articles/board-controls')),
   'guided-mode': lazy(() => import('./articles/guided-mode')),
+  canvas: lazy(() => import('./articles/canvas')),
   'retro-actions': lazy(() => import('./articles/retro-actions')),
 }
 

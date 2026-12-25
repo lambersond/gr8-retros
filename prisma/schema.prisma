@@ -179,6 +179,10 @@ model BoardSettings {
 
   isGuidedModeEnabled      Boolean    @default(true) // TIER = SUPPORTER
 
+  // Shows as a canvas until it is turned into columns. Its notes are cards, all
+  // in one column.
+  isCanvas                 Boolean    @default(false) // TIER = SUPPORTER
+
   // Not implemented yet
   isAiSummaryEnabled       Boolean    @default(false) // TIER = SUPPORTER
 
@@ -263,6 +267,10 @@ model Card {
   position    Float?   @default(0)
   createdBy   String   @default("Anonymous")
 
+  // Where it is on a canvas
+  canvasX     Int?
+  canvasY     Int?
+
   retroSessionId String
   retroSession   RetroSession @relation(fields: [retroSessionId], references: [id], onDelete: Cascade)
   actionItems    ActionItem[]
@@ -285,6 +293,10 @@ model CardGroup {
   label          String
   column         String       
   position       Float        @default(0)
+
+  // Where it is on a canvas
+  canvasX        Int?
+  canvasY        Int?
 
   retroSessionId String
   retroSession   RetroSession @relation(fields: [retroSessionId], references: [id], onDelete: Cascade)

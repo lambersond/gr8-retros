@@ -14,13 +14,20 @@ export function CreateBoardModal({
   open = true,
   onSubmit,
   guidedRetrosLeft,
+  includesCanvas,
 }: Readonly<CreateBoardModalProps>) {
   const { isSaving, hasFailed, save, close } =
     useSaveInModal('CreateBoardModal')
   const router = useRouter()
 
-  const createBoard = async (boardName: string): Promise<string> => {
-    const { id } = await saveJson('/api/board', 'POST', { boardName })
+  const createBoard = async ({
+    boardName,
+    boardType,
+  }: CreateBoardFields): Promise<string> => {
+    const { id } = await saveJson('/api/board', 'POST', {
+      boardName,
+      isCanvas: boardType === 'canvas',
+    })
 
     if (onSubmit) {
       await onSubmit({ boardId: id })
@@ -29,11 +36,11 @@ export function CreateBoardModal({
     return id
   }
 
-  const handleSubmit = ({ boardName, isGuided }: CreateBoardFields) =>
+  const handleSubmit = (fields: CreateBoardFields) =>
     save(
-      () => createBoard(boardName),
+      () => createBoard(fields),
       id => {
-        if (isGuided) requestGuidedStart(id)
+        if (fields.boardType === 'guided') requestGuidedStart(id)
         router.push(`/retro/${id}`)
       },
     )
@@ -49,6 +56,7 @@ export function CreateBoardModal({
         onSubmit={handleSubmit}
         isSaving={isSaving}
         guidedRetrosLeft={guidedRetrosLeft}
+        includesCanvas={includesCanvas}
       />
     </Modal>
   )

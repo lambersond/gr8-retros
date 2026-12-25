@@ -34,4 +34,5 @@ export interface NewBoardButtonProps {
   ownedCount: number
   /** Undefined for someone whose plan includes guided retros. */
   guidedRetrosLeft?: number
+  includesCanvas: boolean
 }

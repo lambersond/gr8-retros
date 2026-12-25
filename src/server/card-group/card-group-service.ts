@@ -5,6 +5,8 @@ import { nameAfterCard } from './default-name'
 import { getSessionUserIdOrCookie } from '@/lib/auth-handlers'
 import { generateGroupLabel } from '@/server/ai/generate-group-label'
 import { boardAccessService } from '@/server/board-access'
+import { canvasService } from '@/server/canvas'
+import { toPlaces } from '@/utils/canvas/layout'
 import type {
   EditCardGroupParams,
   GroupCardsParams,
@@ -21,6 +23,7 @@ const cleanLabel = (label?: string) => label?.trim().slice(0, MAX_LABEL_LENGTH)
 async function openBoard(boardId: string) {
   const userId = await getSessionUserIdOrCookie()
   const board = await boardAccessService.requireBoardAccess(boardId, userId)
+  await canvasService.requireUnlocked(board)
   return board.id
 }
 
@@ -30,17 +33,21 @@ async function openBoard(boardId: string) {
 export async function groupCards(params: GroupCardsParams) {
   const boardId = await openBoard(params.boardId)
   const label = cleanLabel(params.label)
-  return repository.groupCards({ ...params, boardId, label })
+  const { at } = toPlaces({ at: params.at })
+  const places = toPlaces(params.places)
+  return repository.groupCards({ ...params, boardId, label, at, places })
 }
 
 export async function joinCardGroup(params: JoinCardGroupParams) {
   const boardId = await openBoard(params.boardId)
-  return repository.joinCardGroup({ ...params, boardId })
+  const places = toPlaces(params.places)
+  return repository.joinCardGroup({ ...params, boardId, places })
 }
 
 export async function leaveCardGroup(params: LeaveCardGroupParams) {
   const boardId = await openBoard(params.boardId)
-  return repository.leaveCardGroup({ ...params, boardId })
+  const places = toPlaces(params.places)
+  return repository.leaveCardGroup({ ...params, boardId, places })
 }
 
 export async function mergeCardGroups(params: MergeCardGroupsParams) {

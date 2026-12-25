@@ -63,6 +63,7 @@ export function IconButton({
     return (
       <Tooltip title={tooltip} placement='bottom' asChild>
         <button
+          aria-label={tooltip}
           className={buttonClasses}
           onClick={ActionIcon ? handleClick : onClick}
         >

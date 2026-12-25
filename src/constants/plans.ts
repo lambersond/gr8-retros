@@ -131,6 +131,7 @@ export const PLANS = new Map<PlanId, Plan>([
         { label: 'Group cards via drag-and-drop' },
         { label: 'Export as PDF' },
         { label: 'Unlimited guided retros' },
+        { label: 'Canvas boards' },
         { label: 'Boards retained for 180 days' },
         { label: 'Cards retained for 30 days' },
         { label: 'Sleep well knowing you are supporting a tool you love' },

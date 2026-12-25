@@ -2,11 +2,26 @@ import { useMemo } from 'react'
 import { BoardCardsMessageType } from '../enums'
 import { useBoardCardsDispatch } from '../provider'
 import { isAwaitingSave } from '../save-discussed'
+import { useBoardColumns } from '@/providers/retro-board/columns'
+import { toPlaces } from '@/utils/canvas/layout'
+
+type MessageHandler = (data: any) => void
 
 export function useBoardCardsMessageHandlers() {
   const dispatch = useBoardCardsDispatch()
 
+  const { columns } = useBoardColumns()
+
   const handlers = useMemo(() => {
+    // A canvas's groups become columns with the same id. A message about one
+    // that was still on its way by then is about how the board used to be.
+    const unlessColumn =
+      (handle: MessageHandler): MessageHandler =>
+      data => {
+        const groupId = data.payload.groupId ?? data.payload.group?.id
+        if (!columns.some(column => column.id === groupId)) handle(data)
+      }
+
     const h: Record<BoardCardsMessageType, (data: any, name?: string) => void> =
       {
         [BoardCardsMessageType.ADD_CARD]: data =>
@@ -119,25 +134,25 @@ export function useBoardCardsMessageHandlers() {
           })
         },
 
-        [BoardCardsMessageType.CREATE_CARD_GROUP]: data => {
+        [BoardCardsMessageType.CREATE_CARD_GROUP]: unlessColumn(data => {
           const { group, cardIds } = data.payload
           dispatch({
             type: BoardCardsMessageType.CREATE_CARD_GROUP,
             group,
             cardIds,
           })
-        },
+        }),
 
-        [BoardCardsMessageType.ADD_CARD_TO_GROUP]: data => {
+        [BoardCardsMessageType.ADD_CARD_TO_GROUP]: unlessColumn(data => {
           const { cardId, groupId } = data.payload
           dispatch({
             type: BoardCardsMessageType.ADD_CARD_TO_GROUP,
             cardId,
             groupId,
           })
-        },
+        }),
 
-        [BoardCardsMessageType.REMOVE_CARD_FROM_GROUP]: data => {
+        [BoardCardsMessageType.REMOVE_CARD_FROM_GROUP]: unlessColumn(data => {
           const { cardId, groupId, position, column } = data.payload
           dispatch({
             type: BoardCardsMessageType.REMOVE_CARD_FROM_GROUP,
@@ -146,16 +161,16 @@ export function useBoardCardsMessageHandlers() {
             position,
             column,
           })
-        },
+        }),
 
-        [BoardCardsMessageType.DELETE_CARD_GROUP]: data => {
+        [BoardCardsMessageType.DELETE_CARD_GROUP]: unlessColumn(data => {
           const { groupId, restoredCards } = data.payload
           dispatch({
             type: BoardCardsMessageType.DELETE_CARD_GROUP,
             groupId,
             restoredCards,
           })
-        },
+        }),
 
         [BoardCardsMessageType.UPDATE_CARD_GROUP]: data => {
           const { groupId, patch } = data.payload
@@ -186,6 +201,12 @@ export function useBoardCardsMessageHandlers() {
           })
         },
 
+        [BoardCardsMessageType.MOVE_ITEMS]: data =>
+          dispatch({
+            type: BoardCardsMessageType.MOVE_ITEMS,
+            places: toPlaces(data.payload.places),
+          }),
+
         [BoardCardsMessageType.DELETE_ORPHANED_CARDS]: data => {
           const { cardIds, groupIds } = data.payload
           dispatch({
@@ -197,7 +218,7 @@ export function useBoardCardsMessageHandlers() {
       }
 
     return h
-  }, [dispatch])
+  }, [dispatch, columns])
 
   return handlers
 }

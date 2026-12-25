@@ -5,6 +5,7 @@ import * as repository from './card-group-repository'
 import { nameCardGroup } from './card-group-service'
 import { generateGroupLabel } from '@/server/ai/generate-group-label'
 
+jest.mock('@/lib/ably', () => ({}))
 jest.mock('@/lib/auth-handlers', () => ({
   getSessionUserIdOrCookie: async () => 'ann',
 }))

@@ -1,6 +1,7 @@
 import type { CardGroupState } from '.'
 import type { BoardCardsMessageType, BoardCardsSortOptions } from '../enums'
 import type { ActionItem, Card, Comment, MessageStruct } from '@/types'
+import type { Places } from '@/utils/canvas/types'
 
 export type CardMessageData =
   | MessageStruct<BoardCardsMessageType.ADD_CARD, Card>
@@ -84,5 +85,6 @@ export type CardMessageData =
       BoardCardsMessageType.DELETE_ORPHANED_CARDS,
       { cardIds: string[]; groupIds: string[] }
     >
+  | MessageStruct<BoardCardsMessageType.MOVE_ITEMS, { places: Places }>
 
 export type CardMessage = { data: CardMessageData }
