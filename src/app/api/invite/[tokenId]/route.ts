@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from 'next/server'
 import { withAccount } from '@/lib/auth-handlers'
 import { boardInviteService } from '@/server/board-invite'
+import { boardPath } from '@/utils/board-url'
 
 export const GET = withAccount(
   async (
@@ -11,8 +12,7 @@ export const GET = withAccount(
     const { tokenId } = await params
 
     const boardId = await boardInviteService.acceptBoardInvite(tokenId, user.id)
-    const redirectUrl = `/retro/${boardId}`
 
-    return NextResponse.redirect(new URL(redirectUrl, req.url))
+    return NextResponse.redirect(new URL(boardPath(boardId), req.url))
   },
 )

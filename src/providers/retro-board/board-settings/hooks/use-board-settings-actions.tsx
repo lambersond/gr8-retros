@@ -3,6 +3,7 @@ import { BoardSettingsMessageType } from '../enums'
 import { useBoardSettings } from './use-board-settings'
 import { useBoardSettingsDispatcher } from './use-board-settings-dispatcher'
 import { useBoardMemberships } from '@/providers/board-memberships'
+import { boardApiPath } from '@/utils/board-url'
 import { copyTextToClipboard } from '@/utils/copy-text-to-clipboard'
 import type { BoardSettings } from '@/types'
 
@@ -47,7 +48,7 @@ export function useBoardSettingsActions() {
     const trimmed = name.trim()
     if (!trimmed) return
 
-    const resp = await fetch(`/api/board/${boardId}/name`, {
+    const resp = await fetch(boardApiPath(boardId, 'name'), {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name: trimmed, settingsId: id }),

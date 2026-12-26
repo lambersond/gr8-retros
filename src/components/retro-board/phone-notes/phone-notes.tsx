@@ -8,6 +8,7 @@ import { NoteForm } from './note-form'
 import { useMyNotes } from './use-my-notes'
 import { useNotesBoard } from './use-notes-board'
 import { LinkSpinner } from '@/components/link-spinner'
+import { boardPath } from '@/utils/board-url'
 import type { NotesBoard } from './types'
 
 /** A page to add notes to a canvas from a phone, while it is on a big screen. */
@@ -64,7 +65,7 @@ export function PhoneNotes(props: Readonly<{ board: NotesBoard }>) {
         )}
         {notes.length > 0 && <MyNotes notes={notes} />}
         <Link
-          href={`/retro/${encodeURIComponent(id)}?guest=true`}
+          href={`${boardPath(id)}?guest=true`}
           className='self-center rounded-md px-4 py-2.5 font-semibold underline'
         >
           {isCanvas ? 'See the canvas' : 'Open the board'}

@@ -8,7 +8,6 @@ import {
   GUIDED_RETRO_RESTART_HOURS,
 } from '@/constants'
 import { BoardRole } from '@/enums'
-import { decodeBoardId } from '@/lib/board-id'
 import { boardAccessService } from '@/server/board-access'
 import { includesGuidedRetros } from '@/utils/guided-retros'
 import type { GuidedRetroStatus } from './types'
@@ -54,7 +53,7 @@ export async function start(
 /** Whether one may still be going on. Only the live board knows for sure. */
 export async function mayBeRunning(boardId: string) {
   const since = subDays(new Date(), GUIDED_RETRO_MAX_DAYS)
-  return repository.wasStartedSince(decodeBoardId(boardId), since)
+  return repository.wasStartedSince(boardId, since)
 }
 
 /** Undefined for someone whose plan includes guided retros. */

@@ -159,12 +159,12 @@ describe('server/guided-retro/guided-retro-service', () => {
     })
   })
 
-  it('may still be running for a week, also on a board with a space in its name', async () => {
+  it('may still be running for a week', async () => {
     prismaMock.guidedRetroStart.findFirst.mockResolvedValue({
       id: '1',
     } as never)
 
-    await expect(mayBeRunning('My%20retro')).resolves.toBe(true)
+    await expect(mayBeRunning('My retro')).resolves.toBe(true)
     expect(prismaMock.guidedRetroStart.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { boardId: 'My retro', startedAt: { gte: hoursAgo(7 * 24) } },

@@ -46,17 +46,17 @@ const REQUEST = {
   nextUrl: { searchParams: new URLSearchParams({ cardId: 'card-1' }) },
 } as unknown as NextRequest
 
-const CONTEXT = {
+const contextFor = (boardId: string) => ({
   params: Promise.resolve({
-    boardId: 'board-1',
+    boardId,
     cardId: 'card-1',
     actionItemId: 'action-1',
   }),
-}
+})
 
 type Route = (req: NextRequest, context: never) => Promise<Response>
-const call = async (route: Route) => {
-  const response = await route(REQUEST, CONTEXT as never)
+const call = async (route: Route, boardId = 'board-1') => {
+  const response = await route(REQUEST, contextFor(boardId) as never)
   if (response.status === 403) throw new ForbiddenError()
 }
 
@@ -319,6 +319,22 @@ describe('board access', () => {
       await expect(operation()).resolves.not.toThrow()
     },
   )
+
+  // Next.js has decoded it by now, and twice would make it `50P split`.
+  it('looks for a board by its name as it is', async () => {
+    boardIs({ role: BoardRole.OWNER })
+
+    await call(completedCards.DELETE, '50%50 split')
+
+    const [board, cards, groups] = [
+      prismaMock.retroSession.findUnique,
+      prismaMock.card.deleteMany,
+      prismaMock.cardGroup.findMany,
+    ].map(query => query.mock.lastCall?.[0]?.where)
+    expect(board).toEqual({ id: '50%50 split' })
+    expect(cards).toMatchObject({ retroSessionId: '50%50 split' })
+    expect(groups).toEqual({ retroSessionId: '50%50 split' })
+  })
 
   it('anyone can clear completed cards until the board is claimed', async () => {
     boardIs({ isPrivate: false, isClaimed: false })

@@ -1,3 +1,4 @@
+import { decodeBoardId } from '@/lib/board-id'
 import { isChannelName } from '@/lib/channel-name'
 import type { TokenParams } from 'ably'
 import type { NextRequest } from 'next/server'
@@ -5,7 +6,7 @@ import type { NextRequest } from 'next/server'
 const ACCESS_REQUESTS = 'access-requests:'
 
 /**
- * The board to connect to, encoded as it is in the address bar.
+ * The board to connect to. It arrives encoded, as it is in the address bar.
  *
  * Tabs from before a connection was for one board don't say which, but they are
  * on its page. The referer can go once nobody has such a tab open any more.
@@ -14,10 +15,10 @@ export function getAskedBoardId({
   nextUrl,
   headers,
 }: Pick<NextRequest, 'nextUrl' | 'headers'>) {
-  return (
+  const encoded =
     nextUrl.searchParams.get('board') ??
     headers.get('referer')?.match(/\/retro\/([^/?#]+)/)?.[1]
-  )
+  return encoded && decodeBoardId(encoded)
 }
 
 /**

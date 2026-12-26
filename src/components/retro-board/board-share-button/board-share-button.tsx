@@ -7,6 +7,7 @@ import {
   useBoardPermissions,
   useBoardSettings,
 } from '@/providers/retro-board/board-settings'
+import { boardPath } from '@/utils/board-url'
 import { phoneNotesPath } from '@/utils/canvas/canvas-url'
 
 export function BoardShareButton({
@@ -32,7 +33,7 @@ export function BoardShareButton({
   const share = () => {
     const { origin } = globalThis.location
     openModal('ShareBoardModal', {
-      boardUrl: `${origin}/retro/${encodeURIComponent(id)}`,
+      boardUrl: `${origin}${boardPath(id)}`,
       inviteUrl: canShareInvite
         ? `${origin}/invite/${invite.token}`
         : undefined,

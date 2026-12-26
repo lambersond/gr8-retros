@@ -2,7 +2,6 @@
 'use server'
 
 import prisma from '@/clients/prisma'
-import { decodeBoardId } from '@/lib/board-id'
 import type {
   CreateCardParams,
   EditCardContentParams,
@@ -23,7 +22,7 @@ export async function getCardById(cardId: string) {
 }
 
 export async function createCard(params: CreateCardParams) {
-  const boardId = decodeBoardId(params.boardId)
+  const { boardId } = params
   return prisma.$transaction(async tx => {
     const [cardMaxResult, groupMaxResult] = await Promise.all([
       tx.card.aggregate({
@@ -118,11 +117,10 @@ export async function updateManyCardColumnTypes(
   migrations: { from: string; to: string }[],
 ) {
   if (migrations.length === 0) return
-  const id = decodeBoardId(boardId)
   return Promise.all(
     migrations.flatMap(({ from, to }) => {
       const move = {
-        where: { retroSessionId: id, column: from },
+        where: { retroSessionId: boardId, column: from },
         data: { column: to },
       }
       return [prisma.card.updateMany(move), prisma.cardGroup.updateMany(move)]
@@ -132,7 +130,7 @@ export async function updateManyCardColumnTypes(
 
 export async function deleteCardsByBoardId(boardId: string) {
   return prisma.card.deleteMany({
-    where: { retroSessionId: decodeBoardId(boardId) },
+    where: { retroSessionId: boardId },
   })
 }
 
@@ -152,7 +150,7 @@ export async function deleteCardsByIds(cardIds: string[]) {
 export async function deleteCompletedCardsByBoardId(boardId: string) {
   return prisma.card.deleteMany({
     where: {
-      retroSessionId: decodeBoardId(boardId),
+      retroSessionId: boardId,
       AND: [
         { isDiscussed: true },
         { actionItems: { every: { isDone: true } } },

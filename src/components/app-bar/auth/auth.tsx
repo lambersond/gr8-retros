@@ -21,8 +21,10 @@ import { IconButton, Popover } from '@/components/common'
 import { LinkSpinner } from '@/components/link-spinner'
 import { useAuth } from '@/hooks/use-auth'
 import { useModals } from '@/hooks/use-modals'
+import { decodeBoardId } from '@/lib/board-id'
 import { useBoardMemberships } from '@/providers/board-memberships'
 import { useChangelog } from '@/providers/changelog'
+import { boardPath } from '@/utils/board-url'
 
 function openSupport() {
   // Sleekplan is bootstrapped in src/app/layout.tsx — its SDK attaches an
@@ -181,11 +183,14 @@ function BoardsSection({ pathname }: Readonly<{ pathname: string | null }>) {
       {expanded && (
         <ul className='max-h-60 overflow-y-auto'>
           {boards.map(({ boardId, boardName, role }) => {
-            const isCurrent = pathname === `/retro/${boardId}`
+            const href = boardPath(boardId)
+            // Decoded, as browsers leave signs like & in a typed address alone.
+            const isCurrent =
+              decodeBoardId(pathname ?? '') === decodeBoardId(href)
             return (
               <li key={boardId}>
                 <Link
-                  href={`/retro/${boardId}`}
+                  href={href}
                   className='flex items-center gap-2 pl-4 pr-3 py-2 text-sm text-text-primary hover:bg-hover'
                 >
                   <span

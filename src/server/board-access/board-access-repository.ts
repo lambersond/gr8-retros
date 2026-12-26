@@ -1,7 +1,6 @@
 // Deliberately NOT a 'use server' module: every export of one becomes a server
 // action clients can call, and these take the user id on trust.
 import prisma from '@/clients/prisma'
-import { decodeBoardId } from '@/lib/board-id'
 import type { Prisma } from '@prisma/client'
 
 const boardFor = (userId: string) =>
@@ -24,7 +23,7 @@ const boardFor = (userId: string) =>
 
 export async function findBoard(boardId: string, userId: string) {
   return prisma.retroSession.findUnique({
-    where: { id: decodeBoardId(boardId) },
+    where: { id: boardId },
     select: boardFor(userId),
   })
 }

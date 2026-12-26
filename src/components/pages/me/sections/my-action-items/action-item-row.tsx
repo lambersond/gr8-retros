@@ -3,6 +3,7 @@ import { Square, SquareCheckBig } from 'lucide-react'
 import Link from 'next/link'
 import { IconButton, Tooltip } from '@/components/common'
 import { LinkSpinner } from '@/components/link-spinner'
+import { boardPath } from '@/utils/board-url'
 import type { ActionItemRowProps } from './types'
 
 export function ActionItemRow({
@@ -31,7 +32,7 @@ export function ActionItemRow({
       <div className='flex-1 min-w-0'>
         <Tooltip title={item.card?.content}>
           <Link
-            href={`/retro/${item.card.retroSessionId}`}
+            href={boardPath(item.card.retroSessionId)}
             className={clsx(
               'text-sm font-medium leading-snug hover:underline',
               {

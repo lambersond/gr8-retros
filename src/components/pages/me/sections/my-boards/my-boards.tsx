@@ -5,6 +5,7 @@ import { LinkSpinner } from '@/components/link-spinner'
 import { SectionCard } from '@/components/section-card'
 import { MAX_BOARDS_PER_SUBSCRIPTION } from '@/constants'
 import { PaymentTier } from '@/enums'
+import { boardPath } from '@/utils/board-url'
 import type { MyBoardsProps } from './types'
 
 export async function MyBoards({
@@ -41,7 +42,7 @@ export async function MyBoards({
               <Link
                 key={retroSession.id}
                 className='flex items-center justify-between gap-3 rounded-xl px-4 py-3 bg-card transition-colors cursor-pointer group border border-border-light hover:border-primary'
-                href={`/retro/${retroSession.id}`}
+                href={boardPath(retroSession.id)}
               >
                 <span className='text-sm text-text-primary/90 font-bold truncate group-hover:text-text-primary transition-all'>
                   {retroSession.name ?? 'Untitled Board'}

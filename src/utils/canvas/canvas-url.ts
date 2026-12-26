@@ -1,6 +1,7 @@
+import { boardApiPath, boardPath } from '@/utils/board-url'
+
 /** Where people add notes from their phone. */
-export const phoneNotesPath = (boardId: string) =>
-  `/retro/${encodeURIComponent(boardId)}/notes`
+export const phoneNotesPath = (boardId: string) => `${boardPath(boardId)}/notes`
 
 export const canvasUrl = (
   boardId: string,
@@ -12,4 +13,4 @@ export const canvasUrl = (
     | 'view'
     | 'quad-chart'
     | 'quad-chart/columns',
-) => `/api/board/${encodeURIComponent(boardId)}/${part}`
+) => boardApiPath(boardId, part)

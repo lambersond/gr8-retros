@@ -8,6 +8,7 @@ import {
   BoardCardsFilterOptions,
   useBoardCardsDispatch,
 } from '@/providers/retro-board/cards'
+import { boardApiPath } from '@/utils/board-url'
 
 export function useRetroActions(channelName: string) {
   const { openModal } = useModals()
@@ -75,7 +76,7 @@ export function useRetroActions(channelName: string) {
       confirmButtonText: 'Yes, clear board',
       onConfirm: () => {
         deleteThenBroadcast(
-          `/api/board/${channelName}/cards`,
+          boardApiPath(channelName, 'cards'),
           BoardCardsMessageType.DELETE_ALL_CARDS,
         )
       },
@@ -90,7 +91,7 @@ export function useRetroActions(channelName: string) {
       confirmButtonText: 'Yes, clear completed',
       onConfirm: () => {
         deleteThenBroadcast(
-          `/api/board/${channelName}/cards/completed`,
+          boardApiPath(channelName, 'cards/completed'),
           BoardCardsMessageType.DELETE_COMPLETED_CARDS,
         )
       },

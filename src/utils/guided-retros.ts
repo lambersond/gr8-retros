@@ -1,4 +1,5 @@
 import { FREE_GUIDED_RETROS } from '@/constants/tier-data-limits'
+import { boardApiPath } from '@/utils/board-url'
 import { isPaidTier } from '@/utils/payment-tier'
 import type { PaymentTier } from '@/enums'
 
@@ -10,4 +11,4 @@ export const describeFreeGuidedRetros = (remaining: number) =>
   `${remaining} of ${FREE_GUIDED_RETROS} free guided retros left`
 
 export const guidedRetroUrl = (boardId: string) =>
-  `/api/board/${encodeURIComponent(boardId)}/guided-retro`
+  boardApiPath(boardId, 'guided-retro')

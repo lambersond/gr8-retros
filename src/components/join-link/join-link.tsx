@@ -4,6 +4,7 @@ import { GoogleButton } from '../google-button'
 import { LinkSpinner } from '../link-spinner'
 import { auth } from '@/auth'
 import { boardInviteService } from '@/server/board-invite'
+import { boardPath } from '@/utils/board-url'
 
 export async function JoinLink({
   token,
@@ -29,7 +30,7 @@ export async function JoinLink({
       token,
       session.user.id,
     )
-    redirect(`${process.env.NEXT_PUBLIC_SITE_URL}/retro/${boardId}`)
+    redirect(`${process.env.NEXT_PUBLIC_SITE_URL}${boardPath(boardId)}`)
   }
 
   return (
@@ -56,7 +57,7 @@ export async function JoinLink({
           {canAccessAsGuest && (
             <Link
               className='inline-flex items-center cursor-pointer justify-center rounded-md border border-zinc-700 bg-zinc-600 px-4 py-2.5 text-base font-medium text-zinc-100 hover:bg-zinc-700 focus:outline-none focus:ring-2 focus:ring-zinc-400/50'
-              href={`${process.env.NEXT_PUBLIC_SITE_URL}/retro/${invite.boardSettings.retroSessionId}?guest=true`}
+              href={`${process.env.NEXT_PUBLIC_SITE_URL}${boardPath(invite.boardSettings.retroSessionId)}?guest=true`}
               referrerPolicy='no-referrer'
             >
               <span>

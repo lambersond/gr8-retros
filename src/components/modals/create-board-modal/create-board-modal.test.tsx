@@ -20,7 +20,10 @@ jest.mock('next/navigation', () => ({
 
 const submit = async (
   response: { status?: number; responseData: object },
-  onSubmit?: () => Promise<void>,
+  {
+    name = 'Sprint 12',
+    onSubmit,
+  }: { name?: string; onSubmit?: () => Promise<void> } = {},
 ) => {
   const fetchMock = mockManyFetch([
     { responseData: { available: true } },
@@ -28,7 +31,7 @@ const submit = async (
   ])
   const { user } = useUser(<CreateBoardModal open onSubmit={onSubmit} />)
 
-  await user.type(screen.getByLabelText('Board Name'), 'Sprint 12')
+  await user.type(screen.getByLabelText('Board Name'), name)
   const button = screen.getByRole('button', { name: 'Create board' })
   await waitFor(() => expect(button).toBeEnabled())
   await user.click(button)
@@ -49,6 +52,25 @@ describe('components/modals/create-board-modal', () => {
   it('takes nothing but a name, and goes to the board', async () => {
     await expect(create()).resolves.toEqual({ boardName: 'Sprint 12' })
     expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+  })
+
+  // Unencoded, `#` leads to the board of whoever named theirs `Sprint `.
+  it('goes to the board that was checked and made, whatever its name', async () => {
+    const fetchMock = await submit(
+      { responseData: { id: 'Sprint #12' } },
+      { name: 'Sprint #12 ' },
+    )
+
+    await waitFor(() =>
+      expect(mockPush).toHaveBeenCalledWith('/retro/Sprint%20%2312'),
+    )
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      '/api/board/check?name=Sprint%20%2312',
+      '/api/board',
+    ])
+    expect(JSON.parse(fetchMock.mock.lastCall?.[1]?.body as string)).toEqual({
+      boardName: 'Sprint #12',
+    })
   })
 
   it('stays busy until the page of the board is there', async () => {
@@ -77,7 +99,7 @@ describe('components/modals/create-board-modal', () => {
     let finishCreating = jest.fn()
     const onSubmit = () =>
       new Promise<void>(resolve => (finishCreating = jest.fn(resolve)))
-    await submit({ responseData: { id: 'board-1' } }, onSubmit)
+    await submit({ responseData: { id: 'board-1' } }, { onSubmit })
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Creating…' })).toBeDisabled(),
     )

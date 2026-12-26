@@ -9,6 +9,7 @@ import {
   BoardCardsMessageType,
   useSetDiscussed,
 } from '@/providers/retro-board/cards'
+import { boardApiPath } from '@/utils/board-url'
 import { saveJson } from '@/utils/save-json'
 
 export function useCard({
@@ -99,7 +100,7 @@ export function useCard({
       placeholder: 'Hupperduke will email client getting clarity on...',
       onSubmit: async data => {
         const newActionItem = await saveJson(
-          `/api/board/${id}/card/${cardId}/action-item`,
+          boardApiPath(id, `card/${cardId}/action-item`),
           'POST',
           data,
         )
@@ -149,7 +150,7 @@ export function useCard({
         assignedToId,
         onSubmit: async data => {
           const patch = await saveJson(
-            `/api/board/${id}/card/${cardId}/action-item/${actionItemId}`,
+            boardApiPath(id, `card/${cardId}/action-item/${actionItemId}`),
             'PUT',
             data,
           )

@@ -3,6 +3,7 @@ import { useAuth } from '@/hooks/use-auth'
 import { useBoardId } from '@/hooks/use-board-id'
 import { useModals } from '@/hooks/use-modals'
 import { useColumnItems } from '@/providers/retro-board/cards'
+import { boardApiPath } from '@/utils/board-url'
 import { saveJson } from '@/utils/save-json'
 
 export function useColumn(
@@ -19,7 +20,7 @@ export function useColumn(
   const handleAddCard = () => {
     openModal('UpsertContentModal', {
       onSubmit: async content => {
-        const newCard = await saveJson(`/api/board/${id}/content`, 'POST', {
+        const newCard = await saveJson(boardApiPath(id, 'content'), 'POST', {
           content,
           type: columnType,
         })

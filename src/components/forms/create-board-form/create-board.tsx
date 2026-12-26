@@ -40,7 +40,7 @@ export function CreateBoardForm({
 
     const timeout = setTimeout(async () => {
       const response = await fetch(
-        `/api/board/check?name=${encodeURI(boardName.trim())}`,
+        `/api/board/check?name=${encodeURIComponent(boardName.trim())}`,
       )
       const { available } = await response.json()
       setAvailability(available ? 'available' : 'unavailable')
