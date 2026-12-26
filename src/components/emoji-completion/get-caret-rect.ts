@@ -67,15 +67,17 @@ export function getCaretRect(
   const divRect = div.getBoundingClientRect()
   const spanRect = span.getBoundingClientRect()
 
-  const top = elRect.top + (spanRect.top - divRect.top) - element.scrollTop
-  const left = elRect.left + (spanRect.left - divRect.left) - element.scrollLeft
+  // The canvas can be zoomed in or out, unlike the mirror.
+  const scale = elRect.width / element.offsetWidth || 1
+  const down = spanRect.top - divRect.top - element.scrollTop
+  const along = spanRect.left - divRect.left - element.scrollLeft
 
   div.remove()
 
   return DOMRect.fromRect({
-    x: left,
-    y: top,
+    x: elRect.left + along * scale,
+    y: elRect.top + down * scale,
     width: 0,
-    height: spanRect.height,
+    height: spanRect.height * scale,
   })
 }

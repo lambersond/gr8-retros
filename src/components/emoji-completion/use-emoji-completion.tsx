@@ -1,9 +1,13 @@
 import { useCallback, useRef, useState, type KeyboardEvent } from 'react'
-import { findUniqueMatch, searchEmojis, type EmojiMatch } from './emoji-data'
 import { getCaretRect } from './get-caret-rect'
+import type { EmojiMatch } from './emoji-data'
 
-// `:` preceded by start-of-string or whitespace, then one-or-more shortcode chars
-const OPENING_RE = /(^|\s):([\p{L}\p{N}_+-]+)$/u
+// Fetched once someone types a shortcode: it is a long list.
+const loadEmojis = () => import('./emoji-data')
+
+// `:` preceded by start-of-string or whitespace, then shortcode chars. Two of
+// them, or Enter after a `:D` would pick an emoji.
+const OPENING_RE = /(^|\s):([\p{L}\p{N}_+-]{2,})$/u
 const CLOSING_RE = /(^|\s):([\p{L}\p{N}_+-]+):$/u
 
 type State = {
@@ -28,16 +32,22 @@ export function useEmojiCompletion({ onApply }: Options) {
   const [state, setState] = useState<State>(CLOSED)
   const caretRectRef = useRef<DOMRect>(DOMRect.fromRect())
 
-  const close = useCallback(() => setState(CLOSED), [])
+  const close = useCallback(() => setState(s => (s.open ? CLOSED : s)), [])
 
   const handleInput = useCallback(
-    (element: HTMLTextAreaElement | HTMLInputElement) => {
+    async (element: HTMLTextAreaElement | HTMLInputElement) => {
       const { value } = element
       const caret = element.selectionStart ?? 0
       const before = value.slice(0, caret)
+      const closing = CLOSING_RE.exec(before)
+      const opening = OPENING_RE.exec(before)
+      if (!closing && !opening) return close()
+
+      const { findUniqueMatch, searchEmojis } = await loadEmojis()
+      // They typed on while it was on its way.
+      if (element.value !== value || element.selectionStart !== caret) return
 
       // 1) Closing colon → try unique auto-replace
-      const closing = CLOSING_RE.exec(before)
       if (closing) {
         const shortcode = closing[2]
         const unique = findUniqueMatch(shortcode)
@@ -54,7 +64,6 @@ export function useEmojiCompletion({ onApply }: Options) {
       }
 
       // 2) Opening `:word` → show suggestions
-      const opening = OPENING_RE.exec(before)
       if (opening) {
         const shortcode = opening[2]
         const matches = searchEmojis(shortcode)
@@ -71,9 +80,9 @@ export function useEmojiCompletion({ onApply }: Options) {
         }
       }
 
-      setState(s => (s.open ? CLOSED : s))
+      close()
     },
-    [onApply],
+    [onApply, close],
   )
 
   const apply = useCallback(
