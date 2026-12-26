@@ -1,15 +1,26 @@
-import { fireEvent, screen, useUser } from '@test-utils'
+import { act, fireEvent, screen, useUser } from '@test-utils'
 import { NoteComposer } from './note-composer'
+
+jest.mock('emoji-picker-react', () => ({
+  __esModule: true,
+  default: () => <input aria-label='Search' autoFocus />,
+}))
 
 const setUp = () => {
   const onAdd = jest.fn()
   const onClose = jest.fn()
+  const onPickColor = jest.fn()
+  const toolsSlot = document.createElement('div')
+  document.body.append(toolsSlot)
   const at = (x: number) => (
     <>
       <NoteComposer
         box={{ x, y: 0, width: 216, height: 56 }}
         isAnonymous={false}
-        look={{ titleBg: '#fff', titleText: '#000', text: '#000' }}
+        look={{ paper: '#fff', ink: '#000' }}
+        toolsSlot={toolsSlot}
+        isColorPicked={false}
+        onPickColor={onPickColor}
         onAdd={onAdd}
         onResize={jest.fn()}
         onClose={onClose}
@@ -25,6 +36,7 @@ const setUp = () => {
     ...view,
     onAdd,
     onClose,
+    onPickColor,
     field: screen.getByRole('textbox'),
   }
 }
@@ -51,7 +63,7 @@ describe('NoteComposer', () => {
     const { user, field, onClose } = setUp()
 
     await user.keyboard('Kept')
-    await user.click(screen.getByRole('button'))
+    await user.click(screen.getByText('Elsewhere'))
     expect(onClose).toHaveBeenLastCalledWith('Kept')
 
     await user.type(field, ', not')
@@ -60,10 +72,52 @@ describe('NoteComposer', () => {
     expect(field).toHaveValue('')
   })
 
+  it('is still left as usual once the emoji picker was opened and closed', async () => {
+    const { user, onClose } = setUp()
+
+    await user.keyboard('Slow')
+    const smiley = screen.getByRole('button', { name: 'Insert emoji' })
+    await user.click(smiley)
+    await user.click(await screen.findByRole('textbox', { name: 'Search' }))
+    await user.click(smiley)
+    expect(smiley).toHaveFocus()
+    expect(onClose).not.toHaveBeenCalled()
+
+    await user.click(screen.getByText('Elsewhere'))
+    expect(onClose).toHaveBeenLastCalledWith('Slow')
+  })
+
+  it('stays open while its color is picked, by mouse or by keyboard', async () => {
+    const { user, field, onClose, onPickColor } = setUp()
+
+    await user.keyboard('Slow')
+    await user.click(screen.getByRole('button', { name: 'blue' }))
+    expect(field).toHaveFocus()
+    act(() => screen.getByRole('button', { name: 'pink' }).focus())
+    await user.keyboard('{Enter} builds')
+
+    expect(onPickColor.mock.calls).toEqual([['blue'], ['pink']])
+    expect(field).toHaveValue('Slow builds')
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('puts in the emoji of a shortcode, and only then adds the note', async () => {
+    const { user, field, onAdd } = setUp()
+
+    await user.keyboard('Shipped :pizza')
+    await screen.findByText(/:pizza:/)
+    await user.keyboard('{Enter}')
+    expect(field).toHaveValue('Shipped 🍕')
+    expect(onAdd).not.toHaveBeenCalled()
+
+    await user.keyboard('{Enter}')
+    expect(onAdd).toHaveBeenCalledWith(['Shipped 🍕'])
+  })
+
   it('takes the focus back when it is opened somewhere else', async () => {
     const { user, field, move } = setUp()
 
-    await user.click(screen.getByRole('button'))
+    await user.click(screen.getByText('Elsewhere'))
     expect(field).not.toHaveFocus()
     move()
 
@@ -113,7 +167,7 @@ describe('NoteComposer', () => {
 
     fireEvent.change(field, { target: { value: 'x'.repeat(256) } })
     await user.keyboard('{Enter}')
-    await user.click(screen.getByRole('button'))
+    await user.click(screen.getByText('Elsewhere'))
 
     expect(screen.getByRole('alert')).toHaveTextContent('256 of 255')
     expect(onAdd).not.toHaveBeenCalled()

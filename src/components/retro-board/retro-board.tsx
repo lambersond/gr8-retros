@@ -27,6 +27,9 @@ export function RetroBoard({
   const searchParams = useSearchParams()
   const isGuest = searchParams.get('guest') === 'true'
   const [continueAnyway, setContinueAnyway] = useState(isGuest)
+  const [canvasActions, setCanvasActions] = useState<HTMLElement | null>()
+  const [hasPhonePanel, setHasPhonePanel] = useState(false)
+  const shareButtonRef = useRef<HTMLButtonElement>(null)
 
   const guestAccessEnabled =
     !board.settings.isPrivate || board.settings.privateOpenAccess
@@ -69,9 +72,20 @@ export function RetroBoard({
         mayBeGuided={mayBeGuided}
         hasWaited={hasWaited}
       >
-        <BoardShareButton id={board.id} />
-        <RetroBoardHeader id={board.id} />
-        <BoardView />
+        <BoardShareButton
+          id={board.id}
+          buttonRef={shareButtonRef}
+          onShowPhonePanel={() => setHasPhonePanel(true)}
+        />
+        <RetroBoardHeader id={board.id} canvasActionsRef={setCanvasActions} />
+        <BoardView
+          actionsSlot={canvasActions}
+          hasPhonePanel={hasPhonePanel}
+          onClosePhonePanel={() => {
+            setHasPhonePanel(false)
+            shareButtonRef.current?.focus()
+          }}
+        />
         <FacilitatorRemote />
         <CommentsSidebar />
         <SideEffectsHandler />

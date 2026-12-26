@@ -60,7 +60,7 @@ const setup = () => useUser(<GuidedControls />, { wrapper: ModalProvider })
 async function openVoteSetup() {
   const view = setup()
   await view.user.click(screen.getByRole('button', { name: 'Next: Vote' }))
-  await screen.findByText('Start voting', { selector: 'p' })
+  await screen.findByRole('dialog', { name: 'Start voting' })
   return view
 }
 

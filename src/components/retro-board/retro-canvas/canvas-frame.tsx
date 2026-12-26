@@ -12,7 +12,9 @@ export function CanvasFrame({
     <div
       className={clsx(
         'size-full rounded-xl border-2 bg-card text-text-primary',
-        isTarget ? 'border-warning ring-3 ring-warning' : 'border-border-dark',
+        isTarget
+          ? 'border-warning outline-3 outline-offset-2 outline-warning'
+          : 'border-border-dark',
       )}
     >
       <div

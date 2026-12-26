@@ -5,9 +5,11 @@ import { GAP } from '@/utils/canvas/constants'
 import type { CanvasNode } from './types'
 import type { CanvasLayout, Point, Rect } from '@/utils/canvas/types'
 
-// From the edge of the screen, and clear of the zoom buttons on the right.
+// From the edge of the screen, and clear of the zoom buttons on the right and
+// of what can be done with a note at the bottom.
 const EDGE = 24
 const ZOOM_BUTTONS = 32
+const TOOLBAR = 48
 export const MIN_ZOOM = 0.25
 // Smaller than this, what is typed can't be read.
 const MIN_TYPING_ZOOM = 0.7
@@ -50,7 +52,7 @@ export function useViewport(areaRef: React.RefObject<HTMLElement | null>) {
     const from = toCanvas({ x: screen.left + EDGE, y: screen.top + EDGE })
     const to = toCanvas({
       x: screen.right - EDGE - ZOOM_BUTTONS,
-      y: screen.bottom - EDGE,
+      y: screen.bottom - EDGE - TOOLBAR,
     })
     return { ...from, width: to.x - from.x, height: to.y - from.y }
   }

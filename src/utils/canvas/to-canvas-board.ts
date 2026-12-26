@@ -1,5 +1,5 @@
-import type { BoardCardsState } from '@/providers/retro-board/cards'
-import type { CanvasBoard, CanvasCard, Places } from '@/utils/canvas/types'
+import type { CanvasBoard, CanvasCard, NoteColors, Places } from './types'
+import type { Card, CardGroup } from '@/types'
 
 /**
  * What the canvas shows of a board, with this person's own changes that aren't
@@ -7,9 +7,15 @@ import type { CanvasBoard, CanvasCard, Places } from '@/utils/canvas/types'
  * can leave behind for a while.
  */
 export function toCanvasBoard(
-  boardCards: Pick<BoardCardsState, 'cards' | 'groups'>,
-  moved: Places = {},
-  unsaved: CanvasCard[] = [],
+  boardCards: {
+    cards: Record<string, Card>
+    groups: Record<string, CardGroup & { cardIds: string[] }>
+  },
+  {
+    moved = {},
+    colored = {},
+    unsaved = [],
+  }: { moved?: Places; colored?: NoteColors; unsaved?: CanvasCard[] } = {},
 ): CanvasBoard {
   const placeOf = (item: {
     id: string
@@ -28,6 +34,7 @@ export function toCanvasBoard(
     createdAt: card.createdAt,
     column: card.column,
     createdBy: card.createdBy,
+    color: colored[card.id] ?? card.color ?? undefined,
     // A card can name a group that is gone, or not here yet. It shows as loose
     // rather than nowhere.
     cardGroupId:

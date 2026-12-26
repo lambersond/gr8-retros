@@ -1,9 +1,8 @@
-import type { usePhonePanel } from './use-phone-panel'
-import type { ColumnInfo } from '@/components/column-badge'
-import type { GroupingProblem } from '@/providers/retro-board/cards'
+import type { NewNotes } from '../hooks/types'
 import type {
   CanvasBoard,
   CanvasCard,
+  NoteColor,
   Places,
   Point,
   Rect,
@@ -29,8 +28,9 @@ export type CanvasAction =
     }
   | { type: 'merge'; groupId: string; targetGroupId: string }
 
-export type NoteLook = Pick<ColumnInfo, 'titleBg' | 'titleText'> & {
-  text: string
+export type NoteLook = {
+  paper: string
+  ink: string
   /** The name of its column. New notes are not from one yet. */
   from?: string
 }
@@ -52,10 +52,30 @@ export type FrameNode = Node<
 >
 export type CanvasNode = CardNode | FrameNode
 
+export type NotePaperProps = {
+  look: NoteLook
+  className: string
+  children: React.ReactNode
+}
+
+export type NoteColorsProps = {
+  /** The one they have now, if it is the same for all. */
+  paper?: string
+  /** Somebody picked it. */
+  isPicked: boolean
+  className?: string
+  onPick: (color: NoteColor) => void
+}
+
 export type NoteComposerProps = {
   box: Rect
   look: NoteLook
   isAnonymous: boolean
+  /** Where on the page its tools go. */
+  toolsSlot?: HTMLElement | null
+  isColorPicked: boolean
+  /** Not there if it would say who wrote what. */
+  onPickColor?: (color: NoteColor) => void
   /** Puts these on the canvas and moves the box to where the next one goes. */
   onAdd: (contents: string[]) => void
   onResize: (height: number) => void
@@ -63,14 +83,22 @@ export type NoteComposerProps = {
   onClose: (content?: string) => void
 }
 
-export type CanvasBarProps = {
+export type PickedCardsBarProps = {
   board: CanvasBoard
-  isLocked: boolean
-  isTouch: boolean
-  problem?: GroupingProblem
-  hasFailedNotes: boolean
-  addNoteRef: React.Ref<HTMLButtonElement>
-  phonePanel: ReturnType<typeof usePhonePanel>
-  onAddNote: () => void
-  onRetryNotes: () => void
+  pickedIds: string[]
+  /** The color they have now, if it is the same for all. */
+  paper?: string
+  isColorPicked: boolean
+  action?: CanvasAction
+  onAct: () => void
+  onPickColor: (color: NoteColor) => void
+  onClear: () => void
+}
+
+export type RetroCanvasProps = {
+  newNotes: NewNotes
+  /** Where on the page its buttons go: up in the header, clear of the notes. */
+  actionsSlot?: HTMLElement | null
+  hasPhonePanel: boolean
+  onClosePhonePanel: () => void
 }

@@ -1,9 +1,11 @@
 import { X } from 'lucide-react'
+import { NoteColors } from './note-colors'
+import { Toolbar } from './toolbar'
 import { useCard } from '@/components/card'
 import { IconButton } from '@/components/common'
 import { useAuth } from '@/hooks/use-auth'
 import { useBoardCards } from '@/providers/retro-board/cards'
-import type { CanvasAction } from './types'
+import type { CanvasAction, PickedCardsBarProps } from './types'
 import type { CanvasBoard } from '@/utils/canvas/types'
 
 const BUTTON =
@@ -27,16 +29,13 @@ function getActionLabel(action: CanvasAction, { groups }: CanvasBoard) {
 export function PickedCardsBar({
   board,
   pickedIds,
+  paper,
+  isColorPicked,
   action,
   onAct,
+  onPickColor,
   onClear,
-}: Readonly<{
-  board: CanvasBoard
-  pickedIds: string[]
-  action: CanvasAction | undefined
-  onAct: () => void
-  onClear: () => void
-}>) {
+}: Readonly<PickedCardsBarProps>) {
   const { user } = useAuth()
   const { cards } = useBoardCards()
   const card = cards[pickedIds[0]]
@@ -47,11 +46,7 @@ export function PickedCardsBar({
   const isOwnCard = pickedIds.length === 1 && card.creatorId === user.id
 
   return (
-    <div
-      role='toolbar'
-      aria-label='Picked notes'
-      className='flex w-max max-w-[92vw] items-center gap-1 rounded-lg border border-border-light bg-paper p-1.5 text-text-primary shadow-card-hover'
-    >
+    <Toolbar label='Picked notes'>
       {action ? (
         <button
           type='button'
@@ -65,6 +60,12 @@ export function PickedCardsBar({
           Pick another note to group them
         </span>
       )}
+      <NoteColors
+        paper={paper}
+        isPicked={isColorPicked}
+        className='mx-2 @max-5xl:order-last @max-5xl:basis-full @max-5xl:justify-center'
+        onPick={onPickColor}
+      />
       {isOwnCard && (
         <button
           type='button'
@@ -89,6 +90,6 @@ export function PickedCardsBar({
         intent='text-secondary'
         onClick={onClear}
       />
-    </div>
+    </Toolbar>
   )
 }

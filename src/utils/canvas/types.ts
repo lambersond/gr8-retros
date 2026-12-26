@@ -1,8 +1,14 @@
+import type { AUTO_COLOR } from './constants'
+import type { NOTE_COLORS } from '@/constants/columns/themes'
 import type { Card, Column, Point } from '@/types'
 
 export type { Places, Point } from '@/types'
 export type Size = { width: number; height: number }
 export type Rect = Point & Size
+
+export type NoteColor = (typeof NOTE_COLORS)[number]['name'] | typeof AUTO_COLOR
+/** What color to give to which notes. */
+export type NoteColors = Record<string, NoteColor>
 
 export type CanvasLayout = Record<string, Rect>
 /** Something to find room for. */
@@ -12,6 +18,8 @@ export type CanvasCard = Pick<
   Card,
   'id' | 'content' | 'createdAt' | 'column' | 'createdBy'
 > & {
+  /** The name of the one that was picked for it, if any. */
+  color?: string
   cardGroupId?: string
   /** Where it was put. Not used while it is in a group. */
   at: Point
@@ -23,7 +31,7 @@ export type CanvasBoard = { cards: CanvasCard[]; groups: CanvasGroup[] }
 
 /** What it takes to work out where everything is. */
 export type PlacedBoard = {
-  cards: Omit<CanvasCard, 'column' | 'createdBy' | 'unsaved'>[]
+  cards: Omit<CanvasCard, 'column' | 'createdBy' | 'color' | 'unsaved'>[]
   groups: CanvasGroup[]
 }
 
@@ -56,6 +64,7 @@ export type GroupColumn = Omit<
 export type NewNote = Partial<Point> & {
   id: string
   content: string
+  color?: NoteColor
   /** It was when it was written, which holds even if it is saved later. */
   isAnonymous?: boolean
 }

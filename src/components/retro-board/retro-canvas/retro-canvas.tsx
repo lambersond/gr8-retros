@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Background,
   Controls,
@@ -10,10 +10,12 @@ import {
   type CoordinateExtent,
 } from '@xyflow/react'
 import clsx from 'clsx'
-import { flushSync } from 'react-dom'
-import { CanvasBar } from './canvas-bar'
+import { uniq } from 'lodash'
+import { createPortal, flushSync } from 'react-dom'
+import { AddNoteButtons } from './add-note-buttons'
 import { CanvasCard } from './canvas-card'
 import { CanvasFrame } from './canvas-frame'
+import { CanvasMessages } from './canvas-messages'
 import { LockedNotice } from './locked-notice'
 import { toNodes, withLocalState } from './nodes'
 import { NoteComposer } from './note-composer'
@@ -22,13 +24,14 @@ import { PickedCardsBar } from './picked-cards-bar'
 import { useCanvas } from './use-canvas'
 import { useCanvasDrag } from './use-canvas-drag'
 import { useComposer } from './use-composer'
+import { useHiddenFeedbackButton } from './use-hidden-feedback-button'
 import { useNoteLook } from './use-note-look'
-import { usePhonePanel } from './use-phone-panel'
 import { usePickedCards } from './use-picked-cards'
 import { MIN_ZOOM, useViewport } from './use-viewport'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { useBoardSettings } from '@/providers/retro-board/board-settings'
 import {
+  AUTO_COLOR,
   CANVAS_LIMIT,
   CARD_PADDING,
   GROUP_HEADER,
@@ -36,7 +39,8 @@ import {
   NOTES_COLUMN,
 } from '@/utils/canvas/constants'
 import { layoutCanvas } from '@/utils/canvas/layout'
-import type { NewNotes } from '../hooks/types'
+import type { RetroCanvasProps } from './types'
+import type { NoteColor } from '@/utils/canvas/types'
 import '@xyflow/react/style.css'
 
 const NODE_TYPES = { card: CanvasCard, frame: CanvasFrame }
@@ -61,15 +65,28 @@ const isEmptySpot = (target: EventTarget) =>
   (target as HTMLElement).classList.contains('react-flow__pane')
 
 /** The board as one surface, to put notes anywhere on and group them. */
-export function RetroCanvas({ newNotes }: Readonly<{ newNotes: NewNotes }>) {
-  const { board, problem, save } = useCanvas(newNotes.unsaved)
+export function RetroCanvas({
+  newNotes,
+  actionsSlot,
+  hasPhonePanel,
+  onClosePhonePanel,
+}: Readonly<RetroCanvasProps>) {
+  useHiddenFeedbackButton()
+  const { board, problem, save, color } = useCanvas(newNotes.unsaved)
   const { settings, isCanvasLocked: isLocked } = useBoardSettings()
   const showAuthor = settings.cardAuthoring.enabled
+  const isAnonymous = settings.canvas.subsettings.anonymous.enabled
+  // People tend to stick to a color or a place, which would say who wrote what.
+  const hidesWriters = isAnonymous || !showAuthor
   const getLook = useNoteLook()
   const isTouch = useMediaQuery('(pointer: coarse)')
 
   const areaRef = useRef<HTMLDivElement>(null)
   const addNoteRef = useRef<HTMLButtonElement>(null)
+  const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>()
+  // For the notes this person adds from now on.
+  const [pickedColor, setPickedColor] = useState<NoteColor>()
+  const newColor = hidesWriters ? undefined : pickedColor
   const { start, show, showForTyping, toCanvas, getVisibleArea } =
     useViewport(areaRef)
   const ownLayout = useMemo(() => layoutCanvas(board), [board])
@@ -77,11 +94,14 @@ export function RetroCanvas({ newNotes }: Readonly<{ newNotes: NewNotes }>) {
     layout: ownLayout,
     getVisibleArea,
     show: showForTyping,
-    addNotes: newNotes.addNotes,
+    addNotes: (contents, spots) => newNotes.addNotes(contents, spots, newColor),
+    hidesWriters,
   })
   const { box } = composer
-  // It may be where there is no canvas to see any more.
-  const phonePanel = usePhonePanel(() => box && showForTyping(box))
+  // The panel takes up room, maybe right where someone is typing.
+  useEffect(() => {
+    if (hasPhonePanel && box) showForTyping(box)
+  }, [hasPhonePanel])
   const layout = useMemo(
     () => (box ? layoutCanvas(board, [box]) : ownLayout),
     [board, box, ownLayout],
@@ -145,6 +165,11 @@ export function RetroCanvas({ newNotes }: Readonly<{ newNotes: NewNotes }>) {
     if (!isLocked) toggle(id)
   }
 
+  const picked = board.cards.filter(({ id }) => pickedIds.includes(id))
+  const pickedPapers = uniq(
+    picked.map(card => getLook(card.column, card.color).paper),
+  )
+
   const handleKeyDown = (event: React.KeyboardEvent) => {
     const target = event.target as HTMLElement
     // What is being typed has its own use for these keys.
@@ -181,26 +206,21 @@ export function RetroCanvas({ newNotes }: Readonly<{ newNotes: NewNotes }>) {
   }
 
   return (
-    <div className='flex min-h-0 flex-1 flex-col'>
-      <CanvasBar
-        board={board}
-        isLocked={isLocked}
-        isTouch={isTouch}
-        problem={problem}
-        hasFailedNotes={newNotes.hasFailed}
-        addNoteRef={addNoteRef}
-        phonePanel={phonePanel}
-        onAddNote={composer.open}
-        onRetryNotes={newNotes.retry}
-      />
+    <>
+      {actionsSlot &&
+        !isLocked &&
+        createPortal(
+          <AddNoteButtons buttonRef={addNoteRef} onAddNote={composer.open} />,
+          actionsSlot,
+        )}
       {isLocked && <LockedNotice />}
       <div className='flex min-h-0 flex-1'>
-        {phonePanel.isOpen && !isLocked && (
-          <PhonePanel id={phonePanel.id} onClose={phonePanel.close} />
+        {hasPhonePanel && !isLocked && (
+          <PhonePanel onClose={onClosePhonePanel} />
         )}
         <div
           ref={areaRef}
-          className={clsx('min-w-0 flex-1', !heldId && GLIDE)}
+          className={clsx('@container min-w-0 flex-1', !heldId && GLIDE)}
           onKeyDown={handleKeyDown}
           onKeyUp={handleKeyUp}
           onDoubleClick={handleDoubleClick}
@@ -238,40 +258,70 @@ export function RetroCanvas({ newNotes }: Readonly<{ newNotes: NewNotes }>) {
             attributionPosition='bottom-left'
           >
             <Background bgColor='transparent' />
-            <Controls showInteractive={false} position='top-right' />
             {box && (
               <ViewportPortal>
                 <NoteComposer
                   box={box}
-                  look={getLook(NOTES_COLUMN)}
-                  isAnonymous={settings.canvas.subsettings.anonymous.enabled}
+                  look={getLook(NOTES_COLUMN, newColor)}
+                  isAnonymous={isAnonymous}
+                  toolsSlot={toolsSlot}
+                  isColorPicked={!!newColor}
+                  onPickColor={
+                    hidesWriters
+                      ? undefined
+                      : name =>
+                          setPickedColor(name === AUTO_COLOR ? undefined : name)
+                  }
                   onAdd={composer.add}
                   onResize={composer.resize}
                   onClose={closeComposer}
                 />
               </ViewportPortal>
             )}
-            {pickedIds.length > 0 && !heldId && (
-              <Panel position='bottom-center'>
+            {/* On a narrow canvas it goes above the facilitator's remote. */}
+            <Panel
+              position='bottom-center'
+              className='flex flex-col items-center gap-2 group-has-data-remote/page:@max-2xl:mb-36'
+            >
+              <CanvasMessages
+                problem={problem}
+                hasFailedNotes={newNotes.hasFailed}
+                onRetryNotes={newNotes.retry}
+              />
+              <div ref={setToolsSlot} className='contents' />
+              {pickedIds.length > 0 && !heldId && (
                 <PickedCardsBar
                   key={pickedIds[0]}
                   board={board}
                   pickedIds={pickedIds}
+                  paper={
+                    pickedPapers.length === 1 ? pickedPapers[0] : undefined
+                  }
+                  isColorPicked={picked.some(
+                    card => card.color && card.color !== AUTO_COLOR,
+                  )}
                   action={action}
                   onAct={() => {
                     focusLastPicked()
                     act()
+                  }}
+                  onPickColor={name => {
+                    focusLastPicked()
+                    clear()
+                    color(Object.fromEntries(pickedIds.map(id => [id, name])))
                   }}
                   onClear={() => {
                     focusLastPicked()
                     clear()
                   }}
                 />
-              </Panel>
-            )}
+              )}
+            </Panel>
+            {/* Last, so that Tab goes from a note to what can be done with it. */}
+            <Controls showInteractive={false} position='top-right' />
           </ReactFlow>
         </div>
       </div>
-    </div>
+    </>
   )
 }

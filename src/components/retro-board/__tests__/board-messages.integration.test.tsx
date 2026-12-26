@@ -31,6 +31,9 @@ jest.mock('@/providers/retro-board/board-access-requests', () => ({
 jest.mock('@/hooks/use-auth', () => ({
   useAuth: () => ({ user: { id: 'me', name: 'Ann' } }),
 }))
+jest.mock('@/hooks/use-modals', () => ({
+  useModals: () => ({ openModal: jest.fn() }),
+}))
 jest.mock('@/hooks/use-board-id', () => ({ useBoardId: () => 'board-1' }))
 jest.mock('@/server/board', () => ({
   boardService: { getOpenBoardAgain: jest.fn() },
@@ -75,8 +78,8 @@ const open = (board: Board) =>
       <BoardColumnsProvider board={board}>
         <BoardCardsProvider board={board}>
           <MessageOrchestrator boardId='board-1' hasWaited={false}>
-            <BoardShareButton id='board-1' />
-            <BoardView />
+            <BoardShareButton id='board-1' onShowPhonePanel={jest.fn()} />
+            <BoardView hasPhonePanel={false} onClosePhonePanel={jest.fn()} />
           </MessageOrchestrator>
         </BoardCardsProvider>
       </BoardColumnsProvider>

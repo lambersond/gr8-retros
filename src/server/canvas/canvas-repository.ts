@@ -1,5 +1,5 @@
 // Deliberately NOT a 'use server' module: see board-access-repository.ts.
-import { omit } from 'lodash'
+import { omit, uniq } from 'lodash'
 import prisma from '@/clients/prisma'
 import { BoardRole } from '@/enums'
 import {
@@ -13,7 +13,7 @@ import { planColumns } from '@/utils/canvas/plan-columns'
 import { findRoom } from '@/utils/canvas/room'
 import { buildDefaultColumnData, buildNotesColumn } from '@/utils/column-utils'
 import type { AddNotesParams } from './types'
-import type { NewNote, Places, Point } from '@/utils/canvas/types'
+import type { NewNote, NoteColors, Places, Point } from '@/utils/canvas/types'
 import type { Prisma } from '@prisma/client'
 
 type Tx = Prisma.TransactionClient
@@ -41,6 +41,20 @@ export async function savePlaces(tx: Tx, boardId: string, places: Places = {}) {
 export const movePlaces = (boardId: string, places: Places) =>
   prisma.$transaction(tx => savePlaces(tx, boardId, places))
 
+/** Leaves out notes of other boards. */
+export const colorNotes = (boardId: string, colors: NoteColors) =>
+  prisma.$transaction(
+    uniq(Object.values(colors)).map(color =>
+      prisma.card.updateMany({
+        where: {
+          id: { in: Object.keys(colors).filter(id => colors[id] === color) },
+          retroSessionId: boardId,
+        },
+        data: { color },
+      }),
+    ),
+  )
+
 const ORIGIN: Point = { x: 0, y: 0 }
 
 const findSettings = (tx: Tx, boardId: string) =>
@@ -51,6 +65,7 @@ const findSettings = (tx: Tx, boardId: string) =>
       isCanvas: true,
       isCanvasEnabled: true,
       canvasAnonymous: true,
+      isCardAuthoringEnabled: true,
       columns: {
         select: { id: true, columnType: true, index: true },
         orderBy: { index: 'asc' },
@@ -148,7 +163,7 @@ export async function addNotes({
 
   return withLock(boardId, async tx => {
     const settings = await findSettings(tx, boardId)
-    const { canvasAnonymous, columns } = settings
+    const { canvasAnonymous, isCardAuthoringEnabled, columns } = settings
     const isFirst = !columns.some(
       ({ columnType }) => columnType === NOTES_COLUMN,
     )
@@ -172,6 +187,9 @@ export async function addNotes({
           content: note.content,
           canvasX: note.x,
           canvasY: note.y,
+          // People tend to stick to one, which would say who wrote what.
+          color:
+            isAnonymous || !isCardAuthoringEnabled ? undefined : note.color,
           column: NOTES_COLUMN,
           position: position + i,
           creatorId,

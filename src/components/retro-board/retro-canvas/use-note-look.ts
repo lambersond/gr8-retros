@@ -1,41 +1,41 @@
-import { useCallback } from 'react'
-import { useTheme } from 'next-themes'
+import { useCallback, useMemo } from 'react'
+import { keyBy } from 'lodash'
 import { readableOn } from './readable-on'
-import { useColumnMap } from '@/components/column-badge'
-import { NOTE_PALETTE } from '@/constants'
+import { ALL_PALETTES, NOTE_COLORS, NOTE_PALETTE } from '@/constants'
+import { useBoardColumns } from '@/providers/retro-board/columns'
 import { NOTES_COLUMN } from '@/utils/canvas/constants'
 import type { NoteLook } from './types'
+import type { Column } from '@/types'
 
-const LIGHT = {
-  titleBg: NOTE_PALETTE.lightTitleBg,
-  titleText: NOTE_PALETTE.lightTitleText,
-}
-const DARK = {
-  titleBg: NOTE_PALETTE.darkTitleBg,
-  titleText: NOTE_PALETTE.darkTitleText,
-}
+// The app's own colors have a stronger tone that looks more like paper. One that
+// people picked for a column is used as it is.
+const paperFor = ({ lightTitleBg }: Pick<Column, 'lightTitleBg'>) =>
+  ALL_PALETTES.find(palette => palette.lightTitleBg === lightTitleBg)
+    ?.lightBorder ?? lightTitleBg
 
-/** How a note looks: in the color of its column, as far as it has one, and with
- * its name. */
+/**
+ * How a note looks: in the color that was picked for it or else that of its
+ * column, and with the column's name. Paper is as bright in the dark.
+ */
 export function useNoteLook() {
-  const columns = useColumnMap()
-  const { resolvedTheme } = useTheme()
-  const newNote = resolvedTheme === 'dark' ? DARK : LIGHT
+  const { columns } = useBoardColumns()
+  const byType = useMemo(() => keyBy(columns, 'columnType'), [columns])
 
   return useCallback(
-    (column: string): NoteLook => {
-      const own = columns[column]
-      const { titleBg, titleText } = own ?? columns[NOTES_COLUMN] ?? newNote
+    (column: string, color?: string): NoteLook => {
+      const own = byType[column]
+      const paper =
+        NOTE_COLORS.find(({ name }) => name === color)?.paper ??
+        paperFor(own ?? byType[NOTES_COLUMN] ?? NOTE_PALETTE)
       return {
-        titleBg,
-        titleText,
-        text: readableOn(titleBg),
+        paper,
+        ink: readableOn(paper),
         from:
           own && column !== NOTES_COLUMN
             ? [own.emoji, own.label].filter(Boolean).join(' ')
             : undefined,
       }
     },
-    [columns, newNote],
+    [byType],
   )
 }

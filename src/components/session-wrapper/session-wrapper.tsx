@@ -22,12 +22,12 @@ export function SessionWrapper({
       enableSystem
       disableTransitionOnChange
     >
-      <main className='bg-page font-sans h-screen overflow-hidden'>
+      <main className='group/page bg-page font-sans h-dvh overflow-hidden'>
         <div className='flex flex-col h-full'>
           <Providers isAuthEnabled={isAuthEnabled}>
             <AppBar />
             {children}
-            <footer className='mt-auto text-sm text-text-tertiary bg-appbar/10'>
+            <footer className='mt-auto text-sm text-text-tertiary bg-appbar/10 group-has-data-fills-screen/page:hidden'>
               <p className='p-1 text-center'>
                 Gr8 Retros © 2026 • A simple and effective retrospective tool
                 for teams

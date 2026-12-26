@@ -1,15 +1,19 @@
 'use client'
 
-import { useRef, useEffect, useState } from 'react'
+import { useId, useRef, useEffect, useState } from 'react'
 import clsx from 'clsx'
 import { X } from 'lucide-react'
 import { IconButton } from '../button'
+import { useDialogFocus } from './use-dialog-focus'
 import type { ModalProps } from './types'
 
-export function Modal({
+export function Modal(props: Readonly<ModalProps>) {
+  return props.isOpen ? <OpenModal {...props} /> : undefined
+}
+
+function OpenModal({
   children,
   headerClassName = '',
-  isOpen,
   onClose,
   title,
   subtitle,
@@ -19,6 +23,8 @@ export function Modal({
   disableContainerStyles = false,
   containerClassName = '',
 }: Readonly<ModalProps>) {
+  const titleId = useId()
+  const dialogRef = useDialogFocus()
   const headerRef = useRef<HTMLDivElement>(null)
   const [headerHeight, setHeaderHeight] = useState(52)
 
@@ -39,14 +45,20 @@ export function Modal({
     return () => {
       resizeObserver.disconnect()
     }
-  }, [isOpen, headerClassName])
-
-  if (!isOpen) return
+  }, [headerClassName])
 
   const headerClassNames = clsx(
     'flex justify-between items-center p-3',
     headerClassName,
   )
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'Escape' || event.defaultPrevented) return
+    // What it was for may be on top of it, such as a list of emoji. React also
+    // tells of those.
+    const isInside = event.currentTarget.contains(event.target as Node)
+    if (isInside && !event.nativeEvent.isComposing) onClose()
+  }
 
   return (
     <div className='fixed inset-0 flex items-center justify-center z-1200'>
@@ -56,9 +68,14 @@ export function Modal({
         onClick={onClose}
       />
       <div
+        ref={dialogRef}
+        role='dialog'
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        onKeyDown={handleKeyDown}
         data-testid='modal'
         className={clsx(
-          'relative bg-paper z-1500 overflow-hidden shadow-lg h-full sm:rounded-none',
+          'relative bg-paper outline-none z-1500 overflow-hidden shadow-lg h-full sm:rounded-none',
           {
             'sm:rounded-xl max-w-2xl min-w-full sm:min-w-sm sm:w-auto':
               !fullScreen,
@@ -71,15 +88,17 @@ export function Modal({
       >
         <div className={headerClassNames} ref={headerRef}>
           <div>
-            <p className='text-2xl font-bold text-text-primary'>{title}</p>
+            <h2 id={titleId} className='text-2xl font-bold text-text-primary'>
+              {title}
+            </h2>
             {subtitle}
           </div>
-          <IconButton icon={X} onClick={onClose} size='lg' />
+          <IconButton icon={X} label='Close' onClick={onClose} size='lg' />
         </div>
         <div
           style={{
-            maxHeight: `calc(100vh - ${headerHeight}px)`,
-            height: fullScreen ? `calc(100vh - ${headerHeight}px)` : 'auto',
+            maxHeight: `calc(100dvh - ${headerHeight}px)`,
+            height: fullScreen ? `calc(100dvh - ${headerHeight}px)` : 'auto',
           }}
           className={clsx(
             {

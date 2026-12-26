@@ -1,5 +1,6 @@
 'use client'
 
+import clsx from 'clsx'
 import { Crown } from 'lucide-react'
 import Image from 'next/image'
 import { useChooseFacilitatorModal } from './use-choose-facilitator-modal'
@@ -11,6 +12,10 @@ import {
 } from '@/providers/retro-board/controls'
 import { useCanManageFacilitator } from '@/providers/retro-board/facilitator-dice'
 import { useViewingMembers } from '@/providers/viewing-members'
+
+/** More would run into the buttons beside them. */
+const MAX_ON_PHONES = 4
+const MAX_ON_PHONES_BESIDE_FACILITATOR = 1
 
 export function ViewingMembers() {
   const { viewingMembers } = useViewingMembers()
@@ -41,8 +46,13 @@ export function ViewingMembers() {
     ([clientId]) => clientId !== chosenFacilitatorId,
   )
 
+  const maxOnPhones =
+    showPlaceholder || facilitatorEntry
+      ? MAX_ON_PHONES_BESIDE_FACILITATOR
+      : MAX_ON_PHONES
+
   return (
-    <div className='flex items-center gap-3 z-10'>
+    <div className='flex items-center gap-2 sm:gap-3 z-10'>
       {showPlaceholder && (
         <>
           {canManageFacilitator ? (
@@ -117,10 +127,13 @@ export function ViewingMembers() {
         </>
       )}
       <div className='flex items-center'>
-        {otherEntries.map(([clientId, member]) => (
+        {otherEntries.map(([clientId, member], i) => (
           <div
             key={clientId}
-            className='relative flex items-center -ml-3 first:ml-0 transition-all duration-200 hover:z-10 hover:scale-110'
+            className={clsx(
+              'relative flex items-center -ml-3 first:ml-0 transition-all duration-200 hover:z-10 hover:scale-110',
+              i >= maxOnPhones && 'max-sm:hidden',
+            )}
           >
             <Tooltip title={member.name}>
               <Image
@@ -133,6 +146,11 @@ export function ViewingMembers() {
             </Tooltip>
           </div>
         ))}
+        {otherEntries.length > maxOnPhones && (
+          <span className='ml-1 text-sm text-text-secondary sm:hidden'>
+            +{otherEntries.length - maxOnPhones}
+          </span>
+        )}
       </div>
     </div>
   )

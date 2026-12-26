@@ -23,7 +23,14 @@ import {
 } from '@/providers/retro-board/board-settings'
 import { useBoardControlsState } from '@/providers/retro-board/controls'
 
-export function RetroBoardHeader({ id }: Readonly<{ id: string }>) {
+export function RetroBoardHeader({
+  id,
+  canvasActionsRef,
+}: Readonly<{
+  id: string
+  /** Where the canvas puts its own buttons. */
+  canvasActionsRef: React.Ref<HTMLDivElement>
+}>) {
   const { boardName, isCanvas } = useBoardSettings()
   // During a guided session the second row's center becomes the phase flow and
   // its right becomes the guided controls, with Facilitator Actions kept to
@@ -79,6 +86,7 @@ export function RetroBoardHeader({ id }: Readonly<{ id: string }>) {
             />
           )}
           {!isGuided && !isCanvas && <PhaseIndicators />}
+          {isCanvas && <div ref={canvasActionsRef} className='contents' />}
         </div>
         <div className='flex-1 flex justify-end items-center gap-2'>
           {isGuided || isCanvas ? (

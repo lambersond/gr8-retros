@@ -2,6 +2,7 @@ import { forwardRef, useCallback, useRef, type ChangeEvent } from 'react'
 import { useMergeRefs } from '@floating-ui/react'
 import { EmojiPickerButton } from './emoji-picker-button'
 import { EmojiSuggestions } from './emoji-suggestions'
+import { insertAtCaret } from './insert-at-caret'
 import { useEmojiCompletion } from './use-emoji-completion'
 import { TextArea } from '@/components/common'
 import type { TextAreaProps } from '@/components/common/textarea/types'
@@ -40,10 +41,7 @@ export const EmojiTextArea = forwardRef<
     (char: string) => {
       const el = internalRef.current
       if (!el) return
-      const start = el.selectionStart
-      const end = el.selectionEnd
-      const newValue = el.value.slice(0, start) + char + el.value.slice(end)
-      applyEmojiValue(newValue, start + char.length)
+      applyEmojiValue(...insertAtCaret(el, char))
     },
     [applyEmojiValue],
   )
@@ -51,7 +49,7 @@ export const EmojiTextArea = forwardRef<
   const handleChange = useCallback(
     (e: ChangeEvent<HTMLTextAreaElement>) => {
       onChange?.(e)
-      emoji.handleInput(e.currentTarget)
+      void emoji.handleInput(e.currentTarget)
     },
     [onChange, emoji.handleInput],
   )

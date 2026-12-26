@@ -23,9 +23,8 @@ const board: CanvasBoard = {
 const nodes = (options: Partial<Parameters<typeof toNodes>[2]> = {}) =>
   toNodes(board, layoutCanvas(board), {
     getLook: column => ({
-      titleBg: '',
-      titleText: '',
-      text: '',
+      paper: '',
+      ink: '',
       from: column === 'GOOD' ? 'Went well' : undefined,
     }),
     showAuthor: true,

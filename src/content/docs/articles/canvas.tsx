@@ -49,6 +49,7 @@ export default function Canvas() {
         <li>
           The first time, your cards are laid out column by column, in the
           colors of their columns. From then on they stay where you put them.
+          Colors you pick for notes only show on the canvas.
         </li>
         <li>
           In the columns, notes you added on the canvas are in the first one,
@@ -83,6 +84,16 @@ export default function Canvas() {
           Paste a list of up to 50 lines to add a note for each. Bullets and
           numbers are left out.
         </li>
+        <li>
+          While you type, the colors at the bottom of the canvas are for this
+          note and the ones you add after it. They aren&rsquo;t there when notes
+          are anonymous or have no names on them, as your color could give you
+          away.
+        </li>
+        <li>
+          Type a colon and a word, such as <strong>:pizza</strong>, to pick an
+          emoji, or use the smiley at the bottom.
+        </li>
       </ul>
       <p>
         You don&rsquo;t have to wait for a note to be saved. If one can&rsquo;t
@@ -92,12 +103,16 @@ export default function Canvas() {
 
       <h2>Adding Notes From a Phone</h2>
       <p>
-        Choose <strong>Add from phone</strong> to show a code that everyone in
+        Open <strong>Share</strong> at the top to show a code that everyone in
         the room can scan. It opens a page with a box to type in. What you send
         appears on everyone&rsquo;s canvas, in the first free spot from the top
         left.
       </p>
       <ul>
+        <li>
+          Choose <strong>Keep it beside the canvas</strong> to leave the code
+          there while everyone adds notes.
+        </li>
         <li>
           Nobody has to sign in, unless the board is private and guests
           can&rsquo;t open it.
@@ -136,15 +151,23 @@ export default function Canvas() {
         </li>
       </ul>
 
+      <h2>Changing Colors</h2>
+      <p>
+        Click a note, or several, and pick a color at the bottom of the canvas.
+        Anyone can color any note, just like anyone can move it. The arrow
+        beside the colors gives notes their own color back: that of their
+        column, or purple for new ones.
+      </p>
+
       <h2>Turning Groups Into Columns</h2>
       <p>
         Once there is a group on the canvas, a{' '}
         <BoardRoleBadge variant='simple' role={BoardRole.FACILITATOR} /> and
-        above can choose <strong>Turn groups into columns</strong>. It first
-        shows the columns you will get. Every group becomes a column with the
-        group&rsquo;s name, from left to right as they are on the canvas.
-        Columns you already had stay if they still have notes that aren&rsquo;t
-        in a group.
+        above can open the board controls at the top and choose{' '}
+        <strong>Turn Groups Into Columns</strong>. It first shows the columns
+        you will get. Every group becomes a column with the group&rsquo;s name,
+        from left to right as they are on the canvas. Columns you already had
+        stay if they still have notes that aren&rsquo;t in a group.
       </p>
       <p>
         Everyone then switches to the columns. You can go back to the canvas

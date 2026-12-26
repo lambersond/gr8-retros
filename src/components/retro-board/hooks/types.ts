@@ -1,4 +1,4 @@
-import type { CanvasCard, Point } from '@/utils/canvas/types'
+import type { CanvasCard, NoteColor, Point } from '@/utils/canvas/types'
 
 /** Something on its way to the server, which can take a few tries. */
 export type Outgoing<T> = { value: T; hasFailed: boolean }
@@ -7,6 +7,6 @@ export type Outgoing<T> = { value: T; hasFailed: boolean }
 export type NewNotes = {
   unsaved: CanvasCard[]
   hasFailed: boolean
-  addNotes: (contents: string[], spots: Point[]) => void
+  addNotes: (contents: string[], spots: Point[], color?: NoteColor) => void
   retry: () => void
 }

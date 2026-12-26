@@ -24,23 +24,31 @@ const EMOJIS: EmojiMatch[] = Object.values((data as RawData).emojis)
   .map(e => ({
     char: unifiedToChar(e.u),
     name: e.n.at(-1)!,
-    keywords: e.n,
+    // Its name is the last one.
+    keywords: e.n.map(keyword => keyword.toLowerCase()),
   }))
+
+// The way they are written in a shortcode: `:party_popper:`.
+const toWords = (query: string) => query.toLowerCase().replaceAll('_', ' ')
+
+const isName = (query: string, { keywords }: EmojiMatch) =>
+  keywords.at(-1) === query
 
 /**
  * Search emojis by keyword query, scored by match quality.
- * Score: 0 = exact keyword, 1 = keyword starts-with, 2 = keyword contains.
+ * Score: -1 = its name, 0 = exact keyword, 1 = keyword starts-with, 2 = keyword
+ * contains.
  */
 export function searchEmojis(query: string, limit = 8): EmojiMatch[] {
   if (!query) return []
-  const q = query.toLowerCase()
+  const q = toWords(query)
   const scored: { emoji: EmojiMatch; score: number }[] = []
 
   for (const emoji of EMOJIS) {
-    let best = Number.POSITIVE_INFINITY
+    let best = isName(q, emoji) ? -1 : Number.POSITIVE_INFINITY
     for (const kw of emoji.keywords) {
       if (kw === q) {
-        best = 0
+        best = Math.min(best, 0)
         break
       }
       if (kw.startsWith(q)) {
@@ -57,12 +65,14 @@ export function searchEmojis(query: string, limit = 8): EmojiMatch[] {
 }
 
 /**
- * Returns the emoji when exactly one entry has the query as an exact keyword.
+ * Returns the emoji with that name, or else the only one with it as a keyword.
  * Used to decide whether to auto-replace `:shortcode:` on closing colon.
  */
 export function findUniqueMatch(query: string): EmojiMatch | undefined {
   if (!query) return undefined
-  const q = query.toLowerCase()
+  const q = toWords(query)
   const exact = EMOJIS.filter(e => e.keywords.includes(q))
-  return exact.length === 1 ? exact[0] : undefined
+  return (
+    exact.find(e => isName(q, e)) ?? (exact.length === 1 ? exact[0] : undefined)
+  )
 }

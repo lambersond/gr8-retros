@@ -1,9 +1,10 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   useFloating,
   useDismiss,
+  useMergeRefs,
   useInteractions,
   offset,
   flip,
@@ -32,15 +33,23 @@ export function EmojiPickerButton({
   className,
 }: Readonly<Props>) {
   const [open, setOpen] = useState(false)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const close = () => {
+    setOpen(false)
+    // Its search field, which had the focus, goes away.
+    buttonRef.current?.focus()
+  }
+  const toggle = () => (open ? close() : setOpen(true))
 
   const { refs, floatingStyles, context } = useFloating({
     open,
-    onOpenChange: setOpen,
+    onOpenChange: isOpen => (isOpen ? setOpen(true) : close()),
     placement: 'top-end',
     whileElementsMounted: autoUpdate,
     middleware: [offset(4), flip({ padding: 8 }), shift({ padding: 8 })],
   })
 
+  const ref = useMergeRefs([refs.setReference, buttonRef])
   const dismiss = useDismiss(context)
   const { getReferenceProps, getFloatingProps } = useInteractions([dismiss])
 
@@ -48,9 +57,11 @@ export function EmojiPickerButton({
     <>
       <button
         id={id}
-        ref={refs.setReference}
+        ref={ref}
         type='button'
         aria-label='Insert emoji'
+        aria-haspopup='dialog'
+        aria-expanded={open}
         className={
           className ??
           'flex items-center justify-center rounded-md p-1 text-text-secondary hover:text-text-primary hover:bg-hover'
@@ -58,7 +69,11 @@ export function EmojiPickerButton({
         {...getReferenceProps({
           onMouseDown: e => {
             e.preventDefault()
-            setOpen(prev => !prev)
+            toggle()
+          },
+          // Only by keyboard: a click has toggled it already.
+          onClick: e => {
+            if (e.detail === 0) toggle()
           },
         })}
       >
@@ -70,7 +85,12 @@ export function EmojiPickerButton({
             ref={refs.setFloating}
             style={floatingStyles}
             className='z-1500'
-            {...getFloatingProps()}
+            {...getFloatingProps({
+              // A press that leaves the search field would end what is typed.
+              onMouseDown: e => {
+                if (!(e.target instanceof HTMLInputElement)) e.preventDefault()
+              },
+            })}
           >
             <EmojiPicker
               theme={'auto' as Theme}

@@ -83,6 +83,7 @@ function setUp() {
         getVisibleArea: () => ({ x: 0, y: 0, width: 1400, height: 700 }),
         show: () => {},
         addNotes: newNotes.addNotes,
+        hidesWriters: false,
       })
       const { cards } = useBoardCards()
       const dispatch = useBoardCardsDispatch()
@@ -184,6 +185,24 @@ describe('the canvas', () => {
 
     await dropAt('slow', { x: 0, y: 300 })
     expect(result.current.layout.slow).toMatchObject(EMPTY)
+    expect(result.current.problem).toBe('failed')
+  })
+
+  it('colors notes right away, and undoes it if that could not be saved', async () => {
+    const { result } = setUp()
+    const colorOf = (id: string) =>
+      result.current.board.cards.find(card => card.id === id)?.color
+
+    const fetchMock = mockManyFetch([{ responseData: {} }, { status: 500 }])
+    await act(async () => result.current.color({ slow: 'blue', p: 'blue' }))
+    expect(fetchMock.mock.lastCall?.[0]).toBe('/api/board/board-1/colors')
+    expect(lastBody(fetchMock)).toEqual({ slow: 'blue', p: 'blue' })
+    expect([colorOf('slow'), colorOf('p')]).toEqual(['blue', 'blue'])
+
+    act(() => result.current.color({ slow: 'pink' }))
+    expect(colorOf('slow')).toBe('pink')
+    await act(async () => {})
+    expect(colorOf('slow')).toBe('blue')
     expect(result.current.problem).toBe('failed')
   })
 

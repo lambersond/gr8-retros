@@ -2,6 +2,7 @@ import { forwardRef, useCallback, useRef, type ChangeEvent } from 'react'
 import { useMergeRefs } from '@floating-ui/react'
 import { EmojiPickerButton } from './emoji-picker-button'
 import { EmojiSuggestions } from './emoji-suggestions'
+import { insertAtCaret } from './insert-at-caret'
 import { useEmojiCompletion } from './use-emoji-completion'
 import { Input } from '@/components/common'
 import type { InputProps } from '@/components/common/input/types'
@@ -35,10 +36,7 @@ export const EmojiInput = forwardRef<HTMLInputElement, EmojiInputProps>(
       (char: string) => {
         const el = internalRef.current
         if (!el) return
-        const start = el.selectionStart ?? 0
-        const end = el.selectionEnd ?? 0
-        const newValue = el.value.slice(0, start) + char + el.value.slice(end)
-        applyEmojiValue(newValue, start + char.length)
+        applyEmojiValue(...insertAtCaret(el, char))
       },
       [applyEmojiValue],
     )
@@ -46,7 +44,7 @@ export const EmojiInput = forwardRef<HTMLInputElement, EmojiInputProps>(
     const handleChange = useCallback(
       (e: ChangeEvent<HTMLInputElement>) => {
         onChange?.(e)
-        emoji.handleInput(e.currentTarget)
+        void emoji.handleInput(e.currentTarget)
       },
       [onChange, emoji.handleInput],
     )

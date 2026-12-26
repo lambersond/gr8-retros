@@ -5,6 +5,7 @@
 import { prismaMock } from '../../../jest.setup'
 import {
   addNotes,
+  colorNotes,
   endCanvas,
   movePlaces,
   requireUnlocked,
@@ -25,6 +26,7 @@ const given = ({
   isCanvas = true,
   isCanvasEnabled = true,
   canvasAnonymous = false,
+  hasNames = true,
   columns = [NOTES_COLUMN],
   owners = SUPPORTER,
   role = BoardRole.MEMBER,
@@ -32,6 +34,7 @@ const given = ({
   isCanvas?: boolean
   isCanvasEnabled?: boolean
   canvasAnonymous?: boolean
+  hasNames?: boolean
   columns?: string[]
   owners?: PaymentTier
   role?: BoardRole
@@ -56,6 +59,7 @@ const given = ({
     isCanvas,
     isCanvasEnabled,
     canvasAnonymous,
+    isCardAuthoringEnabled: hasNames,
     columns: columns.map((columnType, index) => ({
       id: `id-${columnType}`,
       columnType,
@@ -107,10 +111,13 @@ describe('server/canvas/canvas-service', () => {
   beforeEach(() => {
     jest.mocked(publishMessageToChannel).mockClear()
     prismaMock.$transaction.mockImplementation((run: unknown) =>
-      (run as (tx: typeof prismaMock) => Promise<unknown>)(prismaMock),
+      Array.isArray(run)
+        ? Promise.all(run)
+        : (run as (tx: typeof prismaMock) => Promise<unknown>)(prismaMock),
     )
     for (const write of [
       prismaMock.card.createMany,
+      prismaMock.card.updateMany,
       prismaMock.boardColumn.createMany,
       prismaMock.boardColumn.deleteMany,
       update,
@@ -147,8 +154,12 @@ describe('server/canvas/canvas-service', () => {
     await expect(
       movePlaces('board-1', 'me', { n: { x: 0, y: 0 } }),
     ).rejects.toThrow(ForbiddenError)
+    await expect(colorNotes('board-1', 'me', { n: 'blue' })).rejects.toThrow(
+      ForbiddenError,
+    )
 
     expect(prismaMock.card.createMany).not.toHaveBeenCalled()
+    expect(prismaMock.card.updateMany).not.toHaveBeenCalled()
     expect(publishMessageToChannel).not.toHaveBeenCalled()
   })
 
@@ -214,6 +225,49 @@ describe('server/canvas/canvas-service', () => {
       jest.mocked(publishMessageToChannel).mock.lastCall ?? []
     expect(JSON.stringify(messages)).toContain('"id":"n"')
     expect(JSON.stringify(messages)).not.toContain('"me"')
+  })
+
+  it.each([
+    ['kept', {}, 'blue'],
+    ['left out when ideas are anonymous', { canvasAnonymous: true }, undefined],
+    ['left out when names are hidden', { hasNames: false }, undefined],
+  ])('a new note has its color %s', async (_, situation, color) => {
+    given(situation)
+
+    await add([{ ...NOTES[0], color: 'blue' }])
+
+    const [args] = prismaMock.card.createMany.mock.lastCall ?? []
+    expect(args).toMatchObject({ data: [{ id: 'n', color }] })
+  })
+
+  it('colors notes of this board alone, and tells everyone', async () => {
+    given({})
+
+    await colorNotes('board-1', 'me', { a: 'blue', b: 'pink', c: 'blue' })
+
+    expect(prismaMock.card.updateMany.mock.calls).toEqual([
+      [
+        {
+          where: { id: { in: ['a', 'c'] }, retroSessionId: 'board-1' },
+          data: { color: 'blue' },
+        },
+      ],
+      [
+        {
+          where: { id: { in: ['b'] }, retroSessionId: 'board-1' },
+          data: { color: 'pink' },
+        },
+      ],
+    ])
+    const [, messages] =
+      jest.mocked(publishMessageToChannel).mock.lastCall ?? []
+    expect(messages).toHaveLength(3)
+    expect(messages).toContainEqual({
+      data: {
+        type: 'UPDATE_CARD',
+        payload: { cardId: 'b', patch: { color: 'pink' } },
+      },
+    })
   })
 
   it('finds a free place for a note from a phone', async () => {

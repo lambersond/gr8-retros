@@ -10,10 +10,7 @@ import { copyTextToClipboard } from '@/utils/copy-text-to-clipboard'
  * A code that everyone in the room can scan to add notes. Beside the canvas and
  * not on top of it, as it stays there while people add and group notes.
  */
-export function PhonePanel({
-  id,
-  onClose,
-}: Readonly<{ id: string; onClose: () => void }>) {
+export function PhonePanel({ onClose }: Readonly<{ onClose: () => void }>) {
   const { private: privacy } = useBoardSettings().settings
   const isMembersOnly =
     privacy.enabled && !privacy.subsettings.openAccess.enabled
@@ -23,7 +20,6 @@ export function PhonePanel({
 
   return (
     <section
-      id={id}
       aria-label='Add notes from a phone'
       className='flex w-72 shrink-0 flex-col gap-2 overflow-y-auto border-r border-border-light bg-paper p-3 text-sm text-text-primary max-sm:hidden 2xl:w-96'
     >
