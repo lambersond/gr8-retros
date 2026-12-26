@@ -1,6 +1,7 @@
 import { Suspense } from 'react'
 import { CircularLoader } from '@/components/common'
 import { PhoneNotesContainer } from '@/components/retro-board/phone-notes'
+import { decodeBoardId } from '@/lib/board-id'
 import type { Metadata, Viewport } from 'next'
 
 export const metadata: Metadata = { title: 'Add Notes' }
@@ -15,7 +16,7 @@ export default async function NotesPage({
 
   return (
     <Suspense fallback={<CircularLoader fullscreen />}>
-      <PhoneNotesContainer id={id} />
+      <PhoneNotesContainer id={decodeBoardId(id)} />
     </Suspense>
   )
 }

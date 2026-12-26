@@ -20,4 +20,11 @@ describe('utils/board-url', () => {
       expect(search + hash).toBe('')
     }
   })
+
+  it('keeps leading to where a board from before June 2026 has been since', () => {
+    expect(boardPath('My%20Board')).toBe('/retro/My%20Board')
+    expect(boardApiPath('My%20Board', 'cards')).toBe(
+      '/api/board/My%2520Board/cards',
+    )
+  })
 })

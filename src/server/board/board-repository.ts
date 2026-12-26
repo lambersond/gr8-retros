@@ -2,7 +2,6 @@
 
 import { CreateBoardProps } from './types'
 import prisma from '@/clients/prisma'
-import { decodeBoardId } from '@/lib/board-id'
 import { buildDefaultColumnData } from '@/utils/column-utils'
 import type { Prisma } from '@prisma/client'
 
@@ -55,8 +54,7 @@ const BOARD_CONTENT = {
   },
 } satisfies Prisma.RetroSessionInclude
 
-export async function getOrCreateBoardById(rawId: string) {
-  const id = decodeBoardId(rawId)
+export async function getOrCreateBoardById(id: string) {
   const board = await prisma.retroSession.upsert({
     where: { id },
     create: {
@@ -99,17 +97,17 @@ export async function getOrCreateBoardById(rawId: string) {
   return board
 }
 
-export async function findBoardById(rawId: string) {
+export async function findBoardById(id: string) {
   return prisma.retroSession.findUnique({
-    where: { id: decodeBoardId(rawId) },
+    where: { id },
     include: BOARD_CONTENT,
   })
 }
 
 /** Without what is on it. `members` holds at most its owner and that user. */
-export async function findBoardForNotes(rawId: string, userId: string) {
+export async function findBoardForNotes(id: string, userId: string) {
   return prisma.retroSession.findUnique({
-    where: { id: decodeBoardId(rawId) },
+    where: { id },
     select: {
       id: true,
       name: true,
@@ -180,12 +178,8 @@ export async function deleteManyBoardsByIds(boardIds: string[]) {
   })
 }
 
-export async function getBoardByName(rawId: string) {
-  return prisma.retroSession.findUnique({
-    where: {
-      id: decodeBoardId(rawId),
-    },
-  })
+export async function getBoardByName(id: string) {
+  return prisma.retroSession.findUnique({ where: { id } })
 }
 
 export async function updateBoardName(

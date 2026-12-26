@@ -21,6 +21,7 @@ import { IconButton, Popover } from '@/components/common'
 import { LinkSpinner } from '@/components/link-spinner'
 import { useAuth } from '@/hooks/use-auth'
 import { useModals } from '@/hooks/use-modals'
+import { decodeBoardId } from '@/lib/board-id'
 import { useBoardMemberships } from '@/providers/board-memberships'
 import { useChangelog } from '@/providers/changelog'
 import { boardPath } from '@/utils/board-url'
@@ -183,7 +184,9 @@ function BoardsSection({ pathname }: Readonly<{ pathname: string | null }>) {
         <ul className='max-h-60 overflow-y-auto'>
           {boards.map(({ boardId, boardName, role }) => {
             const href = boardPath(boardId)
-            const isCurrent = pathname === href
+            // Decoded, as browsers leave signs like & in a typed address alone.
+            const isCurrent =
+              decodeBoardId(pathname ?? '') === decodeBoardId(href)
             return (
               <li key={boardId}>
                 <Link

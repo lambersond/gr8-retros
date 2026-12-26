@@ -3,7 +3,6 @@
 import { nameAfterCard } from './default-name'
 import { restoreGroupCards } from './restore-utils'
 import prisma from '@/clients/prisma'
-import { decodeBoardId } from '@/lib/board-id'
 import { withBoardLock } from '@/server/board/with-board-lock'
 import { savePlaces } from '@/server/canvas/canvas-repository'
 import type {
@@ -251,7 +250,7 @@ export async function deleteCardGroupsByIds(groupIds: string[]) {
 
 export async function getCardGroupsWithCardCount(boardId: string) {
   return prisma.cardGroup.findMany({
-    where: { retroSessionId: decodeBoardId(boardId) },
+    where: { retroSessionId: boardId },
     select: {
       id: true,
       _count: { select: { cards: true } },

@@ -1,19 +1,16 @@
 /**
- * Board ids are the decoded, human-readable board name (e.g. "Customer Success
- * Retro"). Dynamic route params can reach the server still percent-encoded
- * (e.g. "Customer%20Success%20Retro") depending on the Next.js layer, which —
- * if used verbatim against the DB — creates duplicate sessions (one encoded,
- * one not), shows encoded text in the header, and causes `retroSessionId` FK
- * violations when adding cards.
+ * A board's id is the name someone gave it, like `Sprint 12`. In the address bar
+ * it is encoded, and Next.js hands it to pages and `useParams` that way.
  *
- * Normalize every board id at the DB boundary to the decoded canonical form.
- * Idempotent: decoding an already-decoded name is a no-op, and the try/catch
- * keeps names containing a literal '%' safe.
+ * Decode it right where it comes from the address, and only once: a second time
+ * makes `50%50 split` into `50P split`. The params of API routes and whatever
+ * the browser sends along are decoded already.
  */
 export function decodeBoardId(boardId: string): string {
   try {
     return decodeURIComponent(boardId)
   } catch {
+    // Someone typed a name with a loose % in the address bar.
     return boardId
   }
 }
