@@ -1,3 +1,5 @@
+export { QuadChartButton } from './quad-chart-button'
+export { QuadChartDialog } from './quad-chart-dialog'
 export { SwitchViewButton } from './switch-view-button'
 export { TurnIntoColumnsButton } from './turn-into-columns-button'
 export { TurnIntoColumnsDialog } from './turn-into-columns-dialog'

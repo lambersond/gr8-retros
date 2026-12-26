@@ -9,6 +9,7 @@ let mockIsCanvas: boolean
 let mockHasFacilitator: boolean
 let mockHasTimer: boolean
 let mockHasCanvas: boolean
+let mockQuadChart: { isOn: boolean } | undefined
 
 jest.mock('@/hooks/use-auth', () => ({
   useAuth: () => ({ user: { id: 'me' } }),
@@ -25,6 +26,7 @@ jest.mock('@/providers/retro-board/board-settings', () => ({
   useBoardSettings: () => ({
     boardTier: 'SUPPORTER',
     isCanvas: mockIsCanvas,
+    quadChart: mockQuadChart,
     settings: {
       timer: { enabled: mockHasTimer },
       music: { enabled: false },
@@ -57,6 +59,9 @@ jest.mock('./canvas/switch-view-button', () => ({
 }))
 jest.mock('./canvas/turn-into-columns-dialog', () => ({
   TurnIntoColumnsDialog: () => 'The columns there would be',
+}))
+jest.mock('./canvas/quad-chart-dialog', () => ({
+  QuadChartDialog: () => 'The charts there are',
 }))
 jest.mock('./music', () => ({}))
 jest.mock('./timer', () => ({ TimerInputs: () => 'Timer inputs' }))
@@ -166,5 +171,27 @@ describe('components/board-controls', () => {
 
     expect(screen.getByText(/The columns there would/)).toBeInTheDocument()
     expect(screen.queryByText('Switch view')).not.toBeInTheDocument()
+  })
+  it.each([
+    ['chart to choose', 'Show Quad Chart', undefined, 'The charts there are'],
+    [
+      'columns there would be',
+      'Turn Quadrants Into Columns',
+      { isOn: true },
+      'The columns there would be',
+    ],
+  ])('shows the %s until the chart changes', async (_, button, chart, text) => {
+    mockIsCanvas = true
+    mockHasFacilitator = true
+    mockQuadChart = chart
+    const { rerender } = render(<BoardControls />)
+
+    await userEvent.click(pill()!)
+    await userEvent.click(screen.getByText(button))
+    expect(screen.getByText(text)).toBeInTheDocument()
+
+    mockQuadChart = { isOn: !chart }
+    rerender(<BoardControls />)
+    expect(screen.queryByText(text)).not.toBeInTheDocument()
   })
 })

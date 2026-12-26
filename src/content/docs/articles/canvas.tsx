@@ -167,11 +167,57 @@ export default function Canvas() {
         <strong>Turn Groups Into Columns</strong>. It first shows the columns
         you will get. Every group becomes a column with the group&rsquo;s name,
         from left to right as they are on the canvas. Columns you already had
-        stay if they still have notes that aren&rsquo;t in a group.
+        stay if they still have notes that aren&rsquo;t in a group. While a quad
+        chart is on, its quadrants become columns instead: hide it first.
       </p>
       <p>
         Everyone then switches to the columns. You can go back to the canvas
         later, but the groups are columns from then on.
+      </p>
+
+      <h2>Sorting Notes With a Quad Chart</h2>
+      <p>
+        A quad chart puts four named areas beside the notes, for everyone to
+        sort them into: <strong>Impact / Effort</strong>, the{' '}
+        <strong>Eisenhower Matrix</strong> or <strong>SWOT</strong>. A{' '}
+        <BoardRoleBadge variant='simple' role={BoardRole.FACILITATOR} /> and
+        above can open the board controls at the top and choose{' '}
+        <strong>Show Quad Chart</strong>. Everyone sees the same chart.
+      </p>
+      <ul>
+        <li>
+          Drag a note or a group into a quadrant. A quadrant grows as you add to
+          it.
+        </li>
+        <li>
+          Or click one or more notes and choose <strong>Move to</strong>. A note
+          that is in a group takes the whole group along.
+        </li>
+        <li>
+          With a keyboard, go to a note with <strong>Tab</strong> and press{' '}
+          <strong>1</strong> to <strong>4</strong>, from left to right and from
+          top to bottom. You then go on to the next note that isn&rsquo;t in a
+          quadrant.
+        </li>
+        <li>
+          Choose the plus in a quadrant to add notes right there. With{' '}
+          <strong>Add note</strong> at the top they go beside the chart.
+        </li>
+        <li>Facilitators can click the name of a quadrant to change it.</li>
+        <li>
+          <strong>Hide Quad Chart</strong> takes it away and leaves the notes
+          where they are. When you show the same one again, it is as you left
+          it. With another one you start over: the notes in the old one go
+          beside it.
+        </li>
+      </ul>
+      <p>
+        <strong>Turn Quadrants Into Columns</strong> makes a column of each
+        quadrant, with its notes from left to right, and from top to bottom for
+        those above each other, so you can discuss them one by one. Groups stay
+        groups. When you go back to the canvas, everything is where it was, also
+        cards you have moved to another column since. Notes have the color of
+        their new column.
       </p>
 
       <h2>If the Plan Ends</h2>

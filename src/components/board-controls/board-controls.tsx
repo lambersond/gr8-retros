@@ -6,6 +6,8 @@ import { ChevronDown, StickyNote, Vote, Waypoints } from 'lucide-react'
 import { Popover } from '../common'
 import { BoardControlItem } from './board-control-item'
 import {
+  QuadChartButton,
+  QuadChartDialog,
   SwitchViewButton,
   TurnIntoColumnsButton,
   TurnIntoColumnsDialog,
@@ -36,6 +38,7 @@ import {
   useBoardControlsActions,
   useBoardControlsState,
 } from '@/providers/retro-board/controls'
+import type { ColumnSource } from './canvas/types'
 
 const PILL =
   'px-2 py-1 text-xl font-mono text-center select-none z-10 flex items-center gap-2'
@@ -64,7 +67,8 @@ export function BoardControls() {
   const {
     user: { id: userId },
   } = useAuth()
-  const { settings, boardTier, isCanvas } = useBoardSettings()
+  const { settings, boardTier, isCanvas, isCanvasLocked, quadChart } =
+    useBoardSettings()
   const {
     isFacilitatorMode,
     votingState,
@@ -81,9 +85,14 @@ export function BoardControls() {
   const toggleFacilitatorMode = useBoardControlsActions(
     a => a.toggleFacilitatorMode,
   )
-  const [isMakingColumns, setIsMakingColumns] = useState(false)
-  // It is done, or someone else has switched everyone.
-  if (isMakingColumns && !isCanvas) setIsMakingColumns(false)
+  const columnSource = quadChart?.isOn ? 'quadrants' : 'groups'
+  const [dialog, setDialog] = useState<ColumnSource | 'chart'>()
+  const closeDialog = () => setDialog(undefined)
+  // It is done, or someone else has switched everyone or changed the chart.
+  const isOver =
+    !isCanvas ||
+    (dialog === 'chart' ? quadChart?.isOn : dialog !== columnSource)
+  if (dialog && isOver) closeDialog()
   const canFacilitate = user.hasFacilitator
   const isVotingOpen = votingState === VotingState.OPEN
   const isVotingIdle = votingState === VotingState.IDLE
@@ -255,9 +264,15 @@ export function BoardControls() {
                   <SwitchViewButton />
                 </BoardControlItem>
               )}
+              {isCanvas && canFacilitate && !isCanvasLocked && (
+                <BoardControlItem>
+                  <QuadChartButton onChoose={() => setDialog('chart')} />
+                </BoardControlItem>
+              )}
               {isCanvas && canFacilitate && (
                 <TurnIntoColumnsButton
-                  onClick={() => setIsMakingColumns(true)}
+                  source={columnSource}
+                  onClick={() => setDialog(columnSource)}
                 />
               )}
             </div>
@@ -276,8 +291,9 @@ export function BoardControls() {
         {isVotingOpen && <VotingProgressBar />}
       </div>
       {showVotesRemaining && isVotingOpen && <IAmDoneButton />}
-      {isMakingColumns && (
-        <TurnIntoColumnsDialog onClose={() => setIsMakingColumns(false)} />
+      {dialog === 'chart' && <QuadChartDialog onClose={closeDialog} />}
+      {dialog && dialog !== 'chart' && (
+        <TurnIntoColumnsDialog source={dialog} onClose={closeDialog} />
       )}
     </div>
   )
