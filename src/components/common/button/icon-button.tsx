@@ -6,10 +6,12 @@ import { Tooltip } from '../tooltip'
 import type { IconButtonProps } from './types'
 
 export function IconButton({
+  ref,
   icon: Icon,
   actionIcon: ActionIcon,
   onClick,
   tooltip,
+  label = tooltip,
   size = 'md',
   intent = 'normal',
   className,
@@ -63,6 +65,7 @@ export function IconButton({
     return (
       <Tooltip title={tooltip} placement='bottom' asChild>
         <button
+          ref={ref}
           aria-label={tooltip}
           className={buttonClasses}
           onClick={ActionIcon ? handleClick : onClick}
@@ -78,7 +81,12 @@ export function IconButton({
   }
 
   return (
-    <button className={buttonClasses} onClick={onClick}>
+    <button
+      ref={ref}
+      aria-label={label}
+      className={buttonClasses}
+      onClick={onClick}
+    >
       <Icon className={sizeClasses} />
     </button>
   )
