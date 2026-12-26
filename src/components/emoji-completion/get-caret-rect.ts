@@ -1,35 +1,33 @@
 const MIRROR_PROPERTIES = [
   'direction',
-  'boxSizing',
+  'box-sizing',
   'width',
-  'overflowX',
-  'overflowY',
-  'borderTopWidth',
-  'borderRightWidth',
-  'borderBottomWidth',
-  'borderLeftWidth',
-  'paddingTop',
-  'paddingRight',
-  'paddingBottom',
-  'paddingLeft',
-  'fontStyle',
-  'fontVariant',
-  'fontWeight',
-  'fontStretch',
-  'fontSize',
-  'fontSizeAdjust',
-  'lineHeight',
-  'fontFamily',
-  'textAlign',
-  'textTransform',
-  'textIndent',
-  'textDecoration',
-  'letterSpacing',
-  'wordSpacing',
-  'tabSize',
-  'whiteSpace',
-  'wordWrap',
-  'wordBreak',
+  'overflow-x',
+  'overflow-y',
+  'border-top-width',
+  'border-right-width',
+  'border-bottom-width',
+  'border-left-width',
+  'padding-top',
+  'padding-right',
+  'padding-bottom',
+  'padding-left',
+  'font-style',
+  'font-variant',
+  'font-weight',
+  'font-stretch',
+  'font-size',
+  'font-size-adjust',
+  'line-height',
+  'font-family',
+  'text-align',
+  'text-transform',
+  'text-indent',
+  'text-decoration',
+  'letter-spacing',
+  'word-spacing',
+  'tab-size',
+  'word-break',
 ] as const
 
 /**
@@ -49,6 +47,7 @@ export function getCaretRect(
   div.style.overflowWrap = 'break-word'
   div.style.height = 'auto'
   div.style.overflow = 'hidden'
+  div.style.borderStyle = 'solid'
 
   for (const prop of MIRROR_PROPERTIES) {
     div.style.setProperty(prop, computed.getPropertyValue(prop))
@@ -65,7 +64,8 @@ export function getCaretRect(
 
   const elRect = element.getBoundingClientRect()
   const divRect = div.getBoundingClientRect()
-  const spanRect = span.getBoundingClientRect()
+  // What comes after the caret can go on for more lines.
+  const spanRect = span.getClientRects()[0] ?? span.getBoundingClientRect()
 
   // The canvas can be zoomed in or out, unlike the mirror.
   const scale = elRect.width / element.offsetWidth || 1

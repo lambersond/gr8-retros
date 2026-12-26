@@ -34,15 +34,16 @@ export function EmojiPickerButton({
 }: Readonly<Props>) {
   const [open, setOpen] = useState(false)
   const buttonRef = useRef<HTMLButtonElement>(null)
-  const toggle = () => setOpen(prev => !prev)
+  const close = () => {
+    setOpen(false)
+    // Its search field, which had the focus, goes away.
+    buttonRef.current?.focus()
+  }
+  const toggle = () => (open ? close() : setOpen(true))
 
   const { refs, floatingStyles, context } = useFloating({
     open,
-    onOpenChange: isOpen => {
-      setOpen(isOpen)
-      // Its search field, which had the focus, goes away.
-      buttonRef.current?.focus()
-    },
+    onOpenChange: isOpen => (isOpen ? setOpen(true) : close()),
     placement: 'top-end',
     whileElementsMounted: autoUpdate,
     middleware: [offset(4), flip({ padding: 8 }), shift({ padding: 8 })],
