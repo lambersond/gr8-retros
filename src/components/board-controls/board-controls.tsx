@@ -1,9 +1,10 @@
 'use client'
 
 import clsx from 'clsx'
-import { ChevronDown, Vote, Waypoints } from 'lucide-react'
+import { ChevronDown, StickyNote, Vote, Waypoints } from 'lucide-react'
 import { Popover } from '../common'
 import { BoardControlItem } from './board-control-item'
+import { SwitchViewButton, canSwitchView } from './canvas'
 import { FacilitateSessionButton } from './facilitate'
 import { StartGuidedRetroButton, isGuidedRetroAvailable } from './guided'
 import {
@@ -76,13 +77,14 @@ export function BoardControls() {
   )
   const canFacilitate = user.hasFacilitator
   const isVotingOpen = votingState === VotingState.OPEN
+  const isVotingIdle = votingState === VotingState.IDLE
   const inGuidedVote = guidedActive && guidedPhase === GuidedPhase.VOTE
   // Timer and music stay available in every phase. The participant voting UI
   // (vote indicator + "Cast My Votes") shows in the normal flow when voting is
   // enabled, and always during the guided Vote phase — that phase forces a
   // voting session open regardless of the board's voting setting, so the
   // controls follow it rather than the (possibly disabled) setting.
-  // None of it is for a canvas: that has to become columns first.
+  // None of it is for a canvas: that is back in the columns.
   const showVoting =
     !isCanvas &&
     !isFacilitatorMode &&
@@ -126,12 +128,23 @@ export function BoardControls() {
     !isVotingOpen &&
     !isFacilitatorMode &&
     isGuidedRetroAvailable(settings.guidedMode.enabled, boardTier)
+  const showSwitchView =
+    canFacilitate &&
+    canSwitchView({
+      isCanvas,
+      isEnabled: settings.canvas.enabled,
+      boardTier,
+      // The same goes for adding a card in the columns: after a vote only what
+      // has votes is shown.
+      isBusy: guidedActive || !isVotingIdle || isFacilitatorMode,
+    })
   const shouldRender =
     settings.timer.enabled ||
     settings.music.enabled ||
     showVoting ||
     showFacilitate ||
     showGuided ||
+    showSwitchView ||
     showGuidedVoteConfig
   const showPopover =
     settings.music.enabled ||
@@ -139,6 +152,7 @@ export function BoardControls() {
       userPermissions['timer.restricted.canControl']) ||
     showFacilitate ||
     showGuided ||
+    showSwitchView ||
     showGuidedVoteConfig
   const canVote = userPermissions['voting.restricted.canVote']
   const showVotesRemaining = showVoting && canVote
@@ -146,9 +160,9 @@ export function BoardControls() {
   // opens (e.g. timer and music both off): show an idle vote icon to open it.
   const showIdleVoteIcon = showGuidedVoteConfig && !showVotesRemaining
   // Something to click when nothing else is shown there.
-  const showGuidedIcon =
-    showGuided &&
+  const isPillEmpty =
     !showVotesRemaining &&
+    !showIdleVoteIcon &&
     !settings.timer.enabled &&
     !settings.music.enabled
 
@@ -156,8 +170,11 @@ export function BoardControls() {
     <>
       {showVotesRemaining && <VotesRemaining />}
       {showIdleVoteIcon && <Vote className='text-text-secondary' />}
-      {showGuidedIcon && (
+      {isPillEmpty && showGuided && (
         <Waypoints aria-label='Guided retro' className='text-text-secondary' />
+      )}
+      {isPillEmpty && showSwitchView && (
+        <StickyNote aria-label='Board canvas' className='text-text-secondary' />
       )}
       {showGuidedVoteCount && <VotesSubmitted />}
       {settings.timer.enabled && <TimeRemaining />}
@@ -222,6 +239,11 @@ export function BoardControls() {
               {showGuided && (
                 <BoardControlItem className='flex items-center gap-2'>
                   <StartGuidedRetroButton />
+                </BoardControlItem>
+              )}
+              {showSwitchView && (
+                <BoardControlItem className='flex items-center gap-2'>
+                  <SwitchViewButton />
                 </BoardControlItem>
               )}
             </div>

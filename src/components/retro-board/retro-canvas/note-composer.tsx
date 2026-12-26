@@ -24,6 +24,7 @@ import type { NoteComposerProps } from './types'
 export function NoteComposer({
   box,
   look,
+  isAnonymous,
   onAdd,
   onResize,
   onClose,
@@ -50,8 +51,8 @@ export function NoteComposer({
     onResize(cardSize(text).height)
   }
 
-  // Nothing says so when a focused field is removed, as it is when the canvas
-  // turns into columns. What was typed is still added, in parts if it has to be.
+  // Nothing says so when a focused field is removed, as it is when everyone goes
+  // to the columns. What was typed is still added, in parts if it has to be.
   const leftoverRef = useRef(() => {})
   useLayoutEffect(() => {
     leftoverRef.current = () => {
@@ -99,12 +100,13 @@ export function NoteComposer({
 
   return (
     <div
-      className='nodrag nopan pointer-events-auto absolute z-10 rounded-md border border-l-4 text-sm text-text-primary shadow-card-hover ring-3 ring-primary'
+      className='nodrag nopan pointer-events-auto absolute z-10 rounded-md border border-l-4 text-sm shadow-card-hover ring-3 ring-primary'
       style={{
         transform: `translate(${box.x}px, ${box.y}px)`,
         width: box.width,
         height: box.height,
         padding: `${CARD_PADDING - 1}px ${CARD_PADDING - 1}px 0 ${CARD_PADDING - 4}px`,
+        color: look.text,
         backgroundColor: look.titleBg,
         borderColor: look.titleText,
       }}
@@ -138,7 +140,7 @@ export function NoteComposer({
             {problem}
           </span>
         ) : (
-          'Enter adds it'
+          `Enter adds it${isAnonymous ? ', without your name' : ''}`
         )}
       </p>
     </div>

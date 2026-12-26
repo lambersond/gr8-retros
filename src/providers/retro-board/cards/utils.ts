@@ -1,4 +1,4 @@
-import { mapValues } from 'lodash'
+import { mapValues, pickBy } from 'lodash'
 import { BoardCardsFilterOptions, BoardCardsSortOptions } from './enums'
 import type { BoardCardsState } from './types'
 import type { Board, Card } from '@/types'
@@ -24,7 +24,9 @@ export function createInitialState(
     base.groups[group.id] = { ...group, cardIds: [] }
   }
 
-  return withGroupMembers(base)
+  // Clearing a board can leave its groups behind, with nothing in them.
+  const state = withGroupMembers(base)
+  return { ...state, groups: pickBy(state.groups, group => group.cardIds[0]) }
 }
 
 /**

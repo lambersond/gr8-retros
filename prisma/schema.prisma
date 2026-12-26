@@ -179,9 +179,12 @@ model BoardSettings {
 
   isGuidedModeEnabled      Boolean    @default(true) // TIER = SUPPORTER
 
-  // Shows as a canvas until it is turned into columns. Its notes are cards, all
-  // in one column.
-  isCanvas                 Boolean    @default(false) // TIER = SUPPORTER
+  // Lets facilitators switch everyone between the board's columns and a canvas.
+  isCanvasEnabled          Boolean    @default(false) // TIER = SUPPORTER
+  // New notes on the canvas don't say who wrote them.
+  canvasAnonymous          Boolean    @default(false)
+  // Which of the two everyone sees right now. Both show the same cards.
+  isCanvas                 Boolean    @default(false)
 
   // Not implemented yet
   isAiSummaryEnabled       Boolean    @default(false) // TIER = SUPPORTER
@@ -266,6 +269,8 @@ model Card {
   votes       Int      @default(0)
   position    Float?   @default(0)
   createdBy   String   @default("Anonymous")
+  // Nobody but its writer may be sent its creatorId.
+  isAnonymous Boolean  @default(false)
 
   // Where it is on a canvas
   canvasX     Int?

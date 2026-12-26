@@ -34,6 +34,7 @@ const CANVAS: NotesBoard = {
   id: 'Sprint 42',
   name: 'Sprint 42',
   isCanvas: true,
+  isAnonymous: false,
   isLocked: false,
 }
 
@@ -134,7 +135,7 @@ describe('PhoneNotes', () => {
     expect(field()).toBeInTheDocument()
   })
 
-  it('leads to the board once it has columns, but lets people finish', async () => {
+  it('leads to the board during the columns, but lets people finish', async () => {
     mockManyFetch([{}])
     const { user } = setUp()
     await user.type(field()!, 'Half a no')
@@ -149,6 +150,34 @@ describe('PhoneNotes', () => {
     expect(shown()).toEqual(['Half a noteSent'])
     expect(field()).not.toBeInTheDocument()
     expect(mockRefresh).not.toHaveBeenCalled()
+
+    given({})
+    await hear('BOARD_CHANGED')
+    expect(field()).toBeInTheDocument()
+  })
+
+  it('goes by the last answer it asked for, whatever comes in first', async () => {
+    setUp()
+    const early = Promise.withResolvers<never>()
+    loadBoard.mockReturnValueOnce(early.promise)
+    await hear('BOARD_CHANGED')
+    given({ isCanvas: false })
+    await hear('BOARD_CHANGED')
+
+    await act(async () => early.resolve({ board: CANVAS } as never))
+
+    expect(field()).not.toBeInTheDocument()
+  })
+
+  it('says that notes are anonymous, and sends them that way', async () => {
+    const fetchMock = mockManyFetch([{}])
+    const { user } = setUp({ ...CANVAS, isAnonymous: true })
+    expect(screen.getByText(/don't say who wrote them/)).toBeInTheDocument()
+
+    await user.type(field()!, 'Slow builds{Enter}')
+
+    const [note] = JSON.parse(fetchMock.mock.lastCall?.[1]?.body as string)
+    expect(note.isAnonymous).toBe(true)
   })
 
   it('knows of the columns when someone comes back to an old copy', async () => {
@@ -156,7 +185,7 @@ describe('PhoneNotes', () => {
     given({ isCanvas: false })
     setUp()
 
-    expect(await screen.findByText(/has columns/)).toBeInTheDocument()
+    expect(await screen.findByText(/on the columns/)).toBeInTheDocument()
     expect(field()).not.toBeInTheDocument()
   })
 
@@ -206,7 +235,7 @@ describe('PhoneNotes', () => {
 
   it.each([
     ['is locked', { isLocked: true }, /canvas is locked/],
-    ['has columns', { isCanvas: false }, /has columns/],
+    ['shows its columns', { isCanvas: false }, /on the columns/],
   ])('has no box when the board %s', (_, board, message) => {
     setUp({ ...CANVAS, ...board })
 

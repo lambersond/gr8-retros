@@ -15,6 +15,7 @@ export type Board = {
     isActionItemsEnabled: boolean
     isAiSummaryEnabled: boolean
     isCanvas: boolean
+    isCanvasEnabled: boolean
     isCardAuthoringEnabled: boolean
     isCommentsEnabled: boolean
     isDragAndDropEnabled: boolean
@@ -29,6 +30,7 @@ export type Board = {
     actionItemsAnytime: boolean
     actionItemsRestricted: boolean
     aiCardGroupNamingEnabled: boolean
+    canvasAnonymous: boolean
     cardGroupingEnabled: boolean
     commentsAnytime: boolean
     commentsRestricted: boolean
@@ -100,6 +102,7 @@ export type Board = {
     canvasX: number | null
     canvasY: number | null
     createdBy: string
+    isAnonymous: boolean
     cardGroupId: string | null
     comments: {
       id: string

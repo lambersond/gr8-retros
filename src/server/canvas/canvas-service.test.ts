@@ -1,18 +1,21 @@
 /**
  * @jest-environment node
  */
+/* eslint-disable unicorn/no-null -- what Prisma answers */
 import { prismaMock } from '../../../jest.setup'
 import {
   addNotes,
+  endCanvas,
   movePlaces,
-  requireCanvasPlan,
   requireUnlocked,
+  switchView,
   turnIntoColumns,
 } from './canvas-service'
 import { BoardRole, PaymentTier } from '@/enums'
 import { publishMessageToChannel } from '@/lib/ably'
 import { ForbiddenError } from '@/lib/errors'
-import { LANE_WIDTH } from '@/utils/canvas/constants'
+import { LANE_WIDTH, NOTES_COLUMN } from '@/utils/canvas/constants'
+import type { NewNote } from '@/utils/canvas/types'
 
 jest.mock('@/lib/ably', () => ({ publishMessageToChannel: jest.fn() }))
 
@@ -20,10 +23,16 @@ const { FREE, SUPPORTER } = PaymentTier
 
 const given = ({
   isCanvas = true,
+  isCanvasEnabled = true,
+  canvasAnonymous = false,
+  columns = [NOTES_COLUMN],
   owners = SUPPORTER,
   role = BoardRole.MEMBER,
 }: {
   isCanvas?: boolean
+  isCanvasEnabled?: boolean
+  canvasAnonymous?: boolean
+  columns?: string[]
   owners?: PaymentTier
   role?: BoardRole
 }) => {
@@ -42,17 +51,57 @@ const given = ({
   prismaMock.boardMember.findFirst.mockResolvedValue({
     user: { paymentTier: owners },
   } as never)
+  prismaMock.boardSettings.findUniqueOrThrow.mockResolvedValue({
+    id: 'settings-1',
+    isCanvas,
+    isCanvasEnabled,
+    canvasAnonymous,
+    columns: columns.map((columnType, index) => ({
+      id: `id-${columnType}`,
+      columnType,
+      index,
+    })),
+  } as never)
   return board as never
 }
 
 const NOTES = [{ id: 'n', content: 'Slow builds', x: 0, y: 0 }]
-const add = () =>
+const add = (notes: NewNote[] = NOTES) =>
   addNotes({
     boardId: 'board-1',
     creatorId: 'me',
     creatorName: 'Ann',
-    notes: NOTES,
+    notes,
   })
+
+const nowhere = { canvasX: null, canvasY: null }
+const createdAt = new Date()
+/** What is on the board: a pair in a group, and a card on its own. */
+const givenContent = () => {
+  const card = (id: string, column: string, cardGroupId?: string) => ({
+    id,
+    column,
+    cardGroupId,
+    content: '',
+    position: 1,
+    createdAt,
+    ...nowhere,
+  })
+  prismaMock.card.findMany.mockResolvedValue([
+    card('a', 'GOOD', 'g'),
+    card('b', 'BAD', 'g'),
+    card('loose', 'BAD'),
+  ] as never)
+  prismaMock.cardGroup.findMany.mockResolvedValue([
+    { id: 'g', label: 'Builds', column: 'GOOD', position: 1, ...nowhere },
+    { id: 'empty', label: '', column: 'GOOD', position: 2, ...nowhere },
+  ] as never)
+}
+
+const { update, updateMany } = prismaMock.boardSettings
+const shown = () =>
+  [...update.mock.calls, ...updateMany.mock.calls].map(([args]) => args.data)
+const BOARD_CHANGED = { data: { type: 'BOARD_CHANGED' } }
 
 describe('server/canvas/canvas-service', () => {
   beforeEach(() => {
@@ -60,7 +109,15 @@ describe('server/canvas/canvas-service', () => {
     prismaMock.$transaction.mockImplementation((run: unknown) =>
       (run as (tx: typeof prismaMock) => Promise<unknown>)(prismaMock),
     )
-    prismaMock.card.createMany.mockClear()
+    for (const write of [
+      prismaMock.card.createMany,
+      prismaMock.boardColumn.createMany,
+      prismaMock.boardColumn.deleteMany,
+      update,
+      updateMany,
+      prismaMock.$executeRaw,
+    ])
+      write.mockClear()
     prismaMock.card.findMany.mockResolvedValue([{ id: 'n' }] as never)
     prismaMock.card.aggregate.mockResolvedValue({
       _max: { position: 2 },
@@ -70,15 +127,6 @@ describe('server/canvas/canvas-service', () => {
     } as never)
     prismaMock.cardGroup.findMany.mockResolvedValue([])
     prismaMock.boardColumn.findMany.mockResolvedValue([])
-  })
-
-  it('takes a plan to make a canvas', async () => {
-    prismaMock.user.findUnique
-      .mockResolvedValueOnce({ paymentTier: FREE } as never)
-      .mockResolvedValueOnce({ paymentTier: SUPPORTER } as never)
-
-    await expect(requireCanvasPlan('me')).rejects.toThrow(ForbiddenError)
-    await expect(requireCanvasPlan('me')).resolves.toBeUndefined()
   })
 
   it.each([
@@ -104,26 +152,68 @@ describe('server/canvas/canvas-service', () => {
     expect(publishMessageToChannel).not.toHaveBeenCalled()
   })
 
-  it.each([
-    ['the one column of a canvas', ['NOTES'], 'NOTES'],
-    ['the loose notes, once it has columns', ['COLUMN_1', 'NOTES'], 'NOTES'],
-    ['the last column otherwise', ['COLUMN_1', 'COLUMN_2'], 'COLUMN_2'],
-  ])('adds notes to %s and tells everyone', async (_, types, column) => {
-    given({})
-    prismaMock.boardColumn.findMany.mockResolvedValue(
-      types.map(columnType => ({ columnType })) as never,
-    )
+  it('adds notes at the end of their column and tells everyone', async () => {
+    given({ columns: ['GOOD', NOTES_COLUMN] })
 
     await expect(add()).resolves.toEqual([{ id: 'n' }])
 
     const [args] = prismaMock.card.createMany.mock.lastCall ?? []
     expect(args).toMatchObject({
-      data: [{ id: 'n', column, creatorId: 'me', createdBy: 'Ann' }],
+      data: [
+        {
+          id: 'n',
+          column: NOTES_COLUMN,
+          position: 3,
+          creatorId: 'me',
+          createdBy: 'Ann',
+          isAnonymous: false,
+        },
+      ],
       skipDuplicates: true,
     })
+    expect(prismaMock.boardColumn.createMany).not.toHaveBeenCalled()
     expect(publishMessageToChannel).toHaveBeenCalledWith('board-1', [
       { data: { type: 'ADD_CARD', payload: { id: 'n' } } },
     ])
+  })
+
+  it('makes the column for the first notes, and tells everyone of it first', async () => {
+    given({ columns: ['GOOD', 'BAD'] })
+    const all = [{ columnType: 'GOOD' }, { columnType: NOTES_COLUMN }]
+    prismaMock.boardColumn.findMany.mockResolvedValue(all as never)
+
+    await add()
+
+    const [args] = prismaMock.boardColumn.createMany.mock.lastCall ?? []
+    expect(args).toMatchObject({
+      data: { columnType: NOTES_COLUMN, index: -1 },
+      skipDuplicates: true,
+    })
+    expect(publishMessageToChannel).toHaveBeenCalledWith('board-1', [
+      { data: { type: 'UPDATE_COLUMNS', payload: all } },
+      { data: { type: 'ADD_CARD', payload: { id: 'n' } } },
+    ])
+  })
+
+  it.each([
+    ['while that is on', { canvasAnonymous: true }, {}],
+    ['written before it was turned off', {}, { isAnonymous: true }],
+  ])('keeps who wrote notes to itself: %s', async (_, situation, note) => {
+    given(situation)
+    const saved = { id: 'n', creatorId: 'me', isAnonymous: true }
+    prismaMock.card.findMany.mockResolvedValue([saved] as never)
+
+    // Whoever wrote it can still change it.
+    await expect(add([{ ...NOTES[0], ...note }])).resolves.toEqual([saved])
+
+    const [args] = prismaMock.card.createMany.mock.lastCall ?? []
+    expect(args).toMatchObject({
+      data: [{ creatorId: 'me', createdBy: 'Anonymous', isAnonymous: true }],
+    })
+    const [, messages] =
+      jest.mocked(publishMessageToChannel).mock.lastCall ?? []
+    expect(JSON.stringify(messages)).toContain('"id":"n"')
+    expect(JSON.stringify(messages)).not.toContain('"me"')
   })
 
   it('finds a free place for a note from a phone', async () => {
@@ -131,15 +221,10 @@ describe('server/canvas/canvas-service', () => {
     const there = { content: '', canvasX: 24, canvasY: 24 }
     prismaMock.card.findMany.mockResolvedValueOnce([there] as never)
 
-    await addNotes({
-      boardId: 'board-1',
-      creatorId: 'me',
-      creatorName: 'Ann',
-      notes: [
-        { id: 'phone', content: 'Flaky tests' },
-        { id: 'laptop', content: 'Slow builds', x: 900, y: 0 },
-      ],
-    })
+    await add([
+      { id: 'phone', content: 'Flaky tests' },
+      { id: 'laptop', content: 'Slow builds', x: 900, y: 0 },
+    ])
 
     const [args] = prismaMock.card.createMany.mock.lastCall ?? []
     expect(args).toMatchObject({
@@ -150,49 +235,131 @@ describe('server/canvas/canvas-service', () => {
     })
   })
 
-  it('makes a column of each group, without a plan too', async () => {
-    given({ role: BoardRole.FACILITATOR, owners: FREE })
-    prismaMock.boardSettings.findUnique.mockResolvedValue({
-      id: 'settings-1',
-    } as never)
-    const createdAt = new Date()
-    prismaMock.card.findMany.mockResolvedValue([
-      { id: 'grouped', cardGroupId: 'g', createdAt },
-      { id: 'loose', createdAt },
-    ] as never)
-    prismaMock.cardGroup.findMany.mockResolvedValue([
-      { id: 'g', label: 'Builds', canvasX: 0, canvasY: 0 },
-    ] as never)
+  describe('switchView', () => {
+    const lead = { role: BoardRole.FACILITATOR }
+    const inColumns = { ...lead, isCanvas: false, columns: ['GOOD', 'BAD'] }
 
-    await turnIntoColumns('board-1', 'me')
+    it('puts what is in the columns on the canvas', async () => {
+      given(inColumns)
+      givenContent()
 
-    const [columns] = prismaMock.boardColumn.createMany.mock.lastCall ?? []
-    expect(columns?.data).toMatchObject([
-      { label: 'Builds', columnType: 'COLUMN_1' },
-      { label: 'Everything else', columnType: 'NOTES' },
-    ])
-    expect(prismaMock.$executeRaw).toHaveBeenLastCalledWith(
-      expect.anything(),
-      ['grouped', 'loose'],
-      ['COLUMN_1', 'NOTES'],
-      [1, 1],
-    )
-    expect(prismaMock.boardSettings.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: { isCanvas: false } }),
-    )
+      await switchView('board-1', 'me', true)
+
+      const [, ids, xs] = prismaMock.$executeRaw.mock.calls.at(-1) ?? []
+      expect(ids).toEqual(['g', 'loose'])
+      expect(xs).toEqual([expect.any(Number), 24 + LANE_WIDTH])
+      expect(shown()).toEqual([{ isCanvas: true }])
+      // It can have been turned off while this was busy.
+      expect(updateMany.mock.lastCall?.[0].where).toMatchObject({
+        isCanvasEnabled: true,
+      })
+      expect(publishMessageToChannel).toHaveBeenCalledWith(
+        'board-1',
+        BOARD_CHANGED,
+      )
+    })
+
+    it('ends the canvas when its setting is turned off', async () => {
+      given({ columns: ['GOOD', NOTES_COLUMN] })
+
+      await endCanvas('board-1')
+
+      expect(shown()).toEqual([{ isCanvas: false }])
+      expect(publishMessageToChannel).toHaveBeenCalledWith(
+        'board-1',
+        BOARD_CHANGED,
+      )
+    })
+
+    it.each([
+      ['the setting off', { ...inColumns, isCanvasEnabled: false }],
+      ['a canvas already', lead],
+    ])('changes nothing with %s', async (_, situation) => {
+      given(situation)
+
+      await switchView('board-1', 'me', true)
+
+      expect(shown()).toEqual([])
+    })
+
+    it('takes a plan to go to the canvas, but not to go back', async () => {
+      given({ ...inColumns, owners: FREE })
+      await expect(switchView('board-1', 'me', true)).rejects.toThrow(
+        ForbiddenError,
+      )
+
+      given({ ...lead, owners: FREE, columns: ['GOOD', NOTES_COLUMN] })
+      await switchView('board-1', 'me', false)
+
+      expect(shown()).toEqual([{ isCanvas: false }])
+      expect(prismaMock.boardColumn.createMany).not.toHaveBeenCalled()
+    })
+
+    it('adds the usual columns to a board that never had any', async () => {
+      given(lead)
+
+      await switchView('board-1', 'me', false)
+
+      const [args] = prismaMock.boardColumn.createMany.mock.lastCall ?? []
+      expect(args?.data).toMatchObject([
+        { index: 1 },
+        { index: 2 },
+        { index: 3 },
+        { index: 4 },
+      ])
+    })
   })
 
-  it('only tells everyone again when somebody else was first', async () => {
-    given({ role: BoardRole.FACILITATOR })
-    // eslint-disable-next-line unicorn/no-null -- what Prisma answers
-    prismaMock.boardSettings.findUnique.mockResolvedValue(null)
-    prismaMock.boardColumn.deleteMany.mockClear()
+  describe('turnIntoColumns', () => {
+    const situation = {
+      role: BoardRole.FACILITATOR,
+      owners: FREE,
+      columns: ['GOOD', 'BAD'],
+    }
 
-    await turnIntoColumns('board-1', 'me')
+    it('makes a column of each group and keeps those still in use', async () => {
+      given(situation)
+      givenContent()
 
-    expect(prismaMock.boardColumn.deleteMany).not.toHaveBeenCalled()
-    expect(publishMessageToChannel).toHaveBeenCalledWith('board-1', {
-      data: { type: 'BOARD_CHANGED' },
+      await turnIntoColumns('board-1', 'me')
+
+      expect(prismaMock.boardColumn.deleteMany).toHaveBeenCalledWith({
+        where: { boardSettingsId: 'settings-1', id: { notIn: ['id-BAD'] } },
+      })
+      expect(prismaMock.boardColumn.update).toHaveBeenCalledWith({
+        where: { id: 'id-BAD' },
+        data: { index: 1 },
+      })
+      const [columns] = prismaMock.boardColumn.createMany.mock.lastCall ?? []
+      expect(columns?.data).toMatchObject([
+        { label: 'Builds', columnType: 'COLUMN_1', index: 0 },
+      ])
+      expect(prismaMock.$executeRaw).toHaveBeenLastCalledWith(
+        expect.anything(),
+        ['a', 'b'],
+        ['COLUMN_1', 'COLUMN_1'],
+        [1, 2],
+      )
+      // Back on the canvas they are next to the rest of their column.
+      const [sql] = prismaMock.$executeRaw.mock.lastCall ?? []
+      expect(String(sql)).toMatch(/"canvasX" = NULL,\s+"canvasY" = NULL/)
+      expect(shown()).toEqual([{ isCanvas: false }])
+    })
+
+    it.each([
+      ['the last group was just taken apart', {}, [{ isCanvas: false }]],
+      ['somebody else was first', { isCanvas: false }, []],
+    ])('leaves the columns alone when %s', async (_, change, expected) => {
+      given({ ...situation, ...change })
+
+      await turnIntoColumns('board-1', 'me')
+
+      expect(prismaMock.boardColumn.deleteMany).not.toHaveBeenCalled()
+      expect(shown()).toEqual(expected)
+      expect(publishMessageToChannel).toHaveBeenCalledWith(
+        'board-1',
+        BOARD_CHANGED,
+      )
     })
   })
 })

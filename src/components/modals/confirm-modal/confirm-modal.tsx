@@ -10,7 +10,6 @@ export function ConfirmModal({
   title = 'Confirmation',
   confirmButtonText = 'Confirm',
   cancelButtonText = 'Cancel',
-  hideCancelButton = false,
   color = 'primary',
 }: Readonly<ConfirmModalProps>) {
   const { closeModal } = useModals()
@@ -35,11 +34,9 @@ export function ConfirmModal({
         {message}
       </span>
       <div className='flex justify-end mt-4 gap-2'>
-        {!hideCancelButton && (
-          <button onClick={handleCancel} className={colorMap.cancel[color]}>
-            {cancelButtonText}
-          </button>
-        )}
+        <button onClick={handleCancel} className={colorMap.cancel[color]}>
+          {cancelButtonText}
+        </button>
         <button onClick={handleConfirm} className={colorMap.confirm[color]}>
           {confirmButtonText}
         </button>

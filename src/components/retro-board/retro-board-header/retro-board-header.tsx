@@ -29,7 +29,7 @@ export function RetroBoardHeader({ id }: Readonly<{ id: string }>) {
   // its right becomes the guided controls, with Facilitator Actions kept to
   // their left. Sorts/Filters drop out: sorting re-sorts everyone's board and
   // the guided phases own the flow. The top row (name / controls / settings)
-  // is unchanged. A canvas has no phases, and nothing to sort yet.
+  // is unchanged. A canvas has no phases, and nothing to sort.
   const isGuided = useBoardControlsState(
     s => !!s.boardControls.guided?.isActive,
   )

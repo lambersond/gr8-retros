@@ -393,6 +393,17 @@ export default function BoardControls() {
         your browser, and no one else&rsquo;s board changes.
       </p>
 
+      <h2>Board Canvas</h2>
+      <p>
+        When Board Canvas is enabled in board settings, a{' '}
+        <BoardRoleBadge variant='simple' role={BoardRole.FACILITATOR} /> and
+        above can choose <strong>Open Board Canvas</strong> to switch everyone
+        to the canvas, and <strong>Back to Columns</strong> to return. It
+        isn&rsquo;t there during a guided retro or a facilitated session, or
+        from the start of a vote until its results are reset. See the Board
+        Canvas guide for details.
+      </p>
+
       <h2>Control Bar Indicators</h2>
       <p>
         Even when the controls panel is closed, the control bar shows

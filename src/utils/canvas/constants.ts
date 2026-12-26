@@ -26,5 +26,8 @@ export const MAX_PASTED_NOTES = 50
 export const MAX_NOTES_PER_SAVE = 25
 export const MAX_PLACES_PER_SAVE = 50
 
-/** The one column of a canvas, which every note is in. */
+/** The column of notes that were made on a canvas. */
 export const NOTES_COLUMN = 'NOTES'
+
+/** Instead of who wrote a note, on boards that keep that to themselves. */
+export const ANONYMOUS = 'Anonymous'

@@ -26,6 +26,7 @@ export function toCanvasBoard(
     id: card.id,
     content: card.content,
     createdAt: card.createdAt,
+    column: card.column,
     createdBy: card.createdBy,
     // A card can name a group that is gone, or not here yet. It shows as loose
     // rather than nowhere.

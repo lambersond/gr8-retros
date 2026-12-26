@@ -16,7 +16,7 @@ export function TurnIntoColumnsButton({
         className='flex items-center gap-1.5 rounded-md border border-border-dark px-3 py-1.5 text-sm font-semibold text-text-primary cursor-pointer hover:bg-text-primary/10'
       >
         <Columns3 aria-hidden className='size-4' />
-        Turn into columns
+        Turn groups into columns
       </button>
       {isOpen && (
         <TurnIntoColumnsDialog board={board} onClose={() => setIsOpen(false)} />

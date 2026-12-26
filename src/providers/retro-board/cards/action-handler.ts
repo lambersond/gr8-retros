@@ -30,7 +30,10 @@ export const boardCardActionHandlers: {
     }))
   },
   [BoardCardsMessageType.DELETE_CARD]: (state, action) => {
-    return { ...state, cards: omit(state.cards, action.cardId) }
+    return utils.withGroupMembers({
+      ...state,
+      cards: omit(state.cards, action.cardId),
+    })
   },
   [BoardCardsMessageType.DELETE_ALL_CARDS]: state => {
     return {
@@ -70,17 +73,18 @@ export const boardCardActionHandlers: {
     return { ...state, cards: newCards, groups: newGroups }
   },
   [BoardCardsMessageType.UPDATE_CARDS_COLUMN]: (state, action) => {
-    const { columnCorrections } = action
-
-    const newCards = { ...state.cards }
-    for (const card of Object.values(newCards)) {
-      for (const { from, to } of columnCorrections) {
-        if (card.column === from) {
-          newCards[card.id] = { ...card, column: to }
-        }
-      }
+    const corrections = new Map(
+      action.columnCorrections.map(({ from, to }) => [from, to]),
+    )
+    const correct = <T extends { column: string }>(item: T): T => {
+      const column = corrections.get(item.column)
+      return column ? { ...item, column } : item
     }
-    return { ...state, cards: newCards }
+    return {
+      ...state,
+      cards: mapValues(state.cards, card => correct(card)),
+      groups: mapValues(state.groups, group => correct(group)),
+    }
   },
   [BoardCardsMessageType.TOGGLE_UPVOTE]: (state, action) => {
     const { cardId, userId } = action

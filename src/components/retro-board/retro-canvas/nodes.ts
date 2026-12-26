@@ -20,14 +20,14 @@ export function toNodes(
   board: CanvasBoard,
   layout: CanvasLayout,
   {
-    look,
+    getLook,
     pickedIds,
     showAuthor,
     isLocked,
     isTouch,
     savingIds,
   }: {
-    look: NoteLook
+    getLook: (column: string) => NoteLook
     pickedIds: string[]
     showAuthor: boolean
     isLocked: boolean
@@ -44,10 +44,11 @@ export function toNodes(
     (!isTouch || cards.some(card => pickedIds.includes(card.id)))
 
   // Read out instead of what is on it.
-  const describe = (card: CanvasCard, groupLabel?: string) =>
+  const describe = (card: CanvasCard, from?: string, groupLabel?: string) =>
     [
       card.content,
       showAuthor && `by ${card.createdBy}`,
+      from && `from ${from}`,
       groupLabel !== undefined && `in ${groupLabel}`,
       card.unsaved === 'failed' && 'not saved',
     ]
@@ -61,6 +62,7 @@ export function toNodes(
   ): CardNode => {
     const { x, y, width, height } = layout[card.id]
     const isPicked = pickedIds.includes(card.id)
+    const look = getLook(card.column)
     return {
       id: card.id,
       type: 'card',
@@ -69,9 +71,15 @@ export function toNodes(
       height,
       zIndex: LAYER.card,
       draggable: !card.unsaved && isDraggable([card], groupCards),
-      data: { card, look, showAuthor, isPicked, isTarget: false },
+      data: {
+        card,
+        look,
+        showAuthor,
+        isPicked,
+        isTarget: false,
+      },
       ariaRole: isLocked ? 'group' : 'checkbox',
-      ariaLabel: describe(card, groupLabel),
+      ariaLabel: describe(card, look.from, groupLabel),
       domAttributes: isLocked ? {} : { 'aria-checked': isPicked },
     }
   }

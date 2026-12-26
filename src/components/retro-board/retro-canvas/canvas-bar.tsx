@@ -76,7 +76,7 @@ export function CanvasBar({
         {problem && <GroupingProblemMessage problem={problem} />}
         {!hasProblem && !isLocked && getHint(board, isTouch)}
       </div>
-      {user.hasFacilitator && (
+      {user.hasFacilitator && board.groups.length > 0 && (
         <div className='ml-auto'>
           <TurnIntoColumnsButton board={board} />
         </div>

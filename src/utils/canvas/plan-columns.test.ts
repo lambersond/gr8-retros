@@ -1,10 +1,15 @@
-import { NOTES_COLUMN } from './constants'
 import { planColumns } from './plan-columns'
 import type { CanvasOutline } from './types'
 
-const card = (id: string, day: number, cardGroupId?: string) => ({
+const card = (
+  id: string,
+  day: number,
+  cardGroupId?: string,
+  column = 'NOTES',
+) => ({
   id,
   cardGroupId,
+  column,
   createdAt: new Date(2026, 0, day),
 })
 const group = (id: string, label: string, x: number, y = 0) => ({
@@ -12,28 +17,33 @@ const group = (id: string, label: string, x: number, y = 0) => ({
   label,
   at: { x, y },
 })
+const column = (columnType: string, index: number) => ({ columnType, index })
 const outline = (canvas: CanvasOutline) =>
-  planColumns(canvas).map(({ label, cardIds }) => [label, ...cardIds])
+  planColumns(canvas, []).made.map(({ label, cardIds }) => [label, ...cardIds])
 
 describe('planColumns', () => {
-  it('has a column for each group, from left to right, then the rest', () => {
-    const columns = planColumns({
-      cards: [
-        card('late', 5, 'right'),
-        card('early', 1, 'right'),
-        card('l', 2, 'left'),
-        card('loose', 3),
-      ],
-      groups: [group('right', 'Meetings', 600), group('left', 'Focus', -40)],
-    })
+  it('makes a column of each group, from left to right', () => {
+    const { made } = planColumns(
+      {
+        cards: [
+          card('late', 5, 'right'),
+          card('early', 1, 'right'),
+          card('l', 2, 'left'),
+          card('loose', 3),
+        ],
+        groups: [
+          group('empty', 'Empty', 0),
+          group('right', 'Meetings', 600),
+          group('left', 'Focus', -40),
+        ],
+      },
+      [],
+    )
 
-    expect(columns).toMatchObject([
+    expect(made).toMatchObject([
       { index: 0, id: 'left', label: 'Focus', cardIds: ['l'] },
       { index: 1, id: 'right', label: 'Meetings', cardIds: ['early', 'late'] },
-      { index: 2, columnType: NOTES_COLUMN, cardIds: ['loose'] },
     ])
-    const types = columns.map(column => column.columnType)
-    expect(new Set(types).size).toBe(types.length)
   })
 
   it('reads groups that are not quite above each other from top to bottom', () => {
@@ -50,13 +60,21 @@ describe('planColumns', () => {
     ])
   })
 
-  it.each([
-    ['there are no groups', [card('a', 1)], [['Everything else', 'a']]],
-    ['there is nothing on it', [], []],
-  ])('ends with the standard columns when %s', (_, cards, first) => {
-    const groups = [group('empty', 'Empty', 0)]
-    const columns = outline({ cards, groups })
-    expect(columns.slice(0, -4)).toEqual(first)
-    expect(columns.at(-4)).toEqual(['Went Well'])
+  it('keeps the columns that still have a loose note, after those', () => {
+    const { made, kept } = planColumns(
+      {
+        cards: [
+          card('1', 1, 'g', 'GOOD'),
+          card('2', 1, undefined, 'BAD'),
+          card('3', 1, undefined, 'COLUMN_1'),
+        ],
+        groups: [group('g', 'Meetings', 0)],
+      },
+      [column('BAD', 3), column('COLUMN_1', 1), column('GOOD', 0)],
+    )
+
+    expect(kept).toEqual([column('COLUMN_1', 1), column('BAD', 2)])
+    // Its notes would end up in the other one if they had the same type.
+    expect(made).toMatchObject([{ index: 0, columnType: 'COLUMN_2' }])
   })
 })

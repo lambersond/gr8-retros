@@ -1,6 +1,7 @@
 'use server'
 
 import * as repository from './card-repository'
+import { publishMessageToChannel } from '@/lib/ably'
 import { getSessionUserIdOrCookie } from '@/lib/auth-handlers'
 import { boardAccessService } from '@/server/board-access'
 import type {
@@ -10,8 +11,15 @@ import type {
   UpdateCardPositionParams,
 } from '@/types'
 
+// Only its writer can change or delete a card. Sent from here and not by their
+// browser, or it would say who that is.
+const tellEveryone = (boardId: string, type: string, payload: object) =>
+  publishMessageToChannel(boardId, { data: { type, payload } })
+
 export async function deleteCardById(cardId: string, userId: string) {
-  return repository.deleteCardById(cardId, userId)
+  const card = await repository.deleteCardById(cardId, userId)
+  await tellEveryone(card.retroSessionId, 'DELETE_CARD', { cardId })
+  return card
 }
 
 export async function deleteCardsByBoardId(boardId: string) {
@@ -30,7 +38,12 @@ export async function createCard(params: CreateCardParams) {
 }
 
 export async function editCardContent(params: EditCardContentParams) {
-  return repository.editCardContent(params)
+  const card = await repository.editCardContent(params)
+  await tellEveryone(card.retroSessionId, 'UPDATE_CARD', {
+    cardId: card.id,
+    patch: { content: card.content },
+  })
+  return card
 }
 
 export async function markCardDiscussed(params: MarkCardDiscussedParams) {

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { BoardTypePicker } from './board-type-picker'
 import { createBoardResolver, type CreateBoardFields } from './schema'
 import { Form } from '@/components/common'
 import { EmojiInput } from '@/components/emoji-completion'
@@ -9,8 +8,6 @@ import type { Availability, CreateBoardFormProps } from './types'
 export function CreateBoardForm({
   onSubmit,
   isSaving = false,
-  guidedRetrosLeft,
-  includesCanvas,
 }: Readonly<CreateBoardFormProps>) {
   const [availability, setAvailability] = useState<Availability>('idle')
 
@@ -22,7 +19,7 @@ export function CreateBoardForm({
     watch,
   } = useForm<CreateBoardFields>({
     resolver: createBoardResolver,
-    defaultValues: { boardName: '', boardType: 'standard' },
+    defaultValues: { boardName: '' },
   })
 
   const {
@@ -69,12 +66,6 @@ export function CreateBoardForm({
         }
         error={errors.boardName?.message}
         hint={<AvailabilityHint availability={availability} />}
-      />
-
-      <BoardTypePicker
-        registration={register('boardType')}
-        guidedRetrosLeft={guidedRetrosLeft}
-        includesCanvas={includesCanvas}
       />
 
       <div className='flex justify-end'>

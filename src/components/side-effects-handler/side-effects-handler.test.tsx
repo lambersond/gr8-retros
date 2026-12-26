@@ -9,9 +9,6 @@ import type { RetroBoardControlsState } from '@/providers/retro-board/controls/t
 
 const mockDispatch = jest.fn()
 
-jest.mock('@/components/board-controls', () => ({
-  useAutoStartGuidedRetro: jest.fn(),
-}))
 jest.mock('@/hooks/use-auth', () => ({ useAuth: jest.fn() }))
 jest.mock('./use-preload-pop-ups', () => ({ usePreloadPopUps: jest.fn() }))
 jest.mock('@/providers/retro-board/cards', () => ({

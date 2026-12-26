@@ -5,7 +5,7 @@ import { restoreGroupCards } from './restore-utils'
 import prisma from '@/clients/prisma'
 import { decodeBoardId } from '@/lib/board-id'
 import { withBoardLock } from '@/server/board/with-board-lock'
-import { isCanvas, savePlaces } from '@/server/canvas/canvas-repository'
+import { savePlaces } from '@/server/canvas/canvas-repository'
 import type {
   EditCardGroupParams,
   GroupCardsParams,
@@ -21,7 +21,13 @@ type Tx = Prisma.TransactionClient
 const findCard = (tx: Tx, boardId: string, cardId: string) =>
   tx.card.findFirst({
     where: { id: cardId, retroSessionId: boardId },
-    select: { id: true, content: true, cardGroupId: true },
+    select: {
+      id: true,
+      content: true,
+      cardGroupId: true,
+      canvasX: true,
+      canvasY: true,
+    },
   })
 
 // Without a group id: still on its own.
@@ -75,9 +81,6 @@ export async function groupCards(params: GroupCardsParams) {
     const isTogether =
       !!target.cardGroupId && target.cardGroupId === card.cardGroupId
     if (!isTogether && !isStillIn(card, fromGroupId)) return
-    // Turned into columns meanwhile, and a group belongs in one of those.
-    if (params.at && !(await isCanvas(tx, boardId))) return
-
     const { id } = target.cardGroupId
       ? { id: target.cardGroupId }
       : await tx.cardGroup.create({
@@ -86,8 +89,8 @@ export async function groupCards(params: GroupCardsParams) {
             column: params.column,
             position: params.position,
             label: params.label || nameAfterCard(target.content),
-            canvasX: params.at?.x,
-            canvasY: params.at?.y,
+            canvasX: params.at?.x ?? target.canvasX,
+            canvasY: params.at?.y ?? target.canvasY,
           },
         })
     await savePlaces(tx, boardId, params.places)

@@ -53,7 +53,7 @@ export function findSpots(
 }
 
 // The top left of an empty canvas, and as many notes across as a laptop shows.
-const ROOM = { x: 24, y: 24 }
+export const ROOM = { x: 24, y: 24 }
 const ROOM_LANES = 4
 const ALL_LANES = range(ROOM.x, CANVAS_LIMIT - CARD_WIDTH, LANE_WIDTH)
 

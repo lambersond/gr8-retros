@@ -8,7 +8,8 @@ const setUp = () => {
     <>
       <NoteComposer
         box={{ x, y: 0, width: 216, height: 56 }}
-        look={{ titleBg: '#fff', titleText: '#000' }}
+        isAnonymous={false}
+        look={{ titleBg: '#fff', titleText: '#000', text: '#000' }}
         onAdd={onAdd}
         onResize={jest.fn()}
         onClose={onClose}

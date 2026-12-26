@@ -5,6 +5,7 @@ import type { CanvasBoard, CanvasCard } from '@/utils/canvas/types'
 const card = (id: string, extra: Partial<CanvasCard> = {}): CanvasCard => ({
   id,
   content: id,
+  column: 'NOTES',
   createdBy: 'Ann',
   at: { x: 0, y: 0 },
   createdAt: new Date(0),
@@ -14,14 +15,19 @@ const board: CanvasBoard = {
   cards: [
     card('a', { cardGroupId: 'g' }),
     card('b', { cardGroupId: 'g' }),
-    card('loose', { at: { x: 500, y: 0 } }),
+    card('loose', { at: { x: 500, y: 0 }, column: 'GOOD' }),
     card('new', { at: { x: 900, y: 0 }, unsaved: 'failed' }),
   ],
   groups: [{ id: 'g', label: 'Builds', at: { x: 0, y: 0 } }],
 }
 const nodes = (options: Partial<Parameters<typeof toNodes>[2]> = {}) =>
   toNodes(board, layoutCanvas(board), {
-    look: { titleBg: '', titleText: '' },
+    getLook: column => ({
+      titleBg: '',
+      titleText: '',
+      text: '',
+      from: column === 'GOOD' ? 'Went well' : undefined,
+    }),
     showAuthor: true,
     pickedIds: [],
     isLocked: false,
@@ -55,7 +61,7 @@ describe('toNodes', () => {
       undefined,
       'a, by Ann, in Builds',
       'b, by Ann, in Builds',
-      'loose, by Ann',
+      'loose, by Ann, from Went well',
       'new, by Ann, not saved',
     ])
   })

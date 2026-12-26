@@ -3,9 +3,9 @@ import { useSave } from '@/hooks/use-save'
 
 /**
  * Editing a group's name in place. What was typed is saved on Enter, on leaving
- * the field, and on leaving the board while it is open. Not when the canvas turns
- * into columns: the group is gone by then. It stays in the field until it is
- * saved. A blank name keeps the old one.
+ * the field, and on leaving the canvas while it is open, unless the groups turn
+ * into columns: it is gone by then. It stays in the field until it is saved. A
+ * blank name keeps the old one.
  */
 export function useGroupName(
   name: string,

@@ -4,6 +4,8 @@ import { Modal } from '@/components/common'
 import { SaveFailedMessage } from '@/components/save-failed-message'
 import { useBoardId } from '@/hooks/use-board-id'
 import { useSave } from '@/hooks/use-save'
+import { useBoardSettings } from '@/providers/retro-board/board-settings'
+import { useBoardColumns } from '@/providers/retro-board/columns'
 import { canvasUrl } from '@/utils/canvas/canvas-url'
 import { planColumns } from '@/utils/canvas/plan-columns'
 import { saveJson } from '@/utils/save-json'
@@ -15,7 +17,7 @@ const BUTTON =
 const count = (amount: number, one: string) =>
   amount === 1 ? `1 ${one}` : `${amount} ${one}s`
 
-/** Shows the columns a canvas would become, as it is right now. */
+/** Shows the columns there would be, with the canvas as it is right now. */
 export function TurnIntoColumnsDialog({
   board,
   onClose,
@@ -27,7 +29,18 @@ export function TurnIntoColumnsDialog({
   // dialog included.
   const [isDone, setIsDone] = useState(false)
   const isBusy = status === 'saving' || isDone
-  const columns = planColumns(board)
+  const { isCanvasLocked } = useBoardSettings()
+  const { columns } = useBoardColumns()
+  const { made, kept } = planColumns(board, columns)
+  const preview = [
+    ...made.map(column => ({ column, notes: column.cardIds.length })),
+    ...kept.map(column => ({
+      column,
+      notes: board.cards.filter(
+        card => !card.cardGroupId && card.column === column.columnType,
+      ).length,
+    })),
+  ]
 
   const turnIntoColumns = () =>
     save(
@@ -38,17 +51,20 @@ export function TurnIntoColumnsDialog({
   return (
     <Modal
       isOpen
-      title='Turn into columns'
+      title='Turn groups into columns'
       subtitle={status === 'failed' && <SaveFailedMessage />}
       onClose={onClose}
     >
       <p className='text-sm text-text-primary'>
-        Everyone on the board switches to these columns, with their notes in
-        them. After that you can vote, comment and discuss as on any other
-        board. You can&apos;t go back to the canvas.
+        Each group becomes a column, and everyone switches to the columns. The
+        ones you have now stay if they still have notes that aren&apos;t in a
+        group.{' '}
+        {isCanvasLocked
+          ? 'You can only go back to the canvas once the owner has a plan again.'
+          : 'You can go back to the canvas later, but the groups are columns from then on.'}
       </p>
       <ol className='my-3 flex max-h-80 flex-col gap-1.5 overflow-y-auto'>
-        {columns.map(column => {
+        {preview.map(({ column, notes }) => {
           const isDark = resolvedTheme === 'dark'
           return (
             <li
@@ -65,7 +81,7 @@ export function TurnIntoColumnsDialog({
                 {[column.emoji, column.label].filter(Boolean).join(' ')}
               </span>
               <span className='shrink-0 font-normal'>
-                {count(column.cardIds.length, 'note')}
+                {count(notes, 'note')}
               </span>
             </li>
           )
@@ -86,9 +102,7 @@ export function TurnIntoColumnsDialog({
           disabled={isBusy}
           className={`${BUTTON} bg-primary/85 text-text-primary hover:not-disabled:bg-primary`}
         >
-          {isBusy
-            ? 'Making columns…'
-            : `Make ${count(columns.length, 'column')}`}
+          {isBusy ? 'Making columns…' : `Make ${count(made.length, 'column')}`}
         </button>
       </div>
     </Modal>

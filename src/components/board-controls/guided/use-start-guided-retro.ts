@@ -1,4 +1,3 @@
-import { useCallback } from 'react'
 import { noop } from 'lodash'
 import { useBoardSettings } from '@/providers/retro-board/board-settings'
 import { useBoardControlsActions } from '@/providers/retro-board/controls'
@@ -14,7 +13,7 @@ export function useStartGuidedRetro() {
   const { boardId, boardTier } = useBoardSettings()
   const startGuidedRetro = useBoardControlsActions(a => a.startGuidedRetro)
 
-  return useCallback(async (): Promise<GuidedStartResult> => {
+  return async (): Promise<GuidedStartResult> => {
     const recording = fetch(guidedRetroUrl(boardId), { method: 'POST' })
     try {
       if (includesGuidedRetros(boardTier)) {
@@ -32,5 +31,5 @@ export function useStartGuidedRetro() {
       // Trying again is free: the server only counts the first on a board.
       return 'failed'
     }
-  }, [boardId, boardTier, startGuidedRetro])
+  }
 }

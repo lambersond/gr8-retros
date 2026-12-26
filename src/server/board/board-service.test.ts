@@ -43,21 +43,43 @@ describe('server/board/board-service', () => {
     })
   })
 
+  it('does not tell who wrote an anonymous card, except to who did', async () => {
+    const card = { isAnonymous: true, creatorId: 'someone' }
+    prismaMock.retroSession.findUnique.mockResolvedValue({
+      id: 'board-1',
+      settings: { id: 's', isPrivate: false, members: [] },
+      cards: [card, { ...card, creatorId: 'me' }],
+    } as never)
+
+    await expect(getOpenBoardAgain('board-1')).resolves.toMatchObject({
+      board: { cards: [{ creatorId: 'anonymous' }, { creatorId: 'me' }] },
+    })
+  })
+
   describe('getBoardForNotes', () => {
+    const paid = ownedBy(PaymentTier.SUPPORTER)
+    const free = ownedBy(PaymentTier.FREE)
     it.each([
-      ['a canvas', ownedBy(PaymentTier.SUPPORTER), true, false],
-      ['a locked canvas', ownedBy(PaymentTier.FREE), true, true],
+      ['a canvas', paid, { isCanvas: true }],
       [
-        'a board with columns',
-        { ...ownedBy(PaymentTier.FREE), isCanvas: false },
-        false,
-        false,
+        'one with anonymous notes',
+        { ...paid, canvasAnonymous: true },
+        { isCanvas: true, isAnonymous: true },
       ],
-    ])('opens %s', async (_, settings, isCanvas, isLocked) => {
+      ['a locked one', free, { isCanvas: true, isLocked: true }],
+      ['a board with columns', { ...free, isCanvas: false }, {}],
+    ])('opens %s', async (_, settings, expected) => {
       given(settings)
 
       await expect(getBoardForNotes('board-1')).resolves.toEqual({
-        board: { id: 'board-1', name: 'Sprint 42', isCanvas, isLocked },
+        board: {
+          id: 'board-1',
+          name: 'Sprint 42',
+          isCanvas: false,
+          isAnonymous: false,
+          isLocked: false,
+          ...expected,
+        },
       })
     })
 

@@ -157,7 +157,11 @@ describe('providers/retro-board/cards/reducer', () => {
       type: BoardCardsInternalActionType.RESYNC_CARDS,
       board: {
         ...board,
-        cards: [...board.cards, { id: 'new' }, { id: 'unpopular' }],
+        cards: [
+          ...board.cards,
+          { id: 'new' },
+          { id: 'unpopular', cardGroupId: 'group' },
+        ],
         cardGroups: [{ id: 'group' }],
       } as Board,
     })
@@ -171,9 +175,45 @@ describe('providers/retro-board/cards/reducer', () => {
     expect(filter).toBe(BoardCardsFilterOptions.WITH_VOTES)
   })
 
+  it('takes a card that is deleted out of its group', () => {
+    const state = createInitialState({
+      cards: [
+        { id: 'a', cardGroupId: 'g' },
+        { id: 'b', cardGroupId: 'g' },
+      ],
+      cardGroups: [{ id: 'g' }],
+    } as unknown as Board)
+
+    const { groups } = reducer(state, {
+      type: BoardCardsMessageType.DELETE_CARD,
+      cardId: 'a',
+    })
+
+    expect(groups.g.cardIds).toEqual(['b'])
+  })
+
+  it('takes groups along when the type of a column changes', () => {
+    const state = createInitialState({
+      cards: [
+        { id: 'a', column: 'GOOD' },
+        { id: 'b', column: 'BAD', cardGroupId: 'g' },
+      ],
+      cardGroups: [{ id: 'g', column: 'GOOD' }, { id: 'empty' }],
+    } as unknown as Board)
+
+    const { cards, groups } = reducer(state, {
+      type: BoardCardsMessageType.UPDATE_CARDS_COLUMN,
+      columnCorrections: [{ from: 'GOOD', to: 'START' }],
+    })
+
+    expect(mapValues(cards, 'column')).toEqual({ a: 'START', b: 'BAD' })
+    // What has nothing in it was left behind when the board was cleared.
+    expect(mapValues(groups, 'column')).toStrictEqual({ g: 'START' })
+  })
+
   it('puts cards and groups somewhere else on a canvas', () => {
     const state = createInitialState({
-      cards: [{ id: 'a' }, { id: 'b' }],
+      cards: [{ id: 'a' }, { id: 'b', cardGroupId: 'g' }],
       cardGroups: [{ id: 'g' }],
     } as unknown as Board)
 

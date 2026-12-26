@@ -11,22 +11,3 @@ export const describeFreeGuidedRetros = (remaining: number) =>
 
 export const guidedRetroUrl = (boardId: string) =>
   `/api/board/${encodeURIComponent(boardId)}/guided-retro`
-
-const START_REQUEST_KEY = 'guided-retro-start'
-
-/**
- * Has the board start a guided retro itself when this tab opens it. Kept out of
- * the address, where a shared or reopened link could use up someone's retro.
- */
-export function requestGuidedStart(boardId: string) {
-  globalThis.sessionStorage.setItem(START_REQUEST_KEY, boardId)
-}
-
-/** Whether this tab was asked to start one here; only true once. */
-export function takeGuidedStartRequest(boardId: string) {
-  if (globalThis.sessionStorage.getItem(START_REQUEST_KEY) !== boardId) {
-    return false
-  }
-  globalThis.sessionStorage.removeItem(START_REQUEST_KEY)
-  return true
-}

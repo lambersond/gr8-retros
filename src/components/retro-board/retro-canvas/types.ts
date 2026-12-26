@@ -29,7 +29,11 @@ export type CanvasAction =
     }
   | { type: 'merge'; groupId: string; targetGroupId: string }
 
-export type NoteLook = Pick<ColumnInfo, 'titleBg' | 'titleText'>
+export type NoteLook = Pick<ColumnInfo, 'titleBg' | 'titleText'> & {
+  text: string
+  /** The name of its column. New notes are not from one yet. */
+  from?: string
+}
 
 export type CardNode = Node<
   {
@@ -51,6 +55,7 @@ export type CanvasNode = CardNode | FrameNode
 export type NoteComposerProps = {
   box: Rect
   look: NoteLook
+  isAnonymous: boolean
   /** Puts these on the canvas and moves the box to where the next one goes. */
   onAdd: (contents: string[]) => void
   onResize: (height: number) => void

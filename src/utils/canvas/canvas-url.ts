@@ -4,5 +4,5 @@ export const phoneNotesPath = (boardId: string) =>
 
 export const canvasUrl = (
   boardId: string,
-  part: 'notes' | 'places' | 'columns',
+  part: 'notes' | 'places' | 'columns' | 'view',
 ) => `/api/board/${encodeURIComponent(boardId)}/${part}`

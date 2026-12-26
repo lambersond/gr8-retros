@@ -151,7 +151,6 @@ const amber = {
 /** For columns nobody picked a color for. Green and red are last: they judge. */
 export const COLUMN_PALETTES = [
   blue,
-  purple,
   teal,
   amber,
   rose,
@@ -162,8 +161,8 @@ export const COLUMN_PALETTES = [
   green,
   red,
 ]
-export const NOTE_PALETTE = yellow
-export const LEFTOVER_PALETTE = slate
+/** Not one of the above, or of the standard columns: notes are beside those. */
+export const NOTE_PALETTE = purple
 
 // ---------------------------------------------------------------------------
 // Themes

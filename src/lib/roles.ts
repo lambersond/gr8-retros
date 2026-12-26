@@ -37,6 +37,8 @@ export type PermissionKey =
   | 'facilitatorMode'
   | 'facilitatorMode.facilitateSession'
   | 'guidedMode'
+  | 'canvas'
+  | 'canvas.anonymous'
   | 'aiSummary'
 
 export type DynamcicPermissionKey =
@@ -83,6 +85,8 @@ export const SETTINGS_ROLE_MAP: Record<string, PermissionKey> = {
   isFacilitatorModeEnabled: 'facilitatorMode',
   isFacilitateSessionEnabled: 'facilitatorMode.facilitateSession',
   isGuidedModeEnabled: 'guidedMode',
+  isCanvasEnabled: 'canvas',
+  canvasAnonymous: 'canvas.anonymous',
   isAiSummaryEnabled: 'aiSummary',
 }
 
@@ -139,6 +143,8 @@ const PERMISSIONS_MAP: Record<PermissionKey, BoardRole> &
   facilitatorMode: BoardRole.ADMIN,
   'facilitatorMode.facilitateSession': BoardRole.ADMIN,
   guidedMode: BoardRole.ADMIN,
+  canvas: BoardRole.ADMIN,
+  'canvas.anonymous': BoardRole.ADMIN,
   aiSummary: BoardRole.ADMIN,
 } as const
 

@@ -11,9 +11,12 @@ export function buildDefaultColumnData() {
   }))
 }
 
-/** The one column a canvas starts with. Exports and notes use it like any other. */
+/**
+ * For notes that were made on a canvas. It is there once there is one, and comes
+ * first: at the end it can be off the screen, and the notes would seem lost.
+ */
 export const buildNotesColumn = () => ({
-  index: 0,
+  index: -1,
   columnType: NOTES_COLUMN,
   label: 'Notes',
   ...NOTE_PALETTE,

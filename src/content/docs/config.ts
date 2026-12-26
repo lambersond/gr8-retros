@@ -34,7 +34,7 @@ export const docsNav: DocSection[] = [
         slug: 'guided-mode',
         icon: Waypoints,
       },
-      { title: 'Canvas', slug: 'canvas', icon: StickyNote },
+      { title: 'Board Canvas', slug: 'canvas', icon: StickyNote },
       {
         title: 'Retro Actions',
         slug: 'retro-actions',

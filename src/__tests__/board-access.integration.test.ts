@@ -165,8 +165,9 @@ const OPERATIONS: [string, () => Promise<unknown>][] = [
     'move notes on a canvas',
     () => canvasService.movePlaces('board-1', USER, {}),
   ],
+  ['switch the view', () => canvasService.switchView('board-1', USER, false)],
   [
-    'turn a canvas into columns',
+    'turn groups into columns',
     () => canvasService.turnIntoColumns('board-1', USER),
   ],
 ]
@@ -254,7 +255,12 @@ describe('board access', () => {
     ['clear all cards', () => call(cards.DELETE), BoardRole.ADMIN],
     ['change the columns', () => saveColumns(), BoardRole.FACILITATOR],
     [
-      'turn a canvas into columns',
+      'switch the view',
+      () => canvasService.switchView('board-1', USER, false),
+      BoardRole.FACILITATOR,
+    ],
+    [
+      'turn groups into columns',
       () => canvasService.turnIntoColumns('board-1', USER),
       BoardRole.FACILITATOR,
     ],

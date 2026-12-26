@@ -1,13 +1,13 @@
 import { useChannel } from 'ably/react'
 import { useBoardReload } from './use-board-reload'
-import { useCanvasCheck } from './use-canvas-check'
+import { useCheckOnArrival } from './use-check-on-arrival'
 import { useBoardAccessRequestsMessageHandlers } from '@/providers/retro-board/board-access-requests'
 import { useBoardSettingsMessageHandlers } from '@/providers/retro-board/board-settings'
 import { useBoardCardsMessageHandlers } from '@/providers/retro-board/cards'
 import { useBoardColumnsMessageHandlers } from '@/providers/retro-board/columns'
 import type { WSMessage } from '@/types'
 
-export function useMessageOrchestrator(channelId: string) {
+export function useMessageOrchestrator(channelId: string, hasWaited: boolean) {
   const settingsMessageHandlers = useBoardSettingsMessageHandlers()
   const cardsMessageHandlers = useBoardCardsMessageHandlers()
   const columnsMessageHandlers = useBoardColumnsMessageHandlers()
@@ -20,7 +20,7 @@ export function useMessageOrchestrator(channelId: string) {
     ...cardsMessageHandlers,
     ...columnsMessageHandlers,
     ...accessRequestsMessageHandlers,
-    // A canvas became columns: see `canvas-service`.
+    // Everyone switches to the canvas or to the columns: see `canvas-service`.
     BOARD_CHANGED: reload,
   }
 
@@ -36,5 +36,5 @@ export function useMessageOrchestrator(channelId: string) {
   }
 
   const { channel } = useChannel({ channelName: channelId }, onMessage)
-  useCanvasCheck(channel, reload)
+  useCheckOnArrival(channel, reload, hasWaited)
 }

@@ -7,22 +7,16 @@ import {
   withSharedBoardLock,
 } from '@/server/board/with-board-lock'
 import { getTailPosition } from '@/server/card-group/restore-utils'
-import { NOTES_COLUMN } from '@/utils/canvas/constants'
+import { ANONYMOUS, NOTES_COLUMN } from '@/utils/canvas/constants'
+import { placeByColumn } from '@/utils/canvas/place-by-column'
 import { planColumns } from '@/utils/canvas/plan-columns'
 import { findRoom } from '@/utils/canvas/room'
+import { buildDefaultColumnData, buildNotesColumn } from '@/utils/column-utils'
 import type { AddNotesParams } from './types'
-import type { CanvasGroup, NewNote, Places } from '@/utils/canvas/types'
+import type { NewNote, Places, Point } from '@/utils/canvas/types'
 import type { Prisma } from '@prisma/client'
 
 type Tx = Prisma.TransactionClient
-
-export async function findPaymentTier(userId: string) {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { paymentTier: true },
-  })
-  return user?.paymentTier
-}
 
 export async function findOwnerTier(boardId: string) {
   const owner = await prisma.boardMember.findFirst({
@@ -30,14 +24,6 @@ export async function findOwnerTier(boardId: string) {
     select: { user: { select: { paymentTier: true } } },
   })
   return owner?.user.paymentTier
-}
-
-export async function isCanvas(tx: Tx, boardId: string) {
-  const settings = await tx.boardSettings.findUnique({
-    where: { retroSessionId: boardId },
-    select: { isCanvas: true },
-  })
-  return !!settings?.isCanvas
 }
 
 /** Each place is that of a card or of a group. Leaves out other boards'. */
@@ -55,29 +41,76 @@ export async function savePlaces(tx: Tx, boardId: string, places: Places = {}) {
 export const movePlaces = (boardId: string, places: Places) =>
   prisma.$transaction(tx => savePlaces(tx, boardId, places))
 
-// Where a new note goes: the canvas's one column. A note can still be on its way
-// when the canvas becomes columns. It then goes with those that weren't in a
-// group, or else in the last column.
-async function findNotesColumn(tx: Tx, boardId: string) {
-  const columns = await tx.boardColumn.findMany({
-    where: { settings: { retroSessionId: boardId } },
-    select: { columnType: true },
-    orderBy: { index: 'asc' },
-  })
-  const types = columns.map(column => column.columnType)
-  return types.includes(NOTES_COLUMN) ? NOTES_COLUMN : types.at(-1)
-}
+const ORIGIN: Point = { x: 0, y: 0 }
 
-async function findGroups(tx: Tx, boardId: string): Promise<CanvasGroup[]> {
-  const groups = await tx.cardGroup.findMany({
+const findSettings = (tx: Tx, boardId: string) =>
+  tx.boardSettings.findUniqueOrThrow({
     where: { retroSessionId: boardId },
-    select: { id: true, label: true, canvasX: true, canvasY: true },
+    select: {
+      id: true,
+      isCanvas: true,
+      isCanvasEnabled: true,
+      canvasAnonymous: true,
+      columns: {
+        select: { id: true, columnType: true, index: true },
+        orderBy: { index: 'asc' },
+      },
+    },
   })
-  return groups.map(({ id, label, canvasX, canvasY }) => ({
-    id,
-    label,
-    at: { x: canvasX ?? 0, y: canvasY ?? 0 },
-  }))
+
+const withPlace = <
+  T extends { canvasX: number | null; canvasY: number | null },
+>({
+  canvasX,
+  canvasY,
+  ...item
+}: T) => ({
+  ...item,
+  at:
+    canvasX === null || canvasY === null
+      ? undefined
+      : { x: canvasX, y: canvasY },
+})
+
+/** All there is on a board. What has never been on a canvas is nowhere yet. */
+async function findContent(tx: Tx, boardId: string) {
+  const [cards, groups] = await Promise.all([
+    tx.card.findMany({
+      where: { retroSessionId: boardId },
+      select: {
+        id: true,
+        content: true,
+        createdAt: true,
+        column: true,
+        position: true,
+        cardGroupId: true,
+        canvasX: true,
+        canvasY: true,
+      },
+    }),
+    tx.cardGroup.findMany({
+      where: { retroSessionId: boardId },
+      select: {
+        id: true,
+        label: true,
+        column: true,
+        position: true,
+        canvasX: true,
+        canvasY: true,
+      },
+    }),
+  ])
+  const groupIds = new Set(cards.map(card => card.cardGroupId))
+  return {
+    cards: cards.map(card => ({
+      ...withPlace(card),
+      cardGroupId: card.cardGroupId ?? undefined,
+    })),
+    // Those with nothing in them aren't on the canvas.
+    groups: groups
+      .filter(group => groupIds.has(group.id))
+      .map(group => withPlace(group)),
+  }
 }
 
 const hasNoPlace = (note: NewNote) => note.x === undefined
@@ -87,27 +120,10 @@ async function findPlaces(tx: Tx, boardId: string, notes: NewNote[]) {
   const contents = notes.filter(note => hasNoPlace(note)).map(n => n.content)
   if (contents.length === 0) return notes
 
-  const cards = await tx.card.findMany({
-    where: { retroSessionId: boardId },
-    select: {
-      id: true,
-      content: true,
-      createdAt: true,
-      cardGroupId: true,
-      canvasX: true,
-      canvasY: true,
-    },
-  })
-  const groupIds = new Set(cards.map(card => card.cardGroupId))
-  const groups = await findGroups(tx, boardId)
+  const { cards, groups } = await findContent(tx, boardId)
   const spots = findRoom(contents, {
-    cards: cards.map(({ canvasX, canvasY, cardGroupId, ...card }) => ({
-      ...card,
-      cardGroupId: cardGroupId ?? undefined,
-      at: { x: canvasX ?? 0, y: canvasY ?? 0 },
-    })),
-    // Those with nothing in them aren't on the canvas.
-    groups: groups.filter(group => groupIds.has(group.id)),
+    cards: cards.map(card => ({ ...card, at: card.at ?? ORIGIN })),
+    groups: groups.map(group => ({ ...group, at: group.at ?? ORIGIN })),
   })
   return notes.map(note =>
     hasNoPlace(note) ? { ...note, ...spots.shift() } : note,
@@ -116,7 +132,8 @@ async function findPlaces(tx: Tx, boardId: string, notes: NewNote[]) {
 
 /**
  * Adds notes, oldest first. The browser makes their ids, so sending them again
- * adds nothing twice. Returns them as they are now.
+ * adds nothing twice. Returns them as they are now, and all of the board's
+ * columns if these are the first notes and got a column of their own.
  */
 export async function addNotes({
   boardId,
@@ -130,32 +147,45 @@ export async function addNotes({
     : withSharedBoardLock
 
   return withLock(boardId, async tx => {
+    const settings = await findSettings(tx, boardId)
+    const { canvasAnonymous, columns } = settings
+    const isFirst = !columns.some(
+      ({ columnType }) => columnType === NOTES_COLUMN,
+    )
+    if (isFirst) {
+      await tx.boardColumn.createMany({
+        data: { ...buildNotesColumn(), boardSettingsId: settings.id },
+        // Someone else can be adding the first one too.
+        skipDuplicates: true,
+      })
+    }
     const placed = await findPlaces(tx, boardId, notes)
-    const column = (await findNotesColumn(tx, boardId)) ?? NOTES_COLUMN
-    const position = await getTailPosition(tx, boardId, column)
+    const position = await getTailPosition(tx, boardId, NOTES_COLUMN)
     const now = Date.now()
 
     await tx.card.createMany({
-      data: placed.map(({ id, content, x, y }, i) => ({
-        id,
-        content,
-        canvasX: x,
-        canvasY: y,
-        column,
-        position: position + i,
-        creatorId,
-        createdBy: creatorName,
-        retroSessionId: boardId,
-        // Notes in a group and in a column go by age.
-        createdAt: new Date(now + i),
-      })),
+      data: placed.map((note, i) => {
+        // It may have been turned off since the note was written.
+        const isAnonymous = canvasAnonymous || !!note.isAnonymous
+        return {
+          id: note.id,
+          content: note.content,
+          canvasX: note.x,
+          canvasY: note.y,
+          column: NOTES_COLUMN,
+          position: position + i,
+          creatorId,
+          createdBy: isAnonymous ? ANONYMOUS : creatorName,
+          isAnonymous,
+          retroSessionId: boardId,
+          // Notes in a group and in a column go by age.
+          createdAt: new Date(now + i),
+        }
+      }),
       skipDuplicates: true,
     })
-    await tx.retroSession.update({
-      where: { id: boardId },
-      data: { updatedAt: new Date() },
-    })
-    return tx.card.findMany({
+    await touchBoard(tx, boardId)
+    const cards = await tx.card.findMany({
       where: {
         id: { in: notes.map(note => note.id) },
         retroSessionId: boardId,
@@ -164,41 +194,138 @@ export async function addNotes({
       orderBy: { createdAt: 'asc' },
       include: { actionItems: true, comments: true },
     })
+    return {
+      cards,
+      newColumns: isFirst ? await findColumns(tx, settings.id) : undefined,
+    }
   })
 }
 
-/** Does nothing if somebody else has just done it. */
+const findColumns = (tx: Tx, boardSettingsId: string) =>
+  tx.boardColumn.findMany({
+    where: { boardSettingsId },
+    orderBy: { index: 'asc' },
+  })
+
+// Boards that nothing happens on are deleted after a while.
+const touchBoard = (tx: Tx, boardId: string) =>
+  tx.retroSession.update({
+    where: { id: boardId },
+    data: { updatedAt: new Date() },
+  })
+
+const setToColumns = (tx: Tx, settingsId: string) =>
+  tx.boardSettings.update({
+    where: { id: settingsId },
+    data: { isCanvas: false },
+  })
+
+/** In one go, however many there are. */
+async function saveNewPlaces(tx: Tx, places: Places) {
+  const ids = Object.keys(places)
+  if (ids.length === 0) return
+  const xs = ids.map(id => places[id].x)
+  const ys = ids.map(id => places[id].y)
+  await tx.$executeRaw`
+    UPDATE "Card" AS item SET "canvasX" = place."x", "canvasY" = place."y"
+    FROM unnest(${ids}::text[], ${xs}::int[], ${ys}::int[]) AS place("id", "x", "y")
+    WHERE item."id" = place."id"`
+  await tx.$executeRaw`
+    UPDATE "CardGroup" AS item SET "canvasX" = place."x", "canvasY" = place."y"
+    FROM unnest(${ids}::text[], ${xs}::int[], ${ys}::int[]) AS place("id", "x", "y")
+    WHERE item."id" = place."id"`
+}
+
+/** Shows everyone the canvas, with what is in the columns on it, if it is on. */
+export async function showCanvas(boardId: string) {
+  return withBoardLock(boardId, async tx => {
+    const settings = await findSettings(tx, boardId)
+    const { id, isCanvas, isCanvasEnabled, columns } = settings
+    if (isCanvas || !isCanvasEnabled) return
+
+    const content = await findContent(tx, boardId)
+    const types = columns.map(column => column.columnType)
+    await saveNewPlaces(tx, placeByColumn(content, types))
+    // Unless the setting was turned off in the meantime.
+    await tx.boardSettings.updateMany({
+      where: { id, isCanvasEnabled: true },
+      data: { isCanvas: true },
+    })
+    await touchBoard(tx, boardId)
+  })
+}
+
+/** Shows everyone the columns, with what is on the canvas in them. */
+export async function showColumns(boardId: string) {
+  return withBoardLock(boardId, async tx => {
+    const settings = await findSettings(tx, boardId)
+    if (settings.isCanvas) await leaveCanvas(tx, boardId, settings)
+  })
+}
+
+async function leaveCanvas(
+  tx: Tx,
+  boardId: string,
+  { id, columns }: Awaited<ReturnType<typeof findSettings>>,
+) {
+  // Boards that were made as a canvas had no other column.
+  if (columns.every(({ columnType }) => columnType === NOTES_COLUMN)) {
+    await tx.boardColumn.createMany({
+      data: buildDefaultColumnData().map(column => ({
+        ...column,
+        index: column.index + columns.length,
+        boardSettingsId: id,
+      })),
+    })
+  }
+  await setToColumns(tx, id)
+  await touchBoard(tx, boardId)
+}
+
+/**
+ * Shows everyone the columns, with each group on the canvas as one of them.
+ * Does nothing if somebody else has just done it.
+ */
 export async function turnIntoColumns(boardId: string) {
   return withBoardLock(boardId, async tx => {
-    const settings = await tx.boardSettings.findUnique({
-      where: { retroSessionId: boardId, isCanvas: true },
-      select: { id: true },
-    })
-    if (!settings) return
+    const settings = await findSettings(tx, boardId)
+    if (!settings.isCanvas) return
 
-    const cards = await tx.card.findMany({
-      where: { retroSessionId: boardId },
-      select: { id: true, createdAt: true, cardGroupId: true },
-    })
-    const groups = await findGroups(tx, boardId)
-    const columns = planColumns({ cards, groups })
+    const { cards, groups } = await findContent(tx, boardId)
+    const { made, kept } = planColumns(
+      { cards, groups: groups.map(g => ({ ...g, at: g.at ?? ORIGIN })) },
+      settings.columns,
+    )
+    // Someone has just taken the last group apart.
+    if (made.length === 0) return leaveCanvas(tx, boardId, settings)
 
-    await tx.boardColumn.deleteMany({ where: { boardSettingsId: settings.id } })
+    await tx.boardColumn.deleteMany({
+      where: {
+        boardSettingsId: settings.id,
+        id: { notIn: kept.map(column => column.id) },
+      },
+    })
+    for (const { id, index } of kept) {
+      await tx.boardColumn.update({ where: { id }, data: { index } })
+    }
     await tx.boardColumn.createMany({
-      data: columns.map(column => ({
+      data: made.map(column => ({
         ...omit(column, 'cardIds'),
         boardSettingsId: settings.id,
       })),
     })
-    // In one go, however many there are.
-    const moves = columns.flatMap(({ columnType, cardIds }) =>
+    // In one go, however many there are. Back on the canvas they get a place
+    // with the rest of their column: where they were before is out of date.
+    const moves = made.flatMap(({ columnType, cardIds }) =>
       cardIds.map((id, i) => ({ id, columnType, position: i + 1 })),
     )
     await tx.$executeRaw`
       UPDATE "Card" AS card
       SET "column" = move."column",
           "position" = move."position",
-          "cardGroupId" = NULL
+          "cardGroupId" = NULL,
+          "canvasX" = NULL,
+          "canvasY" = NULL
       FROM unnest(
         ${moves.map(move => move.id)}::text[],
         ${moves.map(move => move.columnType)}::text[],
@@ -206,13 +333,7 @@ export async function turnIntoColumns(boardId: string) {
       ) AS move("id", "column", "position")
       WHERE card."id" = move."id"`
     await tx.cardGroup.deleteMany({ where: { retroSessionId: boardId } })
-    await tx.boardSettings.update({
-      where: { id: settings.id },
-      data: { isCanvas: false },
-    })
-    await tx.retroSession.update({
-      where: { id: boardId },
-      data: { updatedAt: new Date() },
-    })
+    await setToColumns(tx, settings.id)
+    await touchBoard(tx, boardId)
   })
 }

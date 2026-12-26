@@ -8,6 +8,7 @@ import {
   Music,
   Presentation,
   Sparkles,
+  StickyNote,
   UserLock,
   Vote,
   Waypoints,
@@ -39,6 +40,7 @@ const getBaseSettings = (): BoardSettingsWithPermissions => {
   baseSettings.dragAndDrop.icon = Move
   baseSettings.facilitatorMode.icon = Presentation
   baseSettings.guidedMode.icon = Waypoints
+  baseSettings.canvas.icon = StickyNote
   baseSettings.aiSummary.icon = Sparkles
 
   return baseSettings
@@ -190,6 +192,15 @@ function getSettingsWithPermissions(
   baseSettings.guidedMode.enabled = settings.isGuidedModeEnabled
   baseSettings.guidedMode.canEdit = userHasPermission('guidedMode', userRole)
 
+  // Board Canvas Settings
+  baseSettings.canvas.enabled = settings.isCanvasEnabled
+  baseSettings.canvas.canEdit = userHasPermission('canvas', userRole)
+  baseSettings.canvas.subsettings.anonymous.enabled = settings.canvasAnonymous
+  baseSettings.canvas.subsettings.anonymous.canEdit = userHasPermission(
+    'canvas.anonymous',
+    userRole,
+  )
+
   // AI Summary Settings
   baseSettings.aiSummary.enabled = settings.isAiSummaryEnabled
   baseSettings.aiSummary.canEdit = userHasPermission('aiSummary', userRole)
@@ -279,6 +290,8 @@ function getStaticBoardPermissions(userRole: BoardRole) {
       userRole,
     ),
     guidedMode: userHasPermission('guidedMode', userRole),
+    canvas: userHasPermission('canvas', userRole),
+    'canvas.anonymous': userHasPermission('canvas.anonymous', userRole),
     aiSummary: userHasPermission('aiSummary', userRole),
   } satisfies Record<PermissionKey, boolean>
 }

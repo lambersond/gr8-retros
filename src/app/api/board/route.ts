@@ -10,7 +10,6 @@ export const POST = withAccount(
     const newBoard = await boardService.createBoard({
       boardName: body.boardName,
       ownerId: user.id,
-      isCanvas: body.isCanvas === true,
     })
 
     return NextResponse.json(newBoard)

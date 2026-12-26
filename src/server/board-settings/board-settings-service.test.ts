@@ -5,10 +5,16 @@ import { prismaMock } from '../../../jest.setup'
 import {
   resetBoardSettings,
   transferBoardOwnership,
+  updateSettingById,
 } from './board-settings-service'
 import { BoardRole, PaymentTier } from '@/enums'
+import { publishMessageToChannel } from '@/lib/ably'
+import { canvasService } from '@/server/canvas'
 
 jest.mock('@/lib/ably', () => ({ publishMessageToChannel: jest.fn() }))
+jest.mock('@/server/canvas', () => ({
+  canvasService: { endCanvas: jest.fn() },
+}))
 
 const member = (id: string, role: BoardRole, paymentTier: PaymentTier) => ({
   id,
@@ -19,11 +25,14 @@ const member = (id: string, role: BoardRole, paymentTier: PaymentTier) => ({
 const USERS = [
   member('owner', BoardRole.OWNER, PaymentTier.CHAMPION),
   member('admin', BoardRole.ADMIN, PaymentTier.FREE),
+  member('supporter', BoardRole.ADMIN, PaymentTier.SUPPORTER),
 ]
 
 describe('server/board-settings/board-settings-service', () => {
   beforeEach(() => {
+    jest.mocked(canvasService.endCanvas).mockClear()
     prismaMock.boardSettings.update.mockReset()
+    prismaMock.boardColumn.createMany.mockClear()
     prismaMock.user.findUnique.mockImplementation((({
       where,
     }: {
@@ -37,6 +46,7 @@ describe('server/board-settings/board-settings-service', () => {
   it('turns off what a free new owner does not get, but not Guided Mode', async () => {
     prismaMock.boardSettings.update.mockResolvedValue({
       retroSessionId: 'board-1',
+      isCanvas: true,
     } as never)
 
     await expect(
@@ -47,30 +57,78 @@ describe('server/board-settings/board-settings-service', () => {
       expect.objectContaining({
         data: {
           ownerId: 'admin',
+          isCanvasEnabled: false,
           cardGroupingEnabled: false,
           aiCardGroupNamingEnabled: false,
           isAiSummaryEnabled: false,
         },
       }),
     )
+    expect(canvasService.endCanvas).toHaveBeenCalledWith('board-1')
   })
 
-  it('resets to Guided Mode on', async () => {
+  it('leaves everyone on the canvas if the new owner has a plan for it', async () => {
     prismaMock.boardSettings.update.mockResolvedValue({
-      isCanvas: false,
-    } as never)
-    prismaMock.boardSettings.findUniqueOrThrow.mockResolvedValue({
-      members: [],
+      retroSessionId: 'board-1',
+      isCanvas: true,
     } as never)
 
-    await expect(
-      resetBoardSettings('settings-1', 'owner'),
-    ).resolves.toHaveProperty('settings')
+    await transferBoardOwnership('settings-1', 'supporter', 'owner')
 
-    expect(prismaMock.boardSettings.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ isGuidedModeEnabled: true }),
-      }),
-    )
+    const [args] = prismaMock.boardSettings.update.mock.lastCall ?? []
+    expect(args?.data).not.toHaveProperty('isCanvasEnabled')
+    expect(canvasService.endCanvas).not.toHaveBeenCalled()
   })
+
+  it.each([
+    ['takes everyone off the canvas with its setting', true, 1],
+    ['has nobody to take off it in the columns', false, 0],
+  ])('%s', async (_, isCanvas, times) => {
+    prismaMock.boardSettings.update.mockResolvedValue({
+      retroSessionId: 'board-1',
+      isCanvas,
+    } as never)
+
+    await updateSettingById('settings-1', 'owner', { isCanvasEnabled: false })
+
+    expect(canvasService.endCanvas).toHaveBeenCalledTimes(times)
+  })
+
+  it.each([
+    ['the usual columns', 0, 4],
+    ['one for the notes too, if there are any', 2, 5],
+  ])(
+    'resets to Guided Mode on, the canvas off and %s',
+    async (_, notes, columns) => {
+      prismaMock.boardSettings.update.mockResolvedValue({
+        retroSessionId: 'board-1',
+      } as never)
+      prismaMock.card.count.mockResolvedValue(notes)
+      prismaMock.cardGroup.count.mockResolvedValue(0)
+      prismaMock.boardSettings.findUniqueOrThrow.mockResolvedValue({
+        retroSessionId: 'board-1',
+        members: [],
+      } as never)
+
+      await expect(
+        resetBoardSettings('settings-1', 'owner'),
+      ).resolves.toHaveProperty('settings')
+
+      expect(prismaMock.boardSettings.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            isGuidedModeEnabled: true,
+            isCanvasEnabled: false,
+            canvasAnonymous: false,
+            isCanvas: false,
+          }),
+        }),
+      )
+      const [args] = prismaMock.boardColumn.createMany.mock.lastCall ?? []
+      expect(args?.data).toHaveLength(columns)
+      expect(publishMessageToChannel).toHaveBeenLastCalledWith('board-1', {
+        data: { type: 'BOARD_CHANGED' },
+      })
+    },
+  )
 })

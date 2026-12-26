@@ -5,7 +5,7 @@ import type { WithUserUser } from '@/types'
 
 type Context = { params: Promise<{ boardId: string }> }
 
-/** Turns a canvas into a board with columns. */
+/** Switches everyone to the columns, with one for each group on the canvas. */
 export const POST = withAccount(
   async (_req: NextRequest, { params }: Context, user: WithUserUser) => {
     const { boardId } = await params

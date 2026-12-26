@@ -11,6 +11,10 @@ import type {
   UpvoteCardParams,
 } from '@/types'
 
+// Anyone on the board can change these about a card, and so gets it back. It may
+// not say who wrote it.
+const HIDDEN = { creatorId: true } as const
+
 export async function getCardById(cardId: string) {
   return prisma.card.findUnique({
     where: { id: cardId },
@@ -88,6 +92,7 @@ export async function markCardDiscussed(params: MarkCardDiscussedParams) {
         },
       },
     },
+    omit: HIDDEN,
     include: { actionItems: true },
   })
 }
@@ -103,6 +108,7 @@ export async function upvoteCard(params: UpvoteCardParams) {
         },
       },
     },
+    omit: HIDDEN,
     include: { actionItems: true },
   })
 }
@@ -114,12 +120,13 @@ export async function updateManyCardColumnTypes(
   if (migrations.length === 0) return
   const id = decodeBoardId(boardId)
   return Promise.all(
-    migrations.map(({ from, to }) =>
-      prisma.card.updateMany({
+    migrations.flatMap(({ from, to }) => {
+      const move = {
         where: { retroSessionId: id, column: from },
         data: { column: to },
-      }),
-    ),
+      }
+      return [prisma.card.updateMany(move), prisma.cardGroup.updateMany(move)]
+    }),
   )
 }
 
@@ -198,6 +205,7 @@ export async function updateCardPosition(params: UpdateCardPositionParams) {
   return prisma.card.update({
     where: { id: params.cardId },
     data: { position: params.position, column: params.column },
+    omit: HIDDEN,
     include: { actionItems: true },
   })
 }

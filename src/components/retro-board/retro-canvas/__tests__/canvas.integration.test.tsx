@@ -1,14 +1,21 @@
 import { act, mockManyFetch, renderHook } from '@test-utils'
+import { useNewNotes } from '../../hooks/use-new-notes'
 import { useCanvas } from '../use-canvas'
 import { useCanvasDrag } from '../use-canvas-drag'
 import { useComposer } from '../use-composer'
-import { BoardCardsProvider } from '@/providers/retro-board/cards'
+import {
+  BoardCardsMessageType,
+  BoardCardsProvider,
+  useBoardCards,
+  useBoardCardsDispatch,
+} from '@/providers/retro-board/cards'
 import * as cardGroupService from '@/server/card-group/card-group-service'
 import { layoutCanvas } from '@/utils/canvas/layout'
 import type { CanvasNode } from '../types'
-import type { Board } from '@/types'
+import type { Board, Card } from '@/types'
 import type { Point } from '@/utils/canvas/types'
 
+let mockIsAnonymous = false
 const mockPublish = jest.fn(async () => {})
 jest.mock('ably/react', () => ({
   useChannel: () => ({ publish: mockPublish }),
@@ -25,6 +32,7 @@ jest.mock('@/providers/retro-board/board-settings', () => ({
   useBoardSettings: () => ({
     settings: {
       dragAndDrop: { subsettings: { aiNaming: { enabled: false } } },
+      canvas: { subsettings: { anonymous: { enabled: mockIsAnonymous } } },
     },
   }),
 }))
@@ -53,7 +61,7 @@ const board = {
   id: 'board-1',
   cards: [
     card('slow', 0),
-    card('flaky', 300),
+    card('flaky', 300, { column: 'BAD', position: 4 }),
     ...['p', 'q'].map(id => card(id, 0, { cardGroupId: 'pair' })),
   ],
   cardGroups: [{ id: 'pair', label: 'Pair', canvasX: 600, canvasY: 0 }],
@@ -66,16 +74,25 @@ const EMPTY = { x: 900, y: 500 }
 function setUp() {
   const { result } = renderHook(
     () => {
-      const { board, save, addNotes, ...canvas } = useCanvas()
+      const newNotes = useNewNotes()
+      const { board, save, ...canvas } = useCanvas(newNotes.unsaved)
       const layout = layoutCanvas(board)
       const drag = useCanvasDrag(board, layout, save, toCanvas)
       const composer = useComposer({
         layout,
         getVisibleArea: () => ({ x: 0, y: 0, width: 1400, height: 700 }),
         show: () => {},
-        addNotes,
+        addNotes: newNotes.addNotes,
       })
-      return { ...canvas, board, layout, drag, composer }
+      const { cards } = useBoardCards()
+      const dispatch = useBoardCardsDispatch()
+      const hear = (card: object) =>
+        dispatch({
+          type: BoardCardsMessageType.ADD_CARD,
+          card: card as Card,
+        })
+      const { retry } = newNotes
+      return { ...canvas, board, layout, drag, composer, cards, hear, retry }
     },
     {
       wrapper: ({ children }) => (
@@ -118,6 +135,8 @@ describe('the canvas', () => {
         cardId: 'slow',
         targetCardId: 'flaky',
         at,
+        column: 'BAD',
+        position: 4,
       }),
     )
     expect(result.current.layout.new).toMatchObject(at)
@@ -188,14 +207,34 @@ describe('the canvas', () => {
     expect(sent).toEqual({
       id: shown?.id,
       content: shown?.content,
+      isAnonymous: false,
       ...shown?.at,
     })
     const responseData = [card(sent.id, 0, { ...sent, canvasY: 200 })]
     mockManyFetch([{ responseData }])
-    await act(async () => result.current.retryNotes())
+    await act(async () => result.current.retry())
 
     const saved = result.current.board.cards.filter(({ id }) => id === sent.id)
     expect(saved).toHaveLength(1)
     expect(saved[0].unsaved).toBeUndefined()
+  })
+  it('hides who wrote an anonymous note, but lets them change it', async () => {
+    mockIsAnonymous = true
+    const fetchMock = mockManyFetch([{ status: 500 }])
+    const { result } = setUp()
+    act(() => result.current.composer.openAt({ x: 0, y: 200 }))
+
+    await act(async () => result.current.composer.add(['Too many meetings']))
+    expect(result.current.board.cards.at(-1)?.createdBy).toBe('Anonymous')
+
+    const [sent] = lastBody(fetchMock)
+    expect(sent.isAnonymous).toBe(true)
+    // Everyone's copy comes in before the answer to saving it.
+    const everyones = card(sent.id, 0, { creatorId: 'anonymous' })
+    act(() => result.current.hear(everyones))
+    mockManyFetch([{ responseData: [{ ...everyones, creatorId: 'me' }] }])
+    await act(async () => result.current.retry())
+
+    expect(result.current.cards[sent.id].creatorId).toBe('me')
   })
 })

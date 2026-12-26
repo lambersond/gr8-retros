@@ -1,9 +1,8 @@
 import { sortBy } from 'lodash'
-import { CARD_WIDTH, NOTES_COLUMN } from './constants'
-import { byAge, cardsInGroup } from './layout'
-import { COLUMN_PALETTES, LEFTOVER_PALETTE } from '@/constants/columns/themes'
-import { buildDefaultColumnData } from '@/utils/column-utils'
-import type { CanvasGroup, CanvasOutline, PlannedColumn } from './types'
+import { CARD_WIDTH } from './constants'
+import { cardsInGroup } from './layout'
+import { COLUMN_PALETTES } from '@/constants/columns/themes'
+import type { CanvasGroup, CanvasOutline, GroupColumn } from './types'
 
 // Like the columns people add themselves.
 const NEW_COLUMN = {
@@ -29,43 +28,57 @@ function inReadingOrder(groups: CanvasGroup[]) {
   return sortBy(groups, [({ id }) => lanes.get(id), 'at.y', 'id'])
 }
 
+// Not from the group's name: two can be called the same.
+function findFreeTypes(
+  count: number,
+  { cards }: CanvasOutline,
+  used: string[],
+) {
+  const taken = new Set([...used, ...cards.map(card => card.column)])
+  const types: string[] = []
+  for (let n = 1; types.length < count; n++) {
+    if (!taken.has(`COLUMN_${n}`)) types.push(`COLUMN_${n}`)
+  }
+  return types
+}
+
 /**
- * The columns a canvas turns into: one for each group that has notes, then one
- * for the notes that aren't in any. With no groups to go by, the standard ones
- * come after that. The preview and the server both use this.
+ * The columns there are once a canvas's groups have become columns: first one
+ * for each group, then the columns that still have a note that isn't in one. The
+ * preview and the server both use this.
  */
-export function planColumns({ cards, groups }: CanvasOutline): PlannedColumn[] {
+export function planColumns<T extends { columnType: string; index: number }>(
+  canvas: CanvasOutline,
+  columns: T[],
+): { made: GroupColumn[]; kept: T[] } {
+  const { cards, groups } = canvas
   const members = new Map(
     groups.map(({ id }) => [id, cardsInGroup(cards, id).map(card => card.id)]),
   )
-  const grouped = inReadingOrder(
+  const filled = inReadingOrder(
     groups.filter(({ id }) => members.get(id)?.length),
-  ).map(({ id, label }, i) => ({
+  )
+  const types = findFreeTypes(
+    filled.length,
+    canvas,
+    columns.map(column => column.columnType),
+  )
+  const made = filled.map(({ id, label }, index) => ({
     ...NEW_COLUMN,
-    ...COLUMN_PALETTES[i % COLUMN_PALETTES.length],
+    ...COLUMN_PALETTES[index % COLUMN_PALETTES.length],
     id,
-    // Not from the name: two groups can be called the same.
-    columnType: `COLUMN_${i + 1}`,
+    index,
+    columnType: types[index],
     label,
     cardIds: members.get(id) ?? [],
   }))
 
-  const loose = byAge(cards.filter(card => !card.cardGroupId))
-  const leftover = {
-    ...NEW_COLUMN,
-    ...LEFTOVER_PALETTE,
-    columnType: NOTES_COLUMN,
-    label: 'Everything else',
-    cardIds: loose.map(card => card.id),
-  }
-  const standard = buildDefaultColumnData().map(column => ({
-    ...column,
-    cardIds: [],
-  }))
+  const looseIn = new Set(
+    cards.filter(card => !card.cardGroupId).map(card => card.column),
+  )
+  const kept = sortBy(columns, 'index')
+    .filter(({ columnType }) => looseIn.has(columnType))
+    .map((column, i) => ({ ...column, index: made.length + i }))
 
-  return [
-    ...grouped,
-    ...(loose.length > 0 ? [leftover] : []),
-    ...(grouped.length === 0 ? standard : []),
-  ].map((column, index) => ({ ...column, index }))
+  return { made, kept }
 }

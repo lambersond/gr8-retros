@@ -22,10 +22,10 @@ import { PickedCardsBar } from './picked-cards-bar'
 import { useCanvas } from './use-canvas'
 import { useCanvasDrag } from './use-canvas-drag'
 import { useComposer } from './use-composer'
+import { useNoteLook } from './use-note-look'
 import { usePhonePanel } from './use-phone-panel'
 import { usePickedCards } from './use-picked-cards'
 import { MIN_ZOOM, useViewport } from './use-viewport'
-import { useColumnMap } from '@/components/column-badge'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { useBoardSettings } from '@/providers/retro-board/board-settings'
 import {
@@ -36,7 +36,7 @@ import {
   NOTES_COLUMN,
 } from '@/utils/canvas/constants'
 import { layoutCanvas } from '@/utils/canvas/layout'
-import type { NoteLook } from './types'
+import type { NewNotes } from '../hooks/types'
 import '@xyflow/react/style.css'
 
 const NODE_TYPES = { card: CanvasCard, frame: CanvasFrame }
@@ -46,7 +46,6 @@ const EXTENT: CoordinateExtent = [
   [-CANVAS_LIMIT, -CANVAS_LIMIT],
   [CANVAS_LIMIT, CANVAS_LIMIT],
 ]
-const NO_LOOK: NoteLook = { titleBg: 'transparent', titleText: 'currentColor' }
 // Notes glide to where they end up, so it shows what someone else has moved. Not
 // while this person is dragging: the note would lag behind the pointer.
 // The underscores are escaped because Tailwind reads them as spaces.
@@ -61,13 +60,12 @@ const LOCKED_LABELS = { ...LABELS, 'node.a11yDescription.default': '' }
 const isEmptySpot = (target: EventTarget) =>
   (target as HTMLElement).classList.contains('react-flow__pane')
 
-/** A board to put notes anywhere on and group them, before it has columns. */
-export function RetroCanvas() {
-  const { board, problem, save, addNotes, hasFailedNotes, retryNotes } =
-    useCanvas()
+/** The board as one surface, to put notes anywhere on and group them. */
+export function RetroCanvas({ newNotes }: Readonly<{ newNotes: NewNotes }>) {
+  const { board, problem, save } = useCanvas(newNotes.unsaved)
   const { settings, isCanvasLocked: isLocked } = useBoardSettings()
   const showAuthor = settings.cardAuthoring.enabled
-  const look = useColumnMap()[NOTES_COLUMN] ?? NO_LOOK
+  const getLook = useNoteLook()
   const isTouch = useMediaQuery('(pointer: coarse)')
 
   const areaRef = useRef<HTMLDivElement>(null)
@@ -79,7 +77,7 @@ export function RetroCanvas() {
     layout: ownLayout,
     getVisibleArea,
     show: showForTyping,
-    addNotes,
+    addNotes: newNotes.addNotes,
   })
   const { box } = composer
   // It may be where there is no canvas to see any more.
@@ -108,14 +106,23 @@ export function RetroCanvas() {
   const nodes = useMemo(
     () =>
       toNodes(board, layout, {
-        look,
+        getLook,
         showAuthor,
         pickedIds,
         isLocked,
         isTouch,
         savingIds,
       }),
-    [board, layout, look, showAuthor, pickedIds, isLocked, savingIds, isTouch],
+    [
+      board,
+      layout,
+      getLook,
+      showAuthor,
+      pickedIds,
+      isLocked,
+      savingIds,
+      isTouch,
+    ],
   )
 
   // On an empty canvas it stays open: what else is there to do?
@@ -180,11 +187,11 @@ export function RetroCanvas() {
         isLocked={isLocked}
         isTouch={isTouch}
         problem={problem}
-        hasFailedNotes={hasFailedNotes}
+        hasFailedNotes={newNotes.hasFailed}
         addNoteRef={addNoteRef}
         phonePanel={phonePanel}
         onAddNote={composer.open}
-        onRetryNotes={retryNotes}
+        onRetryNotes={newNotes.retry}
       />
       {isLocked && <LockedNotice />}
       <div className='flex min-h-0 flex-1'>
@@ -236,7 +243,8 @@ export function RetroCanvas() {
               <ViewportPortal>
                 <NoteComposer
                   box={box}
-                  look={look}
+                  look={getLook(NOTES_COLUMN)}
+                  isAnonymous={settings.canvas.subsettings.anonymous.enabled}
                   onAdd={composer.add}
                   onResize={composer.resize}
                   onClose={closeComposer}
