@@ -4,23 +4,17 @@ import { COMMENTS_SIDEBAR_ACTION_TYPES } from '../constants'
 export function useCommentsSidebarActions() {
   const dispatch = useCommentsSidebarDispatch()
 
-  function openSidebar(cardId: string, boardId: string) {
+  function openSidebar(cardId: string) {
     dispatch({
       type: COMMENTS_SIDEBAR_ACTION_TYPES.OPEN_SIDEBAR,
-      payload: {
-        cardId,
-        boardId,
-      },
+      payload: { cardId },
     })
   }
 
-  function openGroupSidebar(groupId: string, boardId: string) {
+  function openGroupSidebar(groupId: string) {
     dispatch({
       type: COMMENTS_SIDEBAR_ACTION_TYPES.OPEN_SIDEBAR,
-      payload: {
-        groupId,
-        boardId,
-      },
+      payload: { groupId },
     })
   }
 

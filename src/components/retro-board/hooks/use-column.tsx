@@ -15,7 +15,7 @@ export function useColumn(
   const { user } = useAuth()
   const items = useColumnItems(columnType)
   const { openModal } = useModals()
-  const { publish } = useChannel(id as string)
+  const { publish } = useChannel()
 
   const handleAddCard = () => {
     openModal('UpsertContentModal', {

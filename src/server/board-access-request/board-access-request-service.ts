@@ -3,7 +3,7 @@
 import { userService } from '../user'
 import * as repository from './board-access-request-repository'
 import { AccessRequestStatus } from '@/enums'
-import { publishMessageToChannel } from '@/lib/ably'
+import { publishMessageToChannel, publishMessageToRequester } from '@/lib/ably'
 
 export type RequestStatus = 'NONE' | 'PENDING' | 'REJECTED'
 
@@ -35,7 +35,7 @@ async function publishAccessRequestResolved(
   boardId: string,
   type: 'ACCESS_REQUEST_APPROVED' | 'ACCESS_REQUEST_REJECTED',
 ) {
-  await publishMessageToChannel(`access-requests:${requesterId}`, {
+  await publishMessageToRequester(requesterId, {
     name: 'access-request-resolved',
     data: { type, boardId },
   })

@@ -20,7 +20,7 @@ export function BoardCustomizationSettings() {
   const { openModal } = useModals()
   const { columns } = useBoardColumns()
   const { id, boardId, boardTier } = useBoardSettings()
-  const { publish } = useChannel(boardId)
+  const { publish } = useChannel()
   const {
     user: { hasFacilitator },
   } = useBoardPermissions()

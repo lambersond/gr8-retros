@@ -4,6 +4,7 @@
 import { NextRequest } from 'next/server'
 import { prismaMock } from '../../../../../jest.setup'
 import { GET } from './route'
+import { boardChannel } from '@/lib/channel-name'
 
 const USER = 'cmg1x8k2p0000v8l4h3b2a1z9'
 const OWN = { [`access-requests:${USER}`]: ['subscribe'] }
@@ -67,21 +68,17 @@ describe('api/ably/token', () => {
   })
 
   // To Ably these stand for more than their own board.
-  it.each([
-    '*',
-    'team:*',
-    '*:a',
-    ' * ',
-    '[*]*',
-    '[meta]channel.lifecycle',
-    ':a',
-    'access-requests:*',
-    'access-requests:someone',
-  ])('does not reach a board called "%s"', async id => {
-    boardExists(id)
+  it.each(['*', '[*]*', '[Team A] Sprint', 'access-requests:someone'])(
+    'reaches a board called "%s" by another name',
+    async id => {
+      boardExists(id)
 
-    expect(await capabilityFor(id)).toEqual(OWN)
-  })
+      expect(await capabilityFor(id)).toEqual({
+        ...OWN,
+        [boardChannel(id)]: ['*'],
+      })
+    },
+  )
 
   it('only reaches their own access requests without a board', async () => {
     boardExists('board-1', { isPrivate: true })

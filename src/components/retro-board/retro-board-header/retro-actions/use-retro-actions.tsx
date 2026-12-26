@@ -10,10 +10,10 @@ import {
 } from '@/providers/retro-board/cards'
 import { boardApiPath } from '@/utils/board-url'
 
-export function useRetroActions(channelName: string) {
+export function useRetroActions(boardId: string) {
   const { openModal } = useModals()
   const dispatch = useBoardCardsDispatch()
-  const { publish } = useChannel({ channelName })
+  const { publish } = useChannel()
 
   const handleSortCardsBy = useCallback(
     (sort: BoardCardsSortOptions) => {
@@ -76,12 +76,12 @@ export function useRetroActions(channelName: string) {
       confirmButtonText: 'Yes, clear board',
       onConfirm: () => {
         deleteThenBroadcast(
-          boardApiPath(channelName, 'cards'),
+          boardApiPath(boardId, 'cards'),
           BoardCardsMessageType.DELETE_ALL_CARDS,
         )
       },
     })
-  }, [channelName, confirmAndRun, deleteThenBroadcast])
+  }, [boardId, confirmAndRun, deleteThenBroadcast])
 
   const handleClearCompleted = useCallback(() => {
     confirmAndRun({
@@ -91,12 +91,12 @@ export function useRetroActions(channelName: string) {
       confirmButtonText: 'Yes, clear completed',
       onConfirm: () => {
         deleteThenBroadcast(
-          boardApiPath(channelName, 'cards/completed'),
+          boardApiPath(boardId, 'cards/completed'),
           BoardCardsMessageType.DELETE_COMPLETED_CARDS,
         )
       },
     })
-  }, [channelName, confirmAndRun, deleteThenBroadcast])
+  }, [boardId, confirmAndRun, deleteThenBroadcast])
 
   return {
     handleClearBoard,

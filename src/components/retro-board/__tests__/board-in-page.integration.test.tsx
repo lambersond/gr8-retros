@@ -3,6 +3,7 @@
 // without a window, and only then gets one.
 import { JSDOM } from 'jsdom'
 import { COOKIE_KEY_USER_ID, COOKIE_KEY_USER_NAME } from '@/constants'
+import { boardChannel } from '@/lib/channel-name'
 import { buildDefaultColumnData } from '@/utils/column-utils'
 import type { AnonymousUser, Board } from '@/types'
 import type { Session } from 'next-auth'
@@ -12,6 +13,7 @@ const mockChannel = {
   subscribe() {},
   unsubscribe() {},
 }
+const mockChannelNames = new Set<string>()
 const mockPresence = { presenceData: [], updateStatus: async () => {} }
 jest.mock('ably/react', () => ({
   useChannel: () => ({ publish: mockChannel.publish, channel: mockChannel }),
@@ -21,7 +23,13 @@ jest.mock('ably/react', () => ({
 }))
 jest.mock('@/providers/ably', () => ({
   ABLY_RECONNECTED_EVENT: 'reconnected',
-  AblyChannelProvider: ({ children }: React.PropsWithChildren) => children,
+  AblyChannelProvider: ({
+    channel,
+    children,
+  }: React.PropsWithChildren<{ channel: string }>) => {
+    mockChannelNames.add(channel)
+    return children
+  },
   askBeforeLeaving: () => {},
 }))
 jest.mock('@lambersond/3d-dice-core', () => ({}), { virtual: true })
@@ -33,12 +41,15 @@ jest.mock(
   { virtual: true },
 )
 jest.mock('@/hooks/use-live-objects-root', () => ({
-  useLiveObjectsRoot: () => ({}),
+  useLiveObjectsRoot: (channel: string) => {
+    mockChannelNames.add(channel)
+    return {}
+  },
 }))
 jest.mock('@/hooks/use-modals', () => ({
   useModals: () => ({ openModal: () => {} }),
 }))
-jest.mock('@/hooks/use-board-id', () => ({ useBoardId: () => 'board-1' }))
+jest.mock('@/hooks/use-board-id', () => ({ useBoardId: () => mockBoardId }))
 jest.mock('@/utils/telemetry')
 jest.mock('@/server/ai/generate-session-summary', () => ({}))
 jest.mock('@/server/board', () => ({}))
@@ -51,13 +62,14 @@ jest.mock('next/navigation', () => ({
   useRouter: () => ({}),
 }))
 let mockQuery = ''
+let mockBoardId = 'board-1'
 
 const GUEST = { id: '3f1c9a52-7d44-4e0b-9a55-0c1f2d3e4b5a', name: 'Robin' }
 const MEMBER = { id: 'cmg1x8k2p0000v8l4h3b2a1z9', name: 'Ann' }
 
 const toBoard = (creatorId: string) =>
   ({
-    id: 'board-1',
+    id: mockBoardId,
     name: 'Sprint 12',
     settings: {
       id: 'settings-1',
@@ -254,5 +266,18 @@ describe('the board in the page', () => {
 
     expect(html).toContain('Deploys are quick')
     expect(html.includes('veiled')).toBe(what === 'hides')
+  })
+
+  // Ably has no channel called `[Team A] Sprint`.
+  it('has one channel for all of the board, that Ably takes', async () => {
+    mockBoardId = '[Team A] Sprint'
+    mockChannelNames.clear()
+
+    await visit({
+      session: { user: MEMBER, expires: '' },
+      cardBy: MEMBER.id,
+    })
+
+    expect([...mockChannelNames]).toEqual([boardChannel(mockBoardId)])
   })
 })

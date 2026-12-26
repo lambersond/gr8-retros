@@ -14,6 +14,5 @@ export type ViewingMembersContextType = {
 }
 
 export type ViewingMembersProviderProps = {
-  channelName: string
   children: React.ReactNode
 }

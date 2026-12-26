@@ -21,7 +21,7 @@ export function useCard({
 }) {
   const { openModal } = useModals()
   const id = useBoardId()
-  const { publish } = useChannel(id)
+  const { publish } = useChannel()
   const { openSidebar } = useCommentsSidebarActions()
   const members = useBoardMembers()
   const setDiscussed = useSetDiscussed()
@@ -184,7 +184,7 @@ export function useCard({
     }
 
   const openCommentsSidebar = () => {
-    openSidebar(cardId, id)
+    openSidebar(cardId)
   }
 
   return {

@@ -28,7 +28,7 @@ export function RetroBoardProviders({
       settings={board.settings}
       boardName={board.name || board.id}
     >
-      <ViewingMembersProvider channelName={board.id}>
+      <ViewingMembersProvider>
         <RetroBoardControlsProvider
           boardId={board.id}
           mayBeGuided={mayBeGuided}
@@ -36,7 +36,7 @@ export function RetroBoardProviders({
           <BoardColumnsProvider board={board}>
             <BoardCardsProvider board={board}>
               <SessionStatsProvider boardId={board.id}>
-                <CommentsSidebarProvider boardId={board.id}>
+                <CommentsSidebarProvider>
                   <DiceRendererProvider config={RENDERER_CONFIG}>
                     <FacilitatorDiceProvider>
                       <BoardAccessRequestsProvider

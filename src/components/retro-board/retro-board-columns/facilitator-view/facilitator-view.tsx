@@ -55,7 +55,7 @@ export function FacilitatorView() {
   const boardCards = useBoardCards()
   const columnMap = useColumnMap()
   const id = useBoardId()
-  const { publish } = useChannel(id)
+  const { publish } = useChannel()
   const setDiscussed = useSetDiscussed()
   const { openModal } = useModals()
   const { openSidebar, openGroupSidebar } = useCommentsSidebarActions()
@@ -181,11 +181,11 @@ export function FacilitatorView() {
   const handleViewComments = useCallback(() => {
     if (!topItem) return
     if (topItem.kind === 'card') {
-      openSidebar(topItem.data.id, id)
+      openSidebar(topItem.data.id)
     } else {
-      openGroupSidebar(topItem.data.id, id)
+      openGroupSidebar(topItem.data.id)
     }
-  }, [topItem, openSidebar, openGroupSidebar, id])
+  }, [topItem, openSidebar, openGroupSidebar])
 
   const handleSkip = () => {
     if (!topItem) return

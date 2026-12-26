@@ -11,7 +11,7 @@ export function useBoardSettingsActions() {
   const { boardId, id } = useBoardSettings()
   const { dispatch, openSidebar, closeSidebar } = useBoardSettingsDispatcher()
   const { ensureBoardInCache } = useBoardMemberships()
-  const { publish } = useChannel({ channelName: boardId })
+  const { publish } = useChannel()
 
   function openSidebarWithSettings() {
     openSidebar()
