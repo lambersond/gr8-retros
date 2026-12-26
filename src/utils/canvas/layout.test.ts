@@ -35,10 +35,16 @@ describe('cardSize', () => {
     ['capitals', 'ALL CAPS ABOUT THE MEETINGS WE KEEP HAVING', 3],
     ['accented capitals', 'ÀÉÎÕÜ'.repeat(8), 3],
     ['symbols', '@'.repeat(27), 3],
+    ['older emoji', '✅'.repeat(10), 2],
   ])('fits %s', (_, content, lines) => {
-    expect(cardSize(content).height).toBe(
+    // Under two empty lines, as every card has room for three.
+    expect(cardSize(`\n\n${content}`).height).toBe(
       cardSize('').height + (lines - 1) * LINE_HEIGHT,
     )
+  })
+
+  it('is no smaller for a single word', () => {
+    expect(cardSize('Hi')).toEqual(cardSize('one\ntwo\nthree'))
   })
 })
 

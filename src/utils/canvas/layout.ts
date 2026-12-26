@@ -10,7 +10,8 @@ import {
   GROUP_HEADER,
   GROUP_PADDING,
   LINE_HEIGHT,
-  MAX_PLACES_PER_SAVE,
+  MAX_CHANGES_PER_SAVE,
+  MIN_LINES,
 } from './constants'
 import type {
   Box,
@@ -40,7 +41,7 @@ export const toPoint = ({ x, y }: Point): Point => ({
  */
 export function toPlaces(value: unknown): Places {
   const places: Places = {}
-  const sent = Object.entries(value ?? {}).slice(0, MAX_PLACES_PER_SAVE)
+  const sent = Object.entries(value ?? {}).slice(0, MAX_CHANGES_PER_SAVE)
   for (const [id, at] of sent) {
     const { x, y } = (at ?? {}) as Partial<Point>
     if (Number.isFinite(x) && Number.isFinite(y)) {
@@ -58,6 +59,9 @@ const byAge = <T extends Pick<CanvasCard, 'id' | 'createdAt'>>(cards: T[]) =>
 function charWidth(char: string) {
   // Japanese, emoji and the like, and what is as wide as those.
   if (char > '\u2E7F' || '@%MW\u2014\u2026'.includes(char)) return 2.1
+  // The older emoji, such as a check mark or a star. Newer ones are two of the
+  // above.
+  if (char >= '\u2300' && char <= '\u2BFF') return 3
   if (/\p{Lu}/u.test(char)) return 1.5
   return /\d/.test(char) ? 1.1 : 1
 }
@@ -81,7 +85,7 @@ function linesIn(paragraph: string) {
 export const cardSize = (content: string): Size => ({
   width: CARD_WIDTH,
   height:
-    sumBy(content.split('\n'), linesIn) * LINE_HEIGHT +
+    Math.max(MIN_LINES, sumBy(content.split('\n'), linesIn)) * LINE_HEIGHT +
     CARD_FOOTER +
     2 * CARD_PADDING,
 })

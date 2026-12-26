@@ -30,7 +30,7 @@ export function useNoteOutbox<T extends NewNote>(
           canvasUrl(boardId, 'notes'),
           'POST',
           batch.map(note =>
-            pick(note, 'id', 'content', 'x', 'y', 'isAnonymous'),
+            pick(note, 'id', 'content', 'x', 'y', 'color', 'isAnonymous'),
           ),
           AbortSignal.timeout(TIMEOUT_MS),
         )

@@ -11,7 +11,12 @@ import {
 import { ANONYMOUS, NOTES_COLUMN } from '@/utils/canvas/constants'
 import type { NewNotes } from './types'
 import type { Card } from '@/types'
-import type { CanvasCard, NewNote, Point } from '@/utils/canvas/types'
+import type {
+  CanvasCard,
+  NewNote,
+  NoteColor,
+  Point,
+} from '@/utils/canvas/types'
 
 type AddedNote = NewNote & Point & { createdAt: Date }
 
@@ -44,13 +49,14 @@ export function useNewNotes(): NewNotes {
   const { items, hasFailed, add, retry } = useNoteOutbox<AddedNote>(showSaved)
 
   const addNotes = useCallback(
-    (contents: string[], spots: Point[]) =>
+    (contents: string[], spots: Point[], color?: NoteColor) =>
       add(
         contents.map((content, i) => ({
           id: uuidv7(),
           content,
           createdAt: new Date(),
           isAnonymous,
+          color,
           ...spots[i],
         })),
       ),
@@ -60,7 +66,7 @@ export function useNewNotes(): NewNotes {
   const unsaved = useMemo(
     () =>
       items.map(({ value, hasFailed }): CanvasCard => ({
-        ...pick(value, 'id', 'content', 'createdAt'),
+        ...pick(value, 'id', 'content', 'createdAt', 'color'),
         column: NOTES_COLUMN,
         createdBy: value.isAnonymous ? ANONYMOUS : user.name,
         at: pick(value, 'x', 'y'),

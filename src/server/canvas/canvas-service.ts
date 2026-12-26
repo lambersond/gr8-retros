@@ -8,7 +8,7 @@ import { withoutWriter } from '@/server/card/anonymous'
 import { includesCanvas } from '@/utils/canvas/plan'
 import type { AddNotesParams } from './types'
 import type { BoardForUser } from '@/server/board-access/types'
-import type { Places } from '@/utils/canvas/types'
+import type { NoteColors, Places } from '@/utils/canvas/types'
 
 async function requirePlan(boardId: string) {
   if (!includesCanvas(await repository.findOwnerTier(boardId))) {
@@ -66,6 +66,24 @@ export async function movePlaces(
   await publishMessageToChannel(board.id, {
     data: { type: 'MOVE_ITEMS', payload: { places } },
   })
+}
+
+/** Gives notes another color. Like moving them, anyone can do it. */
+export async function colorNotes(
+  boardId: string,
+  userId: string,
+  colors: NoteColors,
+) {
+  const board = await boardAccessService.requireBoardAccess(boardId, userId)
+  await requireUnlocked(board)
+
+  await repository.colorNotes(board.id, colors)
+  await publishMessageToChannel(
+    board.id,
+    Object.entries(colors).map(([cardId, color]) => ({
+      data: { type: 'UPDATE_CARD', payload: { cardId, patch: { color } } },
+    })),
+  )
 }
 
 const requireFacilitator = (boardId: string, userId: string) =>

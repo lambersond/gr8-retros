@@ -164,6 +164,19 @@ export const COLUMN_PALETTES = [
 /** Not one of the above, or of the standard columns: notes are beside those. */
 export const NOTE_PALETTE = purple
 
+export const ALL_PALETTES = [...COLUMN_PALETTES, purple, slate]
+
+/** What people can pick for the notes on a canvas. */
+export const NOTE_COLORS = [
+  { name: 'yellow', paper: yellow.lightBorder },
+  { name: 'orange', paper: orange.lightBorder },
+  { name: 'pink', paper: rose.lightBorder },
+  { name: 'purple', paper: purple.lightBorder },
+  { name: 'blue', paper: blue.lightBorder },
+  { name: 'green', paper: green.lightBorder },
+  { name: 'gray', paper: slate.lightBorder },
+] as const
+
 // ---------------------------------------------------------------------------
 // Themes
 // ---------------------------------------------------------------------------

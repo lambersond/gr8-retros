@@ -101,6 +101,7 @@ export type Board = {
     position: number | null | undefined
     canvasX: number | null
     canvasY: number | null
+    color: string | null
     createdBy: string
     isAnonymous: boolean
     cardGroupId: string | null

@@ -279,6 +279,8 @@ model Card {
   // Where it is on a canvas
   canvasX     Int?
   canvasY     Int?
+  // What was picked for it there, if anything: see NoteColor
+  color       String?
 
   retroSessionId String
   retroSession   RetroSession @relation(fields: [retroSessionId], references: [id], onDelete: Cascade)
