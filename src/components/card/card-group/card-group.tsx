@@ -54,7 +54,7 @@ export function CardGroup({
   const { userPermissions } = useBoardPermissions()
   const { openModal } = useModals()
   const boardId = useBoardId()
-  const { publish } = useChannel(boardId)
+  const { publish } = useChannel()
   const setDiscussed = useSetDiscussed()
   const { renameGroup } = useGroupActions()
   const { openGroupSidebar } = useCommentsSidebarActions()

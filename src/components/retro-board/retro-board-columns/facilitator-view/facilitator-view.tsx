@@ -55,7 +55,7 @@ export function FacilitatorView() {
   const boardCards = useBoardCards()
   const columnMap = useColumnMap()
   const id = useBoardId()
-  const { publish } = useChannel(id)
+  const { publish } = useChannel()
   const setDiscussed = useSetDiscussed()
   const { openModal } = useModals()
   const { openSidebar, openGroupSidebar } = useCommentsSidebarActions()

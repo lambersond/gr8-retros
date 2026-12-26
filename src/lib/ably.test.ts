@@ -1,7 +1,8 @@
 /**
  * @jest-environment node
  */
-import { publishMessageToChannel } from './ably'
+import { publishMessageToChannel, publishMessageToRequester } from './ably'
+import { boardChannel } from './channel-name'
 
 const mockPublish = jest.fn()
 jest.mock('ably', () => ({
@@ -14,13 +15,19 @@ jest.mock('ably', () => ({
 
 describe('lib/ably', () => {
   it.each([
-    ['Sprint 12', 1],
-    ['access-requests:me', 1],
-    // Ably reads the front as options, not as part of the name.
-    ['[?rewind=1]Sprint 12', 0],
-  ])('sends what happens on "%s" only to that board', async (name, times) => {
-    await publishMessageToChannel(name, {})
+    ['Sprint 12', 'Sprint 12'],
+    // Ably reads the front as options for the channel of another board.
+    ['[?rewind=1]Sprint 12', boardChannel('[?rewind=1]Sprint 12')],
+    ['access-requests:me', boardChannel('access-requests:me')],
+  ])('sends what happens on "%s" only to that board', async (id, channel) => {
+    await publishMessageToChannel(id, {})
 
-    expect(mockPublish).toHaveBeenCalledTimes(times)
+    expect(mockPublish).toHaveBeenCalledWith(channel)
+  })
+
+  it('tells someone what became of their request', async () => {
+    await publishMessageToRequester('me', {})
+
+    expect(mockPublish).toHaveBeenCalledWith('access-requests:me')
   })
 })

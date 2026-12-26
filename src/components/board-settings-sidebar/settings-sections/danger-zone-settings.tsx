@@ -20,14 +20,14 @@ import {
 export function DangerZoneSettings() {
   const { openModal } = useModals()
   const router = useRouter()
-  const { id, boardId } = useBoardSettings()
+  const { id } = useBoardSettings()
   const { clearCache } = useBoardMemberships()
   const members = useBoardMembers()
   const [deleteError, setDeleteError] = useState<string>()
   const {
     user: { hasOwner },
   } = useBoardPermissions()
-  const { publish } = useChannel(boardId)
+  const { publish } = useChannel()
   const isFacilitatorModeActive = useBoardControlsState(
     s => s.boardControls.facilitatorMode.isActive,
   )

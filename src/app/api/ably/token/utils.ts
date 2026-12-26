@@ -1,9 +1,7 @@
 import { decodeBoardId } from '@/lib/board-id'
-import { isChannelName } from '@/lib/channel-name'
+import { accessRequestsChannel, boardChannel } from '@/lib/channel-name'
 import type { TokenParams } from 'ably'
 import type { NextRequest } from 'next/server'
-
-const ACCESS_REQUESTS = 'access-requests:'
 
 /**
  * The board to connect to. It arrives encoded, as it is in the address bar.
@@ -29,16 +27,6 @@ export function getCapability(
   userId: string,
   boardId?: string,
 ): TokenParams['capability'] {
-  const own = { [`${ACCESS_REQUESTS}${userId}`]: ['subscribe' as const] }
-  if (!boardId || !isOneBoard(boardId)) return own
-
-  return { ...own, [boardId]: ['*'] }
-}
-
-// People name boards as they like. To Ably `*` and `team:*` are not the name of
-// one channel, so such a board works without being live.
-function isOneBoard(boardId: string) {
-  const isWildcard = boardId.split(':').some(part => part.trim() === '*')
-  const isPersonal = boardId.startsWith(ACCESS_REQUESTS)
-  return isChannelName(boardId) && !isWildcard && !isPersonal
+  const own = { [accessRequestsChannel(userId)]: ['subscribe' as const] }
+  return boardId ? { ...own, [boardChannel(boardId)]: ['*'] } : own
 }

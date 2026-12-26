@@ -15,6 +15,7 @@ import { RetroBoardProviders } from './retro-board-providers'
 import { COOKIE_KEY_RETRO_TIPS_ACK } from '@/constants/cookies'
 import { useAuth } from '@/hooks/use-auth'
 import { useModals } from '@/hooks/use-modals'
+import { boardChannel } from '@/lib/channel-name'
 import { AblyChannelProvider } from '@/providers/ably'
 import type { Board } from '@/types'
 
@@ -66,7 +67,7 @@ export function RetroBoard({
   }
 
   return (
-    <AblyChannelProvider channel={board.id}>
+    <AblyChannelProvider channel={boardChannel(board.id)}>
       <RetroBoardProviders
         board={board}
         mayBeGuided={mayBeGuided}

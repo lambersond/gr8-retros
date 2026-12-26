@@ -46,7 +46,7 @@ const toMoves = (places: Places = {}): BoardCardsReducerAction[] =>
  */
 export function useGroupActions() {
   const boardId = useBoardId()
-  const { publish } = useChannel(boardId)
+  const { publish } = useChannel()
   const dispatch = useBoardCardsDispatch()
   const { settings } = useBoardSettings()
   const isAiNaming = settings.dragAndDrop.subsettings.aiNaming.enabled

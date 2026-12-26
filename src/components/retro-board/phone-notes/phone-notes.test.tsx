@@ -12,7 +12,7 @@ let mockAttached: Promise<void>
 const mockChannel = { whenState: () => mockAttached }
 const mockRefresh = jest.fn()
 jest.mock('ably/react', () => ({
-  useChannel: (_: unknown, hear: typeof mockHear) => {
+  useChannel: (hear: typeof mockHear) => {
     mockHear = hear
     return { channel: mockChannel }
   },

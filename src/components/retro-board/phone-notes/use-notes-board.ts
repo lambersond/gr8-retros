@@ -40,7 +40,7 @@ export function useNotesBoard(initial: NotesBoard) {
     }
   }, [id, refresh])
 
-  const { channel } = useChannel({ channelName: id }, ({ data }) => {
+  const { channel } = useChannel(({ data }) => {
     if (data?.type === 'BOARD_CHANGED') void check()
   })
 

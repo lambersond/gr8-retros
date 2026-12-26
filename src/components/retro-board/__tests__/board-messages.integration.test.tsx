@@ -11,7 +11,7 @@ import type { Board } from '@/types'
 
 let mockHear: (message: object) => void
 jest.mock('ably/react', () => ({
-  useChannel: (_: object, onMessage: typeof mockHear) => {
+  useChannel: (onMessage: typeof mockHear) => {
     mockHear = onMessage
     return { channel: { whenState: () => new Promise(() => {}) } }
   },

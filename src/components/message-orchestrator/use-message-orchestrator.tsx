@@ -11,13 +11,13 @@ import { useBoardCardsMessageHandlers } from '@/providers/retro-board/cards'
 import { useBoardColumnsMessageHandlers } from '@/providers/retro-board/columns'
 import type { WSMessage } from '@/types'
 
-export function useMessageOrchestrator(channelId: string, hasWaited: boolean) {
+export function useMessageOrchestrator(boardId: string, hasWaited: boolean) {
   const settingsMessageHandlers = useBoardSettingsMessageHandlers()
   const cardsMessageHandlers = useBoardCardsMessageHandlers()
   const columnsMessageHandlers = useBoardColumnsMessageHandlers()
   const accessRequestsMessageHandlers = useBoardAccessRequestsMessageHandlers()
 
-  const { reload, noteMessage } = useBoardReload(channelId)
+  const { reload, noteMessage } = useBoardReload(boardId)
   const reloadForInvite = useInviteReload(reload)
 
   const handlers = {
@@ -41,6 +41,6 @@ export function useMessageOrchestrator(channelId: string, hasWaited: boolean) {
     }
   }
 
-  const { channel } = useChannel({ channelName: channelId }, onMessage)
+  const { channel } = useChannel(onMessage)
   useCheckOnArrival(channel, reload, hasWaited)
 }

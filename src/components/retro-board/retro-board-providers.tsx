@@ -28,7 +28,7 @@ export function RetroBoardProviders({
       settings={board.settings}
       boardName={board.name || board.id}
     >
-      <ViewingMembersProvider channelName={board.id}>
+      <ViewingMembersProvider>
         <RetroBoardControlsProvider
           boardId={board.id}
           mayBeGuided={mayBeGuided}

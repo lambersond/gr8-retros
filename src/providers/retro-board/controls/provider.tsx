@@ -27,6 +27,7 @@ import { useBoardControlsLiveMap } from '@/hooks/use-channel-state'
 import { useCountdownTimer } from '@/hooks/use-countdown-timer'
 import { useMusic } from '@/hooks/use-music'
 import { useVoting } from '@/hooks/use-voting'
+import { boardChannel } from '@/lib/channel-name'
 import { reportIssue } from '@/utils/telemetry'
 import type {
   GuidedVotingConfig,
@@ -101,7 +102,7 @@ export function RetroBoardControlsProvider({
     setVoteSubmission,
     removeVoteSubmission,
   } = useBoardControlsLiveMap({
-    channelName: boardId,
+    channelName: boardChannel(boardId),
     defaultTimerDuration: defaultDuration,
     defaultVotingMode,
     defaultVotingLimit,

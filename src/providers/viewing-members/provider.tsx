@@ -15,7 +15,6 @@ export const ViewingMembersContext = createContext<
 >(undefined)
 
 export function ViewingMembersProvider({
-  channelName,
   children,
 }: Readonly<ViewingMembersProviderProps>) {
   const { user, isAuthenticated } = useAuth()
@@ -28,8 +27,8 @@ export function ViewingMembersProvider({
     [user.id, user.name, user.image, isAuthenticated, role],
   )
 
-  const { updateStatus } = usePresence(channelName, presencePayload)
-  const { presenceData } = usePresenceListener(channelName)
+  const { updateStatus } = usePresence(undefined, presencePayload)
+  const { presenceData } = usePresenceListener()
 
   useEffect(() => {
     const members: ViewingMembers = {}

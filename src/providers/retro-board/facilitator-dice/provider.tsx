@@ -7,6 +7,7 @@ import { DiceRollEffects } from './dice-roll-effects'
 import { useDiceSession, useUndeliveredWrite } from './hooks'
 import { useBoardId } from '@/hooks/use-board-id'
 import { useLiveObjectsRoot } from '@/hooks/use-live-objects-root'
+import { boardChannel } from '@/lib/channel-name'
 import type { OpenPicker, WinnerEnd } from './types'
 
 /**
@@ -16,8 +17,7 @@ import type { OpenPicker, WinnerEnd } from './types'
 export function FacilitatorDiceProvider({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const boardId = useBoardId()
-  const { root } = useLiveObjectsRoot(boardId)
+  const { root } = useLiveObjectsRoot(boardChannel(useBoardId()))
   const sessionState = useDiceSession(root)
   const [undelivered, setUndelivered] = useUndeliveredWrite(
     sessionState.session,
