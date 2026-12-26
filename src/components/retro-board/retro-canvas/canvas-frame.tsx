@@ -1,5 +1,6 @@
 import clsx from 'clsx'
-import { GroupName } from './group-name'
+import { EditableName } from './editable-name'
+import { useGroupActions } from '@/providers/retro-board/cards'
 import { GROUP_HEADER } from '@/utils/canvas/constants'
 import type { FrameNode } from './types'
 import type { NodeProps } from '@xyflow/react'
@@ -8,6 +9,8 @@ export function CanvasFrame({
   id,
   data: { label, count, isLocked, isTarget },
 }: Readonly<NodeProps<FrameNode>>) {
+  const { renameGroup } = useGroupActions()
+
   return (
     <div
       className={clsx(
@@ -26,7 +29,13 @@ export function CanvasFrame({
             {label}
           </span>
         ) : (
-          <GroupName groupId={id} name={label} />
+          <EditableName
+            name={label}
+            label='Group name'
+            maxLength={64}
+            className='h-7 flex-1 text-base font-semibold'
+            onRename={name => renameGroup(id, name)}
+          />
         )}
         <span className='text-xs text-text-secondary'>×{count}</span>
       </div>

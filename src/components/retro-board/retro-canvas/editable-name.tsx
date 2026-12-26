@@ -1,21 +1,21 @@
 import { useState } from 'react'
 import { isComposing } from '../is-composing'
-import { useGroupName } from './use-group-name'
+import { useEditableName } from './use-editable-name'
 import { SaveFailedMessage } from '@/components/save-failed-message'
-import { useGroupActions } from '@/providers/retro-board/cards'
-
-const LOOK = 'h-7 min-w-0 flex-1 rounded px-1 text-base font-semibold'
+import type { EditableNameProps } from './types'
 
 // Text until it is clicked: a text box that is always there would get in the
-// way of dragging the group by its title.
-export function GroupName({
-  groupId,
+// way of dragging a group by its title, or the canvas by that of a quadrant.
+export function EditableName({
   name,
-}: Readonly<{ groupId: string; name: string }>) {
-  const { renameGroup } = useGroupActions()
-  const { draft, hasFailed, edit, change, finish, cancel } = useGroupName(
+  label,
+  maxLength,
+  className,
+  onRename,
+}: Readonly<EditableNameProps>) {
+  const { draft, hasFailed, edit, change, finish, cancel } = useEditableName(
     name,
-    typed => renameGroup(groupId, typed),
+    onRename,
   )
 
   // Back to the name after Enter or Escape, but not after clicking elsewhere.
@@ -28,7 +28,7 @@ export function GroupName({
         autoFocus={isByKey}
         title='Rename'
         onClick={edit}
-        className={`${LOOK} cursor-text truncate text-left hover:bg-text-primary/10`}
+        className={`${className} min-w-0 cursor-text truncate rounded px-1 text-left hover:bg-text-primary/10`}
       >
         {name}
       </button>
@@ -39,8 +39,8 @@ export function GroupName({
     <>
       <input
         autoFocus
-        aria-label='Group name'
-        maxLength={64}
+        aria-label={label}
+        maxLength={maxLength}
         value={draft}
         onFocus={e => e.target.select()}
         onChange={e => change(e.target.value)}
@@ -58,7 +58,7 @@ export function GroupName({
           }
           if (e.key === 'Escape') cancel()
         }}
-        className={`${LOOK} nodrag nopan bg-paper select-text`}
+        className={`${className} nodrag nopan min-w-0 rounded bg-paper px-1 select-text`}
       />
       {hasFailed && (
         // On two short lines, so what was typed can still be read beside it.

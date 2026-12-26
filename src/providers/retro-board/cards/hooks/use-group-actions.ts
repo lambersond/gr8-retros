@@ -33,7 +33,7 @@ const PROBLEM_SHOWN_MS = 8000
 const toDeletions = (ended?: EndedGroup): BoardCardsReducerAction[] =>
   ended ? [{ type: BoardCardsMessageType.DELETE_CARD_GROUP, ...ended }] : []
 
-// On a canvas. Goes out before what frees a card, so it turns up in its place.
+// On a canvas. Goes out after what frees a card: that puts it where its group was.
 const toMoves = (places: Places = {}): BoardCardsReducerAction[] =>
   Object.keys(places).length > 0
     ? [{ type: BoardCardsMessageType.MOVE_ITEMS, places }]
@@ -102,13 +102,13 @@ export function useGroupActions() {
     places?: Places,
   ) => {
     share(
-      ...toMoves(places),
       {
         type: BoardCardsMessageType.CREATE_CARD_GROUP,
         group,
         cardIds: movedCardIds,
       },
       ...toDeletions(ended),
+      ...toMoves(places),
     )
   }
 
@@ -150,13 +150,13 @@ export function useGroupActions() {
         ({ group, ended }) => {
           // Not the whole group: that could undo a name being given right now.
           share(
-            ...toMoves(params.places),
             {
               type: BoardCardsMessageType.ADD_CARD_TO_GROUP,
               cardId: params.cardId,
               groupId: group.id,
             },
             ...toDeletions(ended),
+            ...toMoves(params.places),
           )
         },
       ),
@@ -168,7 +168,6 @@ export function useGroupActions() {
         ({ isEnded, restoredCards }) => {
           const groupId = params.fromGroupId
           share(
-            ...toMoves(params.places),
             isEnded
               ? {
                   type: BoardCardsMessageType.DELETE_CARD_GROUP,
@@ -180,6 +179,7 @@ export function useGroupActions() {
                   groupId,
                   ...restoredCards[0],
                 },
+            ...toMoves(params.places),
           )
         },
       ),

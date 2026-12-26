@@ -5,6 +5,7 @@ import type {
   NoteColor,
   Places,
   Point,
+  QuadChart,
   Rect,
 } from '@/utils/canvas/types'
 import type { Node } from '@xyflow/react'
@@ -50,7 +51,46 @@ export type FrameNode = Node<
   { label: string; count: number; isLocked: boolean; isTarget: boolean },
   'frame'
 >
-export type CanvasNode = CardNode | FrameNode
+export type QuadrantNode = Node<
+  {
+    template: QuadChart['template']
+    quadrant: number
+    name: string
+    /** What it is for, unless it has been given another name. */
+    hint?: string
+    count: number
+    isLocked: boolean
+    /** Something in hand is over it. */
+    isTarget: boolean
+  },
+  'quadrant'
+>
+export type CanvasNode = CardNode | FrameNode | QuadrantNode
+
+export type EditableNameProps = {
+  name: string
+  /** For the field, which has nothing else to say what it is for. */
+  label: string
+  maxLength: number
+  className: string
+  onRename: (name: string) => Promise<void>
+}
+
+export type MoveToButtonProps = {
+  /** From left to right, and from top to bottom. */
+  names: string[]
+  /** Undefined is beside the chart. */
+  onMove: (quadrant?: number) => void
+}
+
+/** Something that just happened, for as long as it is on screen. */
+export type CanvasNews = { id: number; text: string; canShowChart?: boolean }
+
+export type CanvasNoticeProps = {
+  news?: CanvasNews
+  onShowChart: () => void
+  onClose: () => void
+}
 
 export type NotePaperProps = {
   look: NoteLook
@@ -91,6 +131,7 @@ export type PickedCardsBarProps = {
   isColorPicked: boolean
   action?: CanvasAction
   onAct: () => void
+  onMove: MoveToButtonProps['onMove']
   onPickColor: (color: NoteColor) => void
   onClear: () => void
 }

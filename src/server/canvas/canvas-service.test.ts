@@ -8,15 +8,22 @@ import {
   colorNotes,
   endCanvas,
   movePlaces,
+  renameQuadrant,
   requireUnlocked,
+  showQuadChart,
   switchView,
   turnIntoColumns,
+  turnQuadrantsIntoColumns,
 } from './canvas-service'
 import { BoardRole, PaymentTier } from '@/enums'
 import { publishMessageToChannel } from '@/lib/ably'
 import { ForbiddenError } from '@/lib/errors'
-import { LANE_WIDTH, NOTES_COLUMN } from '@/utils/canvas/constants'
-import type { NewNote } from '@/utils/canvas/types'
+import {
+  LANE_WIDTH,
+  NOTES_COLUMN,
+  QUADRANT_WIDTH,
+} from '@/utils/canvas/constants'
+import type { NewNote, Point, QuadChart } from '@/utils/canvas/types'
 
 jest.mock('@/lib/ably', () => ({ publishMessageToChannel: jest.fn() }))
 
@@ -30,6 +37,7 @@ const given = ({
   columns = [NOTES_COLUMN],
   owners = SUPPORTER,
   role = BoardRole.MEMBER,
+  quadChart = null,
 }: {
   isCanvas?: boolean
   isCanvasEnabled?: boolean
@@ -38,6 +46,7 @@ const given = ({
   columns?: string[]
   owners?: PaymentTier
   role?: BoardRole
+  quadChart?: QuadChart | null
 }) => {
   const board = {
     id: 'board-1',
@@ -60,6 +69,7 @@ const given = ({
     isCanvasEnabled,
     canvasAnonymous,
     isCardAuthoringEnabled: hasNames,
+    quadChart,
     columns: columns.map((columnType, index) => ({
       id: `id-${columnType}`,
       columnType,
@@ -105,6 +115,31 @@ const givenContent = () => {
 const { update, updateMany } = prismaMock.boardSettings
 const shown = () =>
   [...update.mock.calls, ...updateMany.mock.calls].map(([args]) => args.data)
+const savedCharts = () => shown().map(data => data.quadChart)
+const onCanvas = (places: Record<string, Point>, groupAt: Point) => {
+  const place = ({ x, y }: Point) => ({ canvasX: x, canvasY: y })
+  const item = (id: string, at: Point) => ({
+    id,
+    column: 'GOOD',
+    position: 1,
+    createdAt,
+    ...place(at),
+  })
+  prismaMock.card.findMany.mockResolvedValue([
+    ...Object.entries(places).map(([id, at]) => ({
+      ...item(id, at),
+      content: '',
+    })),
+    {
+      ...item('in-group', { x: 0, y: 0 }),
+      content: '',
+      cardGroupId: 'g',
+    },
+  ] as never)
+  prismaMock.cardGroup.findMany.mockResolvedValue([
+    { ...item('g', groupAt), label: 'Builds' },
+  ] as never)
+}
 const BOARD_CHANGED = { data: { type: 'BOARD_CHANGED' } }
 
 describe('server/canvas/canvas-service', () => {
@@ -414,6 +449,157 @@ describe('server/canvas/canvas-service', () => {
         'board-1',
         BOARD_CHANGED,
       )
+    })
+  })
+
+  describe('a quad chart', () => {
+    const lead = { role: BoardRole.FACILITATOR }
+    const swot: QuadChart = {
+      template: 'swot',
+      isOn: true,
+      x: -1000,
+      y: 0,
+      names: ['Strong', 'Weak', 'Open', 'Threats'],
+    }
+    it('goes beside what is there, and moves none of it', async () => {
+      given(lead)
+      onCanvas({ a: { x: 40, y: 300 } }, { x: 400, y: 100 })
+
+      await showQuadChart('board-1', 'me', 'impact')
+
+      const [chart] = savedCharts() as QuadChart[]
+      expect(chart).toMatchObject({
+        template: 'impact',
+        isOn: true,
+        names: ['Quick wins', 'Big projects', 'Fill-ins', 'Not now'],
+      })
+      expect(chart.x + QUADRANT_WIDTH).toBeLessThan(0)
+      // Only the lock on the board.
+      expect(prismaMock.$executeRaw).toHaveBeenCalledTimes(1)
+      expect(publishMessageToChannel).toHaveBeenCalledWith(
+        'board-1',
+        BOARD_CHANGED,
+      )
+    })
+
+    it.each([
+      ['hidden', swot, null, { ...swot, isOn: false }],
+      ['back as it was', { ...swot, isOn: false }, 'swot' as const, swot],
+    ])('is %s', async (_, quadChart, template, expected) => {
+      given({ ...lead, quadChart })
+
+      await showQuadChart('board-1', 'me', template)
+
+      expect(savedCharts()).toEqual([expected])
+      expect(prismaMock.card.findMany).not.toHaveBeenCalled()
+    })
+
+    it('starts empty in place of another one', async () => {
+      given({ ...lead, quadChart: swot })
+      onCanvas(
+        { sorted: { x: -1200, y: 40 }, waiting: { x: 24, y: 24 } },
+        { x: -900, y: 40 },
+      )
+
+      await showQuadChart('board-1', 'me', 'eisenhower')
+
+      expect(savedCharts()).toEqual([
+        {
+          ...swot,
+          template: 'eisenhower',
+          names: ['Do first', 'Schedule', 'Delegate', 'Drop'],
+        },
+      ])
+      const [, ids, xs] = prismaMock.$executeRaw.mock.calls.at(-1) ?? []
+      expect(ids).toEqual(['g', 'sorted'])
+      for (const x of xs as number[]) expect(x).toBeGreaterThanOrEqual(0)
+    })
+
+    it('is part of the plan, but its notes can always become columns', async () => {
+      given({ ...lead, owners: FREE, quadChart: swot })
+
+      await expect(showQuadChart('board-1', 'me', 'swot')).rejects.toThrow(
+        ForbiddenError,
+      )
+      await expect(
+        renameQuadrant('board-1', 'me', {
+          template: 'swot',
+          quadrant: 0,
+          name: 'Best',
+        }),
+      ).rejects.toThrow(ForbiddenError)
+      expect(shown()).toEqual([])
+
+      onCanvas({}, { x: 0, y: 0 })
+      await expect(turnQuadrantsIntoColumns('board-1', 'me')).resolves.toBe(
+        true,
+      )
+    })
+
+    it.each([
+      ['another name', 'swot' as const, 'Best'],
+      ['none if another chart is up by now', 'impact' as const, 'Strong'],
+    ])('gives a quadrant %s', async (_, template, expected) => {
+      given({ ...lead, quadChart: swot })
+
+      const chart = await renameQuadrant('board-1', 'me', {
+        template,
+        quadrant: 0,
+        name: 'Best',
+      })
+
+      expect(chart).toEqual({
+        ...swot,
+        names: [expected, 'Weak', 'Open', 'Threats'],
+      })
+      expect(savedCharts()).toEqual(expected === 'Best' ? [chart] : [])
+    })
+
+    it('makes a column of each quadrant, with what is in it', async () => {
+      given({ ...lead, quadChart: swot, columns: ['GOOD', 'BAD'] })
+      onCanvas(
+        { low: { x: -1300, y: 400 }, waiting: { x: 24, y: 24 } },
+        { x: -1300, y: 100 },
+      )
+
+      await turnQuadrantsIntoColumns('board-1', 'me')
+
+      expect(prismaMock.boardColumn.deleteMany).toHaveBeenCalledWith({
+        where: { boardSettingsId: 'settings-1', id: { notIn: ['id-GOOD'] } },
+      })
+      const [columns] = prismaMock.boardColumn.createMany.mock.lastCall ?? []
+      expect(columns?.data).toMatchObject([
+        { label: 'Strong', index: 0 },
+        { label: 'Weak', index: 1 },
+        { label: 'Open', index: 2, columnType: 'COLUMN_3' },
+        { label: 'Threats', index: 3 },
+      ])
+      expect(prismaMock.$executeRaw).toHaveBeenCalledWith(
+        expect.anything(),
+        ['g', 'in-group', 'low'],
+        ['COLUMN_3', 'COLUMN_3', 'COLUMN_3'],
+        [1, 1, 2],
+      )
+      // The chart and every place are still there to go back to.
+      expect(shown()).toEqual([{ isCanvas: false }])
+      for (const [sql] of prismaMock.$executeRaw.mock.calls) {
+        expect(String(sql)).not.toMatch(/canvasX/)
+      }
+    })
+
+    it.each([
+      ['there is none', {}, false],
+      ['it is hidden', { quadChart: { ...swot, isOn: false } }, false],
+      ['somebody else was first', { isCanvas: false }, true],
+    ])('changes no columns when %s', async (_, change, isDone) => {
+      given({ ...lead, ...change })
+
+      await expect(turnQuadrantsIntoColumns('board-1', 'me')).resolves.toBe(
+        isDone,
+      )
+
+      expect(prismaMock.boardColumn.deleteMany).not.toHaveBeenCalled()
+      expect(shown()).toEqual([])
     })
   })
 })

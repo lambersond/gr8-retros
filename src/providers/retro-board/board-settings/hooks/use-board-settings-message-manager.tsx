@@ -20,8 +20,9 @@ export function useBoardSettingsMessageHandlers() {
         dispatch({
           type: BoardSettingsMessageType.UPDATE_BOARD_SETTINGS,
           // This may have been sent just before everyone switched to the canvas
-          // or back, so what it says of that is left out: see `useBoardReload`.
-          payload: omit(data.payload, 'isCanvas'),
+          // or back, or the quad chart changed, so what it says of those is left
+          // out: see `useBoardReload`.
+          payload: omit(data.payload, ['isCanvas', 'quadChart']),
         })
       },
       [BoardSettingsMessageType.UPDATE_BOARD_NAME]: data => {

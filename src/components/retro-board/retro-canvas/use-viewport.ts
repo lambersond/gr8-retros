@@ -1,30 +1,18 @@
 import { useRef } from 'react'
-import { getViewportForBounds, type ReactFlowInstance } from '@xyflow/react'
+import { EDGE, fitCanvas } from './fit-canvas'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { GAP } from '@/utils/canvas/constants'
 import type { CanvasNode } from './types'
 import type { CanvasLayout, Point, Rect } from '@/utils/canvas/types'
+import type { ReactFlowInstance } from '@xyflow/react'
 
-// From the edge of the screen, and clear of the zoom buttons on the right and
-// of what can be done with a note at the bottom.
-const EDGE = 24
+// Clear of the zoom buttons on the right, and of what can be done with a note at
+// the bottom.
 const ZOOM_BUTTONS = 32
 const TOOLBAR = 48
-export const MIN_ZOOM = 0.25
 // Smaller than this, what is typed can't be read.
 const MIN_TYPING_ZOOM = 0.7
 const GLIDE_MS = 200
-
-const boundsOf = (rects: Rect[]): Rect => {
-  const x = Math.min(...rects.map(rect => rect.x))
-  const y = Math.min(...rects.map(rect => rect.y))
-  return {
-    x,
-    y,
-    width: Math.max(...rects.map(rect => rect.x + rect.width)) - x,
-    height: Math.max(...rects.map(rect => rect.y + rect.height)) - y,
-  }
-}
 
 const isWithin = (rect: Rect, area: Rect) =>
   rect.x >= area.x &&
@@ -73,22 +61,32 @@ export function useViewport(areaRef: React.RefObject<HTMLElement | null>) {
     )
   }
 
+  /** All of it if that can be read, or else as much as makes sense. */
+  const showAll = (
+    layout: CanvasLayout,
+    quadrants: Rect[],
+    glide = duration,
+  ) => {
+    const screen = areaRef.current?.getBoundingClientRect()
+    const viewport =
+      screen && fitCanvas(Object.values(layout), quadrants, screen)
+    if (viewport)
+      void flowRef.current?.setViewport(viewport, { duration: glide })
+  }
+
   return {
     getVisibleArea,
     toCanvas,
-    /** Starts with everything in view, unless it would be too small to read. */
-    start: (instance: ReactFlowInstance<CanvasNode>, layout: CanvasLayout) => {
+    start: (
+      instance: ReactFlowInstance<CanvasNode>,
+      layout: CanvasLayout,
+      quadrants: Rect[],
+    ) => {
       flowRef.current = instance
-      const screen = areaRef.current?.getBoundingClientRect()
-      const rects = Object.values(layout)
-      if (!screen || rects.length === 0) return
-      const { width, height } = screen
-      const bounds = boundsOf(rects)
-      void instance.setViewport(
-        getViewportForBounds(bounds, width, height, 0.5, 1, `${EDGE}px`),
-      )
+      showAll(layout, quadrants, 0)
     },
     show,
+    showAll,
     /** Also large enough to read what is typed there. */
     showForTyping: (rect: Rect) => {
       const flow = flowRef.current

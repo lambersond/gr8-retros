@@ -56,10 +56,16 @@ export async function getTailPosition(
 }
 
 // Sends each card leaving a group to its restore column, appended in order at
-// the end of that column.
+// the end of that column. On a canvas it ends up where the group was, unless it
+// is given another place after this: where it was before that is out of date.
 export async function restoreGroupCards(
   tx: Tx,
-  group: { column: string; retroSessionId: string },
+  group: {
+    column: string
+    retroSessionId: string
+    canvasX: number | null
+    canvasY: number | null
+  },
   cards: { id: string; column: string }[],
 ): Promise<RestoredCard[]> {
   const validColumnTypes = await getBoardColumnTypes(tx, group.retroSessionId)
@@ -79,7 +85,13 @@ export async function restoreGroupCards(
 
     await tx.card.update({
       where: { id: card.id },
-      data: { cardGroupId: null, column, position },
+      data: {
+        cardGroupId: null,
+        column,
+        position,
+        canvasX: group.canvasX,
+        canvasY: group.canvasY,
+      },
     })
     restored.push({ cardId: card.id, column, position })
   }

@@ -74,7 +74,13 @@ describe('server/card-group/card-group-repository', () => {
   })
 
   it('ends a group when one card is left, and says where both cards went', async () => {
-    const cardGroup = { id: 'g', column: 'GOOD', retroSessionId: 'board-1' }
+    const cardGroup = {
+      id: 'g',
+      column: 'GOOD',
+      retroSessionId: 'board-1',
+      canvasX: 300,
+      canvasY: 40,
+    }
     prismaMock.card.findFirst.mockResolvedValueOnce({
       id: 'card-1',
       column: 'BAD',
@@ -95,6 +101,7 @@ describe('server/card-group/card-group-repository', () => {
       boardId: 'board-1',
       cardId: 'card-1',
       fromGroupId: 'g',
+      places: { 'card-1': { x: 700, y: 0 } },
     })
 
     expect(saved).toMatchObject({
@@ -105,6 +112,25 @@ describe('server/card-group/card-group-repository', () => {
       ],
     })
     expect(prismaMock.cardGroup.delete).toHaveBeenCalledTimes(1)
+
+    // On a canvas both are where the group was, unless there is a place for one.
+    expect(prismaMock.card.update.mock.calls.map(([args]) => args)).toEqual([
+      {
+        where: { id: 'card-1' },
+        data: expect.objectContaining({ canvasX: 300, canvasY: 40 }),
+      },
+      {
+        where: { id: 'card-2' },
+        data: expect.objectContaining({ canvasX: 300, canvasY: 40 }),
+      },
+    ])
+    expect(prismaMock.card.updateMany).toHaveBeenCalledWith({
+      where: { id: 'card-1', retroSessionId: 'board-1' },
+      data: { canvasX: 700, canvasY: 0 },
+    })
+    const [placed] = prismaMock.card.updateMany.mock.invocationCallOrder
+    const lastFreed = prismaMock.card.update.mock.invocationCallOrder.at(-1)
+    expect(placed).toBeGreaterThan(lastFreed ?? Infinity)
   })
 
   it('says again that a group ended when that answer got lost', async () => {

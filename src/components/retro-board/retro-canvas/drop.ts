@@ -6,6 +6,7 @@ import {
   overlaps,
   toPoint,
 } from '@/utils/canvas/layout'
+import { besideLines, findQuadrant } from '@/utils/canvas/quad-chart'
 import type { CanvasAction, HeldItem, MovedCard } from './types'
 import type {
   CanvasBoard,
@@ -69,26 +70,43 @@ function placeLastOnes(
   return places
 }
 
+// The first of these that is in the same quadrant, with nothing of it over a line:
+// it would be moved off that, and so back over what it is beside.
+const stayInQuadrant = (
+  { chart }: CanvasBoard,
+  { width, ...from }: Rect,
+  places: Point[],
+) =>
+  toPoint(
+    places.find(
+      place =>
+        findQuadrant(chart, { ...place, width }) ===
+          findQuadrant(chart, { ...from, width }) &&
+        besideLines(chart, place).x === place.x,
+    ) ?? from,
+  )
+
 // Let go of beside a group but partly over it: goes next to it. The layout would
 // put it below, which for a tall group is off the screen.
 function getDropPlace(
-  { groups }: CanvasBoard,
+  board: CanvasBoard,
   layout: CanvasLayout,
   heldId: string,
   droppedAt: Point,
   pointer: Point,
 ) {
   const box = { ...layout[heldId], ...droppedAt }
-  const under = groups.find(
+  const under = board.groups.find(
     ({ id }) => id !== heldId && overlaps(box, layout[id]),
   )
   if (!under) return toPoint(droppedAt)
 
   const { x, y, width, height } = layout[under.id]
   if (pointer.y > y + height) return toPoint(droppedAt)
-  if (pointer.x > x + width)
-    return toPoint({ ...droppedAt, x: x + width + GAP })
-  if (pointer.x < x) return toPoint({ ...droppedAt, x: x - box.width - GAP })
+  const right = { x: x + width + GAP, y: droppedAt.y }
+  const left = { x: x - box.width - GAP, y: droppedAt.y }
+  if (pointer.x > x + width) return stayInQuadrant(board, box, [right, left])
+  if (pointer.x < x) return stayInQuadrant(board, box, [left, right])
   return toPoint(droppedAt)
 }
 
@@ -175,10 +193,14 @@ export function getPickAction(
   }
 
   const frame = layout[groupId]
-  const beside = picked.map(({ cardId }) => [
-    cardId,
-    toPoint({ x: frame.x + frame.width + GAP, y: layout[cardId].y }),
-  ])
+  const beside = picked.map(({ cardId }) => {
+    const { y, width } = layout[cardId]
+    const places = [
+      { x: frame.x + frame.width + GAP, y },
+      { x: frame.x - width - GAP, y },
+    ]
+    return [cardId, stayInQuadrant(board, layout[cardId], places)]
+  })
   const places = {
     ...placeLastOnes(board, layout, picked),
     ...Object.fromEntries(beside),

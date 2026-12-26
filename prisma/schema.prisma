@@ -189,6 +189,8 @@ model BoardSettings {
   canvasAnonymous          Boolean    @default(false)
   // Which of the two everyone sees right now. Both show the same cards.
   isCanvas                 Boolean    @default(false)
+  // The four quadrants behind the notes on the canvas: see `QuadChart`.
+  quadChart                Json?
 
   // Not implemented yet
   isAiSummaryEnabled       Boolean    @default(false) // TIER = SUPPORTER

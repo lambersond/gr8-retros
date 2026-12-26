@@ -93,11 +93,10 @@ export async function groupCards(params: GroupCardsParams) {
             canvasY: params.at?.y ?? target.canvasY,
           },
         })
+    const group = await putInGroup(tx, id, [cardId, targetCardId])
+    const ended = await endIfTooSmall(tx, boardId, fromGroupId)
     await savePlaces(tx, boardId, params.places)
-    return {
-      group: await putInGroup(tx, id, [cardId, targetCardId]),
-      ended: await endIfTooSmall(tx, boardId, fromGroupId),
-    }
+    return { group, ended }
   })
 }
 
@@ -116,11 +115,10 @@ export async function joinCardGroup(params: JoinCardGroupParams) {
     const isIn = card.cardGroupId === cardGroupId
     if (!isIn && !isStillIn(card, fromGroupId)) return
 
+    const joined = await putInGroup(tx, cardGroupId, [cardId])
+    const ended = await endIfTooSmall(tx, boardId, fromGroupId)
     await savePlaces(tx, boardId, params.places)
-    return {
-      group: await putInGroup(tx, cardGroupId, [cardId]),
-      ended: await endIfTooSmall(tx, boardId, fromGroupId),
-    }
+    return { group: joined, ended }
   })
 }
 
@@ -135,9 +133,9 @@ export async function leaveCardGroup(params: LeaveCardGroupParams) {
     })
     if (!card?.cardGroup) return
 
-    await savePlaces(tx, boardId, params.places)
     const left = await restoreGroupCards(tx, card.cardGroup, [card])
     const ended = await endIfTooSmall(tx, boardId, fromGroupId)
+    await savePlaces(tx, boardId, params.places)
     return {
       isEnded: !!ended,
       restoredCards: [...left, ...(ended?.restoredCards ?? [])],

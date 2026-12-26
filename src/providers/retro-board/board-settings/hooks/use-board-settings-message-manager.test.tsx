@@ -13,12 +13,16 @@ jest.mock('@/providers/board-memberships', () => ({
 }))
 
 describe('useBoardSettingsMessageHandlers', () => {
-  it('never switches between the canvas and the columns on old settings', () => {
+  it('leaves what is on the canvas as it is on old settings', () => {
     const type = BoardSettingsMessageType.UPDATE_BOARD_SETTINGS
     const { result } = renderHook(() => useBoardSettingsMessageHandlers())
 
     result.current[type]?.({
-      payload: { isMusicEnabled: true, isCanvas: false },
+      payload: {
+        isMusicEnabled: true,
+        isCanvas: false,
+        quadChart: { template: 'swot', isOn: false, x: 0, y: 0, names: [] },
+      },
     })
 
     expect(mockDispatch).toHaveBeenCalledWith({

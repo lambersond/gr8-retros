@@ -1,29 +1,33 @@
 import { Columns3Cog } from 'lucide-react'
 import { BoardControlItem } from '../board-control-item'
+import { ControlButton } from './control-button'
 import { usePopover } from '@/components/common'
 import { useBoardCards } from '@/providers/retro-board/cards'
+import type { ColumnSource } from './types'
 
-/** There once there is a group to make a column of. */
+/** There once there is something to make a column of. */
 export function TurnIntoColumnsButton({
+  source,
   onClick,
-}: Readonly<{ onClick: () => void }>) {
+}: Readonly<{ source: ColumnSource; onClick: () => void }>) {
   const popover = usePopover()
   const { groups } = useBoardCards()
-  if (Object.keys(groups).length === 0) return
+  if (source === 'groups' && Object.keys(groups).length === 0) return
 
   return (
     <BoardControlItem>
-      <button
-        type='button'
+      <ControlButton
+        icon={Columns3Cog}
+        label={
+          source === 'groups'
+            ? 'Turn Groups Into Columns'
+            : 'Turn Quadrants Into Columns'
+        }
         onClick={() => {
           popover.setOpen(false)
           onClick()
         }}
-        className='flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm font-semibold transition-colors hover:bg-primary/10'
-      >
-        <Columns3Cog aria-hidden className='size-4' />
-        Turn Groups Into Columns
-      </button>
+      />
     </BoardControlItem>
   )
 }

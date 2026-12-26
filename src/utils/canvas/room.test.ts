@@ -1,7 +1,21 @@
 import { range } from 'lodash'
-import { CANVAS_LIMIT, GAP, LANE_WIDTH } from './constants'
+import {
+  CANVAS_LIMIT,
+  GAP,
+  LANE_WIDTH,
+  QUADRANT_HEIGHT,
+  QUADRANT_WIDTH,
+} from './constants'
 import { cardSize, layoutCanvas, overlaps } from './layout'
-import { countLanes, findRoom, findSpot, findSpots } from './room'
+import { placeByColumn } from './place-by-column'
+import { findQuadrant } from './quad-chart'
+import {
+  countLanes,
+  findRoom,
+  findRoomForChart,
+  findSpot,
+  findSpots,
+} from './room'
 import type { PlacedBoard, Point } from './types'
 
 const { width, height } = cardSize('')
@@ -46,14 +60,36 @@ describe('findSpot', () => {
       note(1, 2),
     ],
   ])('is %s', (_, taken, start, expected) => {
-    expect(findSpot('', fill(taken), area, start)).toEqual(expected)
+    expect(findSpot(cardSize(''), fill(taken), area, start)).toEqual(expected)
+  })
+
+  it.each([
+    ['above a full quadrant at the top', true, note(2, -1)],
+    ['below a full one at the bottom', false, note(1, 2)],
+  ])('is %s, as near as there is room', (_, growsUp, expected) => {
+    // Full, with one more past it in two of the lanes.
+    const all = [0, 1, 2].flatMap(lane => [note(lane, 0), note(lane, 1)])
+    const more = growsUp ? [note(0, -1), note(1, -1)] : [note(0, 2), note(2, 2)]
+    expect(
+      findSpot(
+        cardSize(''),
+        fill([...all, ...more]),
+        { ...area, growsUp },
+        note(0, 1),
+      ),
+    ).toEqual(expected)
   })
 })
 
 it('finds a spot for each of a list, by how tall it is', () => {
   const contents = ['one', 'two\nlines', 'three', 'four']
   const taken = fill([note(0, 0)])
-  const spots = findSpots(contents, taken, area, note(0, 0))
+  const spots = findSpots(
+    contents.map(content => cardSize(content)),
+    taken,
+    area,
+    note(0, 0),
+  )
   const rects = spots.map((at, i) => ({ ...at, ...cardSize(contents[i]) }))
 
   expect(spots[0]).toEqual(note(0, 1))
@@ -120,5 +156,35 @@ describe('findRoom', () => {
       const rect = { ...spot, ...cardSize('') }
       expect(taken.some(other => overlaps(rect, other))).toBe(false)
     }
+  })
+})
+
+describe('findRoomForChart', () => {
+  it('leaves nothing in it, nor what comes from a phone or the columns', () => {
+    const board = onBoard([card('a', { x: 520, y: 300 })])
+    const chart = findRoomForChart(board)
+    const [phone] = findRoom([''], board)
+    const places = placeByColumn(
+      {
+        cards: [
+          { ...board.cards[0], column: 'NOTES' },
+          { ...board.cards[0], id: 'new', column: 'GOOD', at: undefined },
+        ],
+        groups: [],
+      },
+      ['GOOD', 'NOTES'],
+    )
+
+    for (const at of [board.cards[0].at, phone, places.new]) {
+      expect(findQuadrant(chart, { ...at, width })).toBeUndefined()
+    }
+  })
+
+  it('is left of everything, with the tops in line', () => {
+    const at = { x: -3000, y: -200 }
+    const chart = findRoomForChart(onBoard([card('a', at)]))
+
+    expect(chart.x + QUADRANT_WIDTH).toBeLessThan(at.x)
+    expect(chart.y - QUADRANT_HEIGHT).toBe(at.y)
   })
 })

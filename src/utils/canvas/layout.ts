@@ -9,11 +9,15 @@ import {
   GROUP_GAP,
   GROUP_HEADER,
   GROUP_PADDING,
+  GROUP_WIDTH,
   LINE_HEIGHT,
   MAX_CHANGES_PER_SAVE,
+  MIN_CARD_HEIGHT,
   MIN_LINES,
 } from './constants'
+import { findQuadrant, quadrantArea } from './quad-chart'
 import type {
+  Area,
   Box,
   CanvasCard,
   CanvasLayout,
@@ -104,18 +108,56 @@ export function slideDown<T extends Rect>(box: T, taken: Rect[]): T {
     : box
 }
 
+/** Likewise, up. */
+export function slideUp<T extends Rect>(box: T, taken: Rect[]): T {
+  const blocker = taken.find(other => overlaps(box, other))
+  return blocker
+    ? slideUp({ ...box, y: blocker.y - box.height - GAP }, taken)
+    : box
+}
+
+// The nearest place for it that is under the quadrant's name and off its lines.
+// Whatever was put above that stays there if it grows that way.
+function moveInto<T extends Rect>(box: T, area: Area): T {
+  const x = clamp(box.x, area.x, area.x + area.width - box.width)
+  const isAbove = area.growsUp && box.y + MIN_CARD_HEIGHT + GAP <= area.y
+  const y = isAbove ? box.y : Math.max(box.y, area.y)
+  const lowest = area.y + area.height - box.height
+  return { ...box, x, y: area.growsUp ? Math.min(y, lowest) : y }
+}
+
+/**
+ * Where a box ends up: clear of the others, and in the quadrant it was put in if
+ * there is a chart. What doesn't fit there goes on away from the middle, never
+ * into the quadrant on the other side.
+ */
+export function settleBox<T extends Rect>(
+  box: T,
+  taken: Rect[],
+  chart?: Point,
+): T {
+  const quadrant = findQuadrant(chart, box)
+  if (!chart || quadrant === undefined) return slideDown(box, taken)
+
+  const area = quadrantArea(chart, quadrant)
+  const inside = moveInto(box, area)
+  const slid = slideDown(inside, taken)
+  const isIn = slid.y + slid.height <= area.y + area.height
+  return isIn || !area.growsUp ? slid : slideUp(inside, taken)
+}
+
 // Worked out each time and never saved: when a group shrinks or moves away,
 // what it pushed down is back.
-function settle(boxes: Box[], fixed: Rect[]) {
+function settle(boxes: Box[], fixed: Rect[], chart?: Point) {
   const settled: Box[] = []
   for (const box of sortBy(boxes, ['y', 'x', 'id'])) {
-    settled.push(slideDown(box, [...fixed, ...settled]))
+    settled.push(settleBox(box, [...fixed, ...settled], chart))
   }
   return settled
 }
 
 export const groupSize = (cards: Pick<CanvasCard, 'content'>[]): Size => ({
-  width: CARD_WIDTH + 2 * GROUP_PADDING,
+  width: GROUP_WIDTH,
   height:
     GROUP_HEADER +
     sumBy(cards, card => cardSize(card.content).height + GROUP_GAP) -
@@ -139,7 +181,7 @@ export const cardsInGroup = <
  * for the `fixed` areas that it keeps clear on this one.
  */
 export function layoutCanvas(
-  { cards, groups }: PlacedBoard,
+  { cards, groups, chart }: PlacedBoard,
   fixed: Rect[] = [],
 ): CanvasLayout {
   const members = Object.fromEntries(
@@ -155,7 +197,8 @@ export function layoutCanvas(
   }))
 
   const layout: CanvasLayout = {}
-  for (const { id, ...rect } of settle([...cardBoxes, ...groupBoxes], fixed)) {
+  const boxes = settle([...cardBoxes, ...groupBoxes], fixed, chart)
+  for (const { id, ...rect } of boxes) {
     layout[id] = rect
     let top = rect.y + GROUP_HEADER
     for (const card of members[id] ?? []) {

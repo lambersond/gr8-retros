@@ -14,7 +14,7 @@ import * as cardDiscussed from '@/app/api/card/discussed/route'
 import * as cardEdit from '@/app/api/card/edit/route'
 import * as cardUpvote from '@/app/api/card/upvote/route'
 import * as comments from '@/app/api/comments/route'
-import { BoardRole } from '@/enums'
+import { BoardRole, PaymentTier } from '@/enums'
 import { ForbiddenError } from '@/lib/errors'
 import * as boardRepository from '@/server/board/board-repository'
 import { saveBoardColumns } from '@/server/board-columns/board-columns-service'
@@ -79,6 +79,26 @@ const column = (id: string, label: string, darkTitleText = COLOR) =>
     darkTitleBg: COLOR,
     darkTitleText,
   }) as never
+
+const QUAD_CHART_CHANGES: [string, () => Promise<unknown>][] = [
+  [
+    'put up a quad chart',
+    () => canvasService.showQuadChart('board-1', USER, 'swot'),
+  ],
+  [
+    'rename a quadrant',
+    () =>
+      canvasService.renameQuadrant('board-1', USER, {
+        template: 'swot',
+        quadrant: 0,
+        name: 'Strong',
+      }),
+  ],
+  [
+    'turn quadrants into columns',
+    () => canvasService.turnQuadrantsIntoColumns('board-1', USER),
+  ],
+]
 
 // Everything that reads or changes what is on a board.
 const OPERATIONS: [string, () => Promise<unknown>][] = [
@@ -170,6 +190,34 @@ const OPERATIONS: [string, () => Promise<unknown>][] = [
     'turn groups into columns',
     () => canvasService.turnIntoColumns('board-1', USER),
   ],
+  ...QUAD_CHART_CHANGES,
+]
+
+const ROLE_CHANGES: [string, () => Promise<unknown>, BoardRole][] = [
+  ['clear all cards', () => call(cards.DELETE), BoardRole.ADMIN],
+  ['change the columns', () => saveColumns(), BoardRole.FACILITATOR],
+  [
+    'switch the view',
+    () => canvasService.switchView('board-1', USER, false),
+    BoardRole.FACILITATOR,
+  ],
+  [
+    'turn groups into columns',
+    () => canvasService.turnIntoColumns('board-1', USER),
+    BoardRole.FACILITATOR,
+  ],
+  ...QUAD_CHART_CHANGES.map(
+    ([name, change]): [string, () => Promise<unknown>, BoardRole] => [
+      name,
+      change,
+      BoardRole.FACILITATOR,
+    ],
+  ),
+  [
+    'clear completed cards',
+    () => call(completedCards.DELETE),
+    BoardRole.FACILITATOR,
+  ],
 ]
 
 const boardIs = ({
@@ -205,6 +253,10 @@ const boardIs = ({
   prismaMock.comment.findMany.mockResolvedValue([row] as never)
   prismaMock.actionItem.findUnique.mockResolvedValue(row as never)
   prismaMock.boardColumn.findMany.mockResolvedValue([])
+  // For what is part of the canvas.
+  prismaMock.boardMember.findFirst.mockResolvedValue({
+    user: { paymentTier: PaymentTier.SUPPORTER },
+  } as never)
 
   prismaMock.card.update.mockResolvedValue({} as never)
   prismaMock.card.delete.mockResolvedValue({} as never)
@@ -251,35 +303,22 @@ describe('board access', () => {
     expect(error).not.toBeInstanceOf(ForbiddenError)
   })
 
-  it.each([
-    ['clear all cards', () => call(cards.DELETE), BoardRole.ADMIN],
-    ['change the columns', () => saveColumns(), BoardRole.FACILITATOR],
-    [
-      'switch the view',
-      () => canvasService.switchView('board-1', USER, false),
-      BoardRole.FACILITATOR,
-    ],
-    [
-      'turn groups into columns',
-      () => canvasService.turnIntoColumns('board-1', USER),
-      BoardRole.FACILITATOR,
-    ],
-    [
-      'clear completed cards',
-      () => call(completedCards.DELETE),
-      BoardRole.FACILITATOR,
-    ],
-  ])('only some members can %s', async (_, operation, minimumRole) => {
-    const lowerRole =
-      minimumRole === BoardRole.ADMIN ? BoardRole.FACILITATOR : BoardRole.MEMBER
+  it.each(ROLE_CHANGES)(
+    'only some members can %s',
+    async (_, operation, minimumRole) => {
+      const lowerRole =
+        minimumRole === BoardRole.ADMIN
+          ? BoardRole.FACILITATOR
+          : BoardRole.MEMBER
 
-    boardIs({ role: lowerRole })
-    await expect(operation()).rejects.toThrow(ForbiddenError)
-    expect(changes()).toBe(0)
+      boardIs({ role: lowerRole })
+      await expect(operation()).rejects.toThrow(ForbiddenError)
+      expect(changes()).toBe(0)
 
-    boardIs({ role: minimumRole })
-    await expect(operation()).resolves.not.toThrow()
-  })
+      boardIs({ role: minimumRole })
+      await expect(operation()).resolves.not.toThrow()
+    },
+  )
 
   it('anyone can clear completed cards until the board is claimed', async () => {
     boardIs({ isPrivate: false, isClaimed: false })

@@ -1,8 +1,8 @@
 import type { AUTO_COLOR } from './constants'
 import type { NOTE_COLORS } from '@/constants/columns/themes'
-import type { Card, Column, Point } from '@/types'
+import type { Card, Column, Point, QuadChart } from '@/types'
 
-export type { Places, Point } from '@/types'
+export type { Places, Point, QuadChart } from '@/types'
 export type Size = { width: number; height: number }
 export type Rect = Point & Size
 
@@ -26,14 +26,28 @@ export type CanvasCard = Pick<
   /** Only on this person's screen so far. */
   unsaved?: 'saving' | 'failed'
 }
-export type CanvasGroup = { id: string; label: string; at: Point }
-export type CanvasBoard = { cards: CanvasCard[]; groups: CanvasGroup[] }
+export type CanvasGroup = {
+  id: string
+  label: string
+  column: string
+  at: Point
+}
+export type CanvasBoard = {
+  cards: CanvasCard[]
+  groups: CanvasGroup[]
+  /** The one that is on, if any. */
+  chart?: QuadChart
+}
 
 /** What it takes to work out where everything is. */
 export type PlacedBoard = {
   cards: Omit<CanvasCard, 'column' | 'createdBy' | 'color' | 'unsaved'>[]
-  groups: CanvasGroup[]
+  groups: Omit<CanvasGroup, 'column'>[]
+  chart?: QuadChart
 }
+
+/** Somewhere to find a spot in. A quadrant says which way it grows if it is full. */
+export type Area = Rect & { growsUp?: boolean }
 
 type InColumn = { column: string; position?: number | null }
 /** Something from a board's columns. Without a place it is new to the canvas. */
@@ -51,11 +65,24 @@ export type CanvasOutline = {
   groups: CanvasGroup[]
 }
 
+/** The same for a canvas with a chart, which goes by where things are. */
+export type SortedBoard = {
+  cards: (CanvasOutline['cards'][number] & { at: Point })[]
+  groups: CanvasGroup[]
+  chart: QuadChart
+}
+
 /** A group that becomes a column, with the same id. */
 export type GroupColumn = Omit<
   Column,
   'boardSettingsId' | 'createdAt' | 'updatedAt'
 > & { cardIds: string[] }
+
+/** A quadrant that becomes a column. */
+export type QuadrantColumn = Omit<GroupColumn, 'id'> & {
+  /** Its groups, and its notes that aren't in one, in the order they go in. */
+  itemIds: string[]
+}
 
 /**
  * A note as it is sent to the server. The browser makes its id. Without a place,

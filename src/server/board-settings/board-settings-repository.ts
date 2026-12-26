@@ -1,6 +1,7 @@
 /* eslint-disable camelcase */
 'use server'
 
+import { Prisma } from '@prisma/client'
 import prisma from '@/clients/prisma'
 import { BoardRole } from '@/enums'
 import { NOTES_COLUMN } from '@/utils/canvas/constants'
@@ -223,6 +224,7 @@ export async function resetBoardSettings(settingsId: string, ownerId: string) {
         isCanvasEnabled: false,
         canvasAnonymous: false,
         isCanvas: false,
+        quadChart: Prisma.DbNull,
         isAiSummaryEnabled: false,
       },
     })

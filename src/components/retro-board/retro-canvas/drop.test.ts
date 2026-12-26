@@ -1,7 +1,15 @@
 import { getDropAction, getPickAction } from './drop'
-import { GAP } from '@/utils/canvas/constants'
+import { CARD_WIDTH, GAP } from '@/utils/canvas/constants'
 import { layoutCanvas } from '@/utils/canvas/layout'
-import type { CanvasBoard, CanvasCard, Rect } from '@/utils/canvas/types'
+import { findQuadrant } from '@/utils/canvas/quad-chart'
+import type {
+  CanvasBoard,
+  CanvasCard,
+  Places,
+  Point,
+  QuadChart,
+  Rect,
+} from '@/utils/canvas/types'
 
 const card = (id: string, extra: Partial<CanvasCard> = {}): CanvasCard => ({
   id,
@@ -25,8 +33,8 @@ const board: CanvasBoard = {
     card('z', { cardGroupId: 'trio' }),
   ],
   groups: [
-    { id: 'pair', label: 'Pair', at: { x: 600, y: 0 } },
-    { id: 'trio', label: 'Trio', at: { x: 900, y: 0 } },
+    { id: 'pair', label: 'Pair', column: 'NOTES', at: { x: 600, y: 0 } },
+    { id: 'trio', label: 'Trio', column: 'NOTES', at: { x: 900, y: 0 } },
   ],
 }
 const layout = layoutCanvas(board)
@@ -211,5 +219,63 @@ describe('getPickAction', () => {
     const action = getPickAction(board, layout, pickedIds)
     if (expected) expect(action).toMatchObject(expected)
     else expect(action).toBeUndefined()
+  })
+})
+
+describe('with a quad chart', () => {
+  // The group is at the right edge of the top left quadrant.
+  const chart: QuadChart = {
+    template: 'swot',
+    isOn: true,
+    x: 850,
+    y: 1000,
+    names: [],
+  }
+  const sorted = { ...board, chart }
+  const shown = layoutCanvas(sorted)
+  const quadrantOf = (at: Point) =>
+    findQuadrant(chart, { ...at, width: CARD_WIDTH })
+
+  it('never puts a note in another quadrant than people meant', () => {
+    const { x, y, width } = shown.pair
+    const right = { x: x + width - 110, y: y + 10 }
+    const dropped = getDropAction(sorted, shown, { id: 'a' }, right, {
+      x: x + width + 1,
+      y: y + 20,
+    })
+    const freed = getPickAction(sorted, shown, ['p'])
+
+    for (const [action, id] of [
+      [dropped, 'a'],
+      [freed, 'p'],
+    ] as const) {
+      const { places } = action as { places: Places }
+      expect(quadrantOf(places[id])).toBe(0)
+    }
+    // To the left of the group, where there is room.
+    expect(freed).toMatchObject({
+      places: { p: { x: x - CARD_WIDTH - GAP } },
+    })
+  })
+  it('goes to the other side of a group if a line is in the way', () => {
+    // There, more than half of the note would still be in the quadrant.
+    const near = { ...chart, x: 960 }
+    const { x, y, width } = shown.pair
+    const freed = getPickAction({ ...board, chart: near }, shown, ['p'])
+    expect(freed).toMatchObject({
+      places: { p: { x: x - CARD_WIDTH - GAP } },
+    })
+    const at = { x: x + width - 50, y: y + 10 }
+    const pointer = { x: x + width + 1, y: y + 20 }
+    const dropped = getDropAction(
+      { ...board, chart: near },
+      shown,
+      { id: 'a' },
+      at,
+      pointer,
+    )
+    expect(dropped).toMatchObject({
+      places: { a: { x: x - CARD_WIDTH - GAP } },
+    })
   })
 })

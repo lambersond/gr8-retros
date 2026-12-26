@@ -1,24 +1,30 @@
-import { minBy, range } from 'lodash'
-import { CANVAS_LIMIT, CARD_WIDTH, LANE_WIDTH } from './constants'
-import { cardSize, layoutCanvas, slideDown, toPoint } from './layout'
-import type { PlacedBoard, Point, Rect } from './types'
+import { maxBy, minBy, range } from 'lodash'
+import {
+  CANVAS_LIMIT,
+  CARD_WIDTH,
+  CHART_MARGIN,
+  LANE_WIDTH,
+  QUADRANT_HEIGHT,
+  QUADRANT_WIDTH,
+} from './constants'
+import { cardSize, layoutCanvas, slideDown, slideUp, toPoint } from './layout'
+import type { Area, PlacedBoard, Point, Rect, Size } from './types'
 
 /** How many notes fit beside each other. */
 export const countLanes = (width: number) =>
   Math.max(1, Math.floor((width - CARD_WIDTH) / LANE_WIDTH) + 1)
 
 /**
- * The first clear spot for a note in an area: down from `start`, then down from
- * the top of each lane to the right of it, and then of those to the left. Below
- * the area, where it started, if that is full.
+ * The first clear spot in an area: down from `start`, then down from the top of
+ * each lane to the right of it, and then of those to the left. If that is full,
+ * below it, where it started. For a quadrant, as near to it as there is room.
  */
 export function findSpot(
-  content: string,
+  size: Size,
   taken: Rect[],
-  area: Rect,
+  area: Area,
   start: Point = area,
 ): Point {
-  const size = cardSize(content)
   const dropIn = (x: number, y: number) => slideDown({ x, y, ...size }, taken)
   const right = area.x + area.width - size.width
   const lanesLeft = Math.max(0, Math.floor((start.x - area.x) / LANE_WIDTH))
@@ -32,22 +38,29 @@ export function findSpot(
     ].map(x => dropIn(x, area.y)),
   ]
   const bottom = area.y + area.height
-  return toPoint(spots.find(spot => spot.y + spot.height <= bottom) ?? first)
+  const inside = spots.find(spot => spot.y + spot.height <= bottom)
+  if (inside || area.growsUp === undefined) return toPoint(inside ?? first)
+
+  const above = spots.map(({ x }) =>
+    slideUp({ x, y: bottom - size.height, ...size }, taken),
+  )
+  const nearest = area.growsUp ? maxBy(above, 'y') : minBy(spots, 'y')
+  return toPoint(nearest ?? first)
 }
 
 /** Finds a spot for each, one after the other. */
 export function findSpots(
-  contents: string[],
+  sizes: Size[],
   taken: Rect[],
-  area: Rect,
-  start: Point,
+  area: Area,
+  start?: Point,
 ): Point[] {
   const spots: Point[] = []
   const all = [...taken]
-  for (const content of contents) {
-    const spot = findSpot(content, all, area, spots.at(-1) ?? start)
+  for (const size of sizes) {
+    const spot = findSpot(size, all, area, spots.at(-1) ?? start)
     spots.push(spot)
-    all.push({ ...spot, ...cardSize(content) })
+    all.push({ ...spot, ...size })
   }
   return spots
 }
@@ -72,5 +85,23 @@ export function findRoom(contents: string[], board: PlacedBoard): Point[] {
     const spot = minBy(spots.slice(0, ROOM_LANES), 'y') ?? { ...ROOM, ...size }
     taken.push(spot)
     return toPoint(spot)
+  })
+}
+
+/**
+ * Where the middle of a new quad chart goes: left of all there is, and of where
+ * notes from phones and columns turn up, so nothing is in it yet.
+ */
+export function findRoomForChart(board: PlacedBoard): Point {
+  const taken = [ROOM, ...Object.values(layoutCanvas(board))]
+  const left = Math.min(...taken.map(({ x }) => x))
+  const top = Math.min(...taken.map(({ y }) => y))
+  return toPoint({
+    // All of it on the canvas, even if there is a note at the very edge.
+    x: Math.max(
+      left - CHART_MARGIN - QUADRANT_WIDTH,
+      QUADRANT_WIDTH - CANVAS_LIMIT,
+    ),
+    y: top + QUADRANT_HEIGHT,
   })
 }

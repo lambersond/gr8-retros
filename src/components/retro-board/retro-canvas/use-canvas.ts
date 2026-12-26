@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from 'react'
 import { useChanges } from './use-changes'
+import { useBoardSettings } from '@/providers/retro-board/board-settings'
 import {
   BoardCardsMessageType,
   useBoardCards,
@@ -26,6 +27,8 @@ async function saveEach(
 /** The board as the canvas shows it, and saving what people do on it. */
 export function useCanvas(unsaved: NewNotes['unsaved']) {
   const boardCards = useBoardCards()
+  const { quadChart } = useBoardSettings()
+  const chart = quadChart?.isOn ? quadChart : undefined
   const dispatch = useBoardCardsDispatch()
   const places = useChanges<Point>(
     'places',
@@ -56,8 +59,9 @@ export function useCanvas(unsaved: NewNotes['unsaved']) {
         moved: places.changed,
         colored: colors.changed,
         unsaved,
+        chart,
       }),
-    [boardCards, places.changed, colors.changed, unsaved],
+    [boardCards, places.changed, colors.changed, unsaved, chart],
   )
 
   /** Never rejects. What went wrong, if anything, is in `problem`. */
