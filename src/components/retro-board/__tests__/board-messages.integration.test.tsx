@@ -1,6 +1,7 @@
 import { cloneDeep } from 'lodash'
 import { act, render, screen } from '@test-utils'
 import { MessageOrchestrator } from '../../message-orchestrator'
+import { BoardShareButton } from '../board-share-button'
 import { BoardView } from '../board-view'
 import { BoardSettingsProvider } from '@/providers/retro-board/board-settings'
 import { BoardCardsProvider } from '@/providers/retro-board/cards'
@@ -48,37 +49,43 @@ jest.mock('../retro-canvas', () => ({ RetroCanvas: () => 'The canvas' }))
 // Every browser has it, but jsdom doesn't.
 globalThis.structuredClone = cloneDeep
 
-const boardOn = (isCanvas: boolean) =>
+const boardWith = (settings: object) =>
   ({
     id: 'board-1',
-    settings: { isCanvas, isCanvasEnabled: true, members: [], columns: [] },
+    settings: { members: [], columns: [], ...settings },
     cards: [],
     cardGroups: [],
   }) as unknown as Board
+const boardOn = (isCanvas: boolean) =>
+  boardWith({ isCanvas, isCanvasEnabled: true })
 
 const hear = (type: string, payload?: object) =>
   act(async () => mockHear({ data: { type, payload } }))
-const switchTo = (isCanvas: boolean) => {
+const save = (board: Board) =>
   jest
     .mocked(boardService.getOpenBoardAgain)
-    .mockResolvedValue({ board: boardOn(isCanvas) } as never)
+    .mockResolvedValue({ board } as never)
+const switchTo = (isCanvas: boolean) => {
+  save(boardOn(isCanvas))
   return hear('BOARD_CHANGED')
 }
+const open = (board: Board) =>
+  render(
+    <BoardSettingsProvider settings={board.settings} boardName='Sprint 42'>
+      <BoardColumnsProvider board={board}>
+        <BoardCardsProvider board={board}>
+          <MessageOrchestrator boardId='board-1' hasWaited={false}>
+            <BoardShareButton id='board-1' />
+            <BoardView />
+          </MessageOrchestrator>
+        </BoardCardsProvider>
+      </BoardColumnsProvider>
+    </BoardSettingsProvider>,
+  )
 
-describe('switching everyone to the canvas and back', () => {
+describe('a tab that hears of a change to the board', () => {
   it('shows what the board is on now, whatever older settings say', async () => {
-    const board = boardOn(false)
-    render(
-      <BoardSettingsProvider settings={board.settings} boardName='Sprint 42'>
-        <BoardColumnsProvider board={board}>
-          <BoardCardsProvider board={board}>
-            <MessageOrchestrator boardId='board-1' hasWaited={false}>
-              <BoardView />
-            </MessageOrchestrator>
-          </BoardCardsProvider>
-        </BoardColumnsProvider>
-      </BoardSettingsProvider>,
-    )
+    open(boardOn(false))
     expect(screen.getByText('The columns')).toBeInTheDocument()
 
     await switchTo(true)
@@ -89,5 +96,16 @@ describe('switching everyone to the canvas and back', () => {
 
     await switchTo(false)
     expect(await screen.findByText('The columns')).toBeInTheDocument()
+  })
+
+  it('gets a new invite link with the board, as a facilitator', async () => {
+    const members = [{ role: 'FACILITATOR', user: { id: 'me' } }]
+    open(boardWith({ isPrivate: true, members }))
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+
+    save(boardWith({ isPrivate: true, members, invite: { token: 'secret' } }))
+    await hear('CREATE_INVITATION_LINK')
+
+    expect(await screen.findByRole('button')).toBeInTheDocument()
   })
 })

@@ -34,16 +34,8 @@ export const boardCardActionHandlers = {
     boardName: action.payload.name,
   }),
 
-  [BoardSettingsMessageType.CREATE_INVITATION_LINK]: (state, action) => {
-    const invite = action.payload
-    return {
-      ...state,
-      settings: {
-        ...state.settings,
-        invite,
-      },
-    }
-  },
+  // It comes with the board, for those who may have it: see `useInviteReload`.
+  [BoardSettingsMessageType.CREATE_INVITATION_LINK]: state => state,
 
   [BoardSettingsMessageType.REVOKE_INVITATION_LINK]: state => ({
     ...state,

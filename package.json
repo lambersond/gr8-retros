@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "build": "next build",
-    "db:setup": "prisma generate && prisma migrate deploy && prisma db push",
+    "db:setup": "prisma generate && prisma migrate deploy",
     "db:seed": "ts-node prisma/seed.ts",
     "dev": "TZ=UTC next dev --turbopack",
     "lint:fix": "eslint --fix",
@@ -15,8 +15,8 @@
     "test:watch": "jest --watch",
     "test": "jest",
     "vercel-build": "npm run vercel-build:blank",
-    "vercel-build:seed": "prisma generate && prisma migrate deploy && prisma db push && npm run db:seed && next build",
-    "vercel-build:blank": "prisma generate && prisma migrate deploy && prisma db push && next build"
+    "vercel-build:seed": "prisma generate && prisma migrate deploy && npm run db:seed && next build",
+    "vercel-build:blank": "prisma generate && prisma migrate deploy && next build"
   },
   "dependencies": {
     "@ai-sdk/openai": "^3.0.142",
