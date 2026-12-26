@@ -1,41 +1,58 @@
 'use client'
 
-import { useCallback } from 'react'
-import { Check, Share2 } from 'lucide-react'
+import { Share2 } from 'lucide-react'
 import { IconButton } from '@/components/common'
+import { useModals } from '@/hooks/use-modals'
 import {
   useBoardPermissions,
   useBoardSettings,
 } from '@/providers/retro-board/board-settings'
-import { copyTextToClipboard } from '@/utils/copy-text-to-clipboard'
+import { phoneNotesPath } from '@/utils/canvas/canvas-url'
 
-export function BoardShareButton({ id }: Readonly<{ id: string }>) {
-  const { settings, invite } = useBoardSettings()
+export function BoardShareButton({
+  id,
+  buttonRef,
+  onShowPhonePanel,
+}: Readonly<{
+  id: string
+  buttonRef?: React.Ref<HTMLButtonElement>
+  onShowPhonePanel: () => void
+}>) {
+  const { settings, invite, isCanvas, isCanvasLocked } = useBoardSettings()
   const { userPermissions } = useBoardPermissions()
+  const { openModal } = useModals()
 
-  const isPrivateBoard = settings.private.enabled
+  const { enabled: isPrivate, subsettings } = settings.private
   const canShareInvite =
-    isPrivateBoard && !!invite?.token && userPermissions['private.copyLink']
-  const showShareButton = !isPrivateBoard || canShareInvite
+    isPrivate && !!invite?.token && userPermissions['private.copyLink']
+  // Everyone on a canvas can get their own phone to add notes.
+  const canAddFromPhone = isCanvas && !isCanvasLocked
+  if (isPrivate && !canShareInvite && !canAddFromPhone) return
 
-  const handleShare = useCallback(async () => {
-    const url = canShareInvite
-      ? `${globalThis.location.origin}/invite/${invite?.token}`
-      : `${globalThis.location.origin}/retro/${id}`
-    await copyTextToClipboard(url)
-  }, [canShareInvite, invite?.token, id])
-
-  if (!showShareButton) return
+  const share = () => {
+    const { origin } = globalThis.location
+    openModal('ShareBoardModal', {
+      boardUrl: `${origin}/retro/${encodeURIComponent(id)}`,
+      inviteUrl: canShareInvite
+        ? `${origin}/invite/${invite.token}`
+        : undefined,
+      isMembersOnly: isPrivate && !subsettings.openAccess.enabled,
+      ...(canAddFromPhone && {
+        phoneUrl: origin + phoneNotesPath(id),
+        onShowPhonePanel,
+      }),
+    })
+  }
 
   return (
     <div className='fixed top-3.5 right-16 z-50'>
       <IconButton
+        ref={buttonRef}
         icon={Share2}
-        actionIcon={Check}
-        tooltip={canShareInvite ? 'Copy Invite Link' : 'Copy Board Link'}
+        tooltip={canAddFromPhone ? 'Share, or add notes from a phone' : 'Share'}
         intent='text-primary'
         size='xl'
-        onClick={handleShare}
+        onClick={share}
       />
     </div>
   )

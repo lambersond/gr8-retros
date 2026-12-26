@@ -67,6 +67,11 @@ export const MODALS = {
       modal => modal.PDFPreviewerModal,
     ),
   ),
+  ShareBoardModal: preloadable(() =>
+    import('./components/modals/share-board-modal').then(
+      modal => modal.ShareBoardModal,
+    ),
+  ),
   SignInModal: preloadable(() =>
     import('./components/modals/sign-in-modal').then(
       modal => modal.SignInModal,
