@@ -7,15 +7,12 @@ import { EyeOff } from 'lucide-react'
 // hidden until reveal. The animated color ring (see .reflect-ring in
 // globals.css) wraps the top card, with the "deck" peeking out below it so
 // nothing overlaps the ring.
-export function ReflectingStack({
-  count,
-  ringStyle,
-}: Readonly<{ count: number; ringStyle?: React.CSSProperties }>) {
+export function ReflectingStack({ count }: Readonly<{ count: number }>) {
   if (count <= 0) return
 
   return (
     <div className='flex flex-col'>
-      <div className='reflect-ring' style={ringStyle}>
+      <div className='reflect-ring'>
         <div className='flex items-center gap-2 rounded-lg bg-card p-3 text-text-secondary'>
           <EyeOff className='size-4 shrink-0' />
           <span className='text-sm italic'>

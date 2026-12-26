@@ -1,6 +1,6 @@
 import { render } from '@testing-library/react'
 import { RetroBoardControlsProvider } from './provider'
-import { useBoardControlsActions } from './selectors'
+import { useBoardControlsActions, useBoardControlsState } from './selectors'
 import { GuidedPhase, VotingMode, VotingState } from '@/enums'
 import { reportIssue } from '@/utils/telemetry'
 import type {
@@ -14,12 +14,14 @@ let mockSubmissions: VoteSubmissions
 let mockFacilitatorModeEnabled: boolean
 let mockFacilitateSessionEnabled: boolean
 let mockDefaultVotingLimit: number
+let mockIsReady: boolean
 const mockUpdateBoardControls = jest.fn()
 const mockUpdateBoardControlsAndResetVotes = jest.fn()
 const mockRemoveVoteSubmission = jest.fn()
 
 jest.mock('@/hooks/use-channel-state', () => ({
   useBoardControlsLiveMap: () => ({
+    isReady: mockIsReady,
     boardControls: mockControls,
     voteSubmissions: mockSubmissions,
     updateBoardControls: mockUpdateBoardControls,
@@ -139,6 +141,7 @@ describe('providers/retro-board/controls/provider', () => {
     mockUpdateBoardControlsAndResetVotes.mockReset()
     mockRemoveVoteSubmission.mockReset().mockImplementation(async () => {})
     mockSubmissions = { ann: ['card-1'] }
+    mockIsReady = true
     mockFacilitatorModeEnabled = true
     mockFacilitateSessionEnabled = true
     mockDefaultVotingLimit = 3
@@ -156,6 +159,30 @@ describe('providers/retro-board/controls/provider', () => {
       chosenFacilitatorId: 'me',
     }
   })
+
+  it.each([
+    { mayBeGuided: true, isReady: false, expected: true },
+    { mayBeGuided: true, isReady: true, expected: false },
+    { mayBeGuided: false, isReady: false, expected: false },
+  ])(
+    'may be reflecting until the live state says so: %j',
+    ({ mayBeGuided, isReady, expected }) => {
+      mockIsReady = isReady
+      let mayBeReflecting: boolean | undefined
+      function State() {
+        mayBeReflecting = useBoardControlsState(s => s.mayBeReflecting)
+        return <></>
+      }
+
+      render(
+        <RetroBoardControlsProvider boardId='board' mayBeGuided={mayBeGuided}>
+          <State />
+        </RetroBoardControlsProvider>,
+      )
+
+      expect(mayBeReflecting).toBe(expected)
+    },
+  )
 
   describe('closeVotingAndDiscuss', () => {
     it('closes voting with the latest tally and starts facilitation in one write', () => {

@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { GoogleButton } from '../google-button'
+import { LinkSpinner } from '../link-spinner'
 import { auth } from '@/auth'
 import { boardInviteService } from '@/server/board-invite'
 
@@ -58,7 +59,10 @@ export async function JoinLink({
               href={`${process.env.NEXT_PUBLIC_SITE_URL}/retro/${invite.boardSettings.retroSessionId}?guest=true`}
               referrerPolicy='no-referrer'
             >
-              Continue as guest
+              <span>
+                Continue as guest
+                <LinkSpinner className='absolute ml-2' />
+              </span>
             </Link>
           )}
         </div>

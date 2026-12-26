@@ -36,6 +36,22 @@ export async function findStarts(userId: string, boardId: string, since: Date) {
   })
 }
 
+export async function wasStartedSince(boardId: string, since: Date) {
+  const start = await prisma.guidedRetroStart.findFirst({
+    where: { boardId, startedAt: { gte: since } },
+    select: { id: true },
+  })
+  return !!start
+}
+
+/** On a board whose owner pays: nothing to count, and its settings are theirs. */
+export async function recordPaidStart(start: {
+  userId: string
+  boardId: string
+}) {
+  await prisma.guidedRetroStart.create({ data: start, select: { id: true } })
+}
+
 /**
  * Also turns the board's Guided Mode on. That setting is locked on a free
  * board, so it only shows once its owner upgrades: the board then keeps what

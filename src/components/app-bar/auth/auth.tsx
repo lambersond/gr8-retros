@@ -18,6 +18,7 @@ import ColorModeToggle from '../color-mode-toggle'
 import { ThemeAvatarBadge } from './theme-avatar-badge'
 import { BoardRoleBadge, PaymentTierBadge } from '@/components/badges'
 import { IconButton, Popover } from '@/components/common'
+import { LinkSpinner } from '@/components/link-spinner'
 import { useAuth } from '@/hooks/use-auth'
 import { useModals } from '@/hooks/use-modals'
 import { useBoardMemberships } from '@/providers/board-memberships'
@@ -195,6 +196,7 @@ function BoardsSection({ pathname }: Readonly<{ pathname: string | null }>) {
                     )}
                   />
                   <span className='flex-1 truncate'>{boardName}</span>
+                  <LinkSpinner />
                   <BoardRoleBadge role={role} variant='simple' />
                 </Link>
               </li>

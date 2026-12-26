@@ -1,9 +1,14 @@
 // Deliberately NOT a 'use server' module: see guided-retro-repository.ts.
-import { subHours } from 'date-fns'
+import { subDays, subHours } from 'date-fns'
 import * as repository from './guided-retro-repository'
 import { getGuidedRetroStatus, getUnusedNumbers } from './utils'
-import { FREE_GUIDED_RETROS, GUIDED_RETRO_RESTART_HOURS } from '@/constants'
+import {
+  FREE_GUIDED_RETROS,
+  GUIDED_RETRO_MAX_DAYS,
+  GUIDED_RETRO_RESTART_HOURS,
+} from '@/constants'
 import { BoardRole } from '@/enums'
+import { decodeBoardId } from '@/lib/board-id'
 import { boardAccessService } from '@/server/board-access'
 import { includesGuidedRetros } from '@/utils/guided-retros'
 import type { GuidedRetroStatus } from './types'
@@ -18,8 +23,8 @@ export async function getStatus(
 }
 
 /**
- * Counts a guided retro against the person starting it, if it has to be. They
- * can go ahead unless the access that comes back is `used-up`.
+ * Records a guided retro, and counts it against the person starting it if it
+ * has to be. They can go ahead unless the access that comes back is `used-up`.
  */
 export async function start(
   boardId: string,
@@ -27,8 +32,12 @@ export async function start(
 ): Promise<GuidedRetroStatus> {
   const { board, status, isOwnerPaying, isRestart, unusedNumbers } =
     await checkStart(boardId, userId)
-  // A paid board has nothing to count, and only its settings turn it on.
-  if (isOwnerPaying || isRestart || status.access === 'used-up') return status
+  if (isRestart || status.access === 'used-up') return status
+
+  if (isOwnerPaying) {
+    await repository.recordPaidStart({ userId, boardId: board.id })
+    return status
+  }
 
   const isFree = status.access === 'free'
   const isRecorded = await repository.recordStart({
@@ -40,6 +49,12 @@ export async function start(
   if (!isRecorded) return start(boardId, userId)
 
   return isFree ? { ...status, remaining: status.remaining - 1 } : status
+}
+
+/** Whether one may still be going on. Only the live board knows for sure. */
+export async function mayBeRunning(boardId: string) {
+  const since = subDays(new Date(), GUIDED_RETRO_MAX_DAYS)
+  return repository.wasStartedSince(decodeBoardId(boardId), since)
 }
 
 /** Undefined for someone whose plan includes guided retros. */

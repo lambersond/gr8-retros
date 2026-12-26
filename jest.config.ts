@@ -7,7 +7,12 @@ const createJestConfig = nextJest({
 
 // Dependencies Jest (CommonJS) can't load untransformed: ESM-only packages,
 // and @vercel/analytics, whose ESM browser build is what jsdom resolves.
-const ESM_ONLY_PACKAGES = ['uuid', '@vercel/analytics']
+const ESM_ONLY_PACKAGES = [
+  'uuid',
+  '@vercel/analytics',
+  'next-auth',
+  '@auth/core',
+]
 
 const config: Config = {
   coverageProvider: 'v8',

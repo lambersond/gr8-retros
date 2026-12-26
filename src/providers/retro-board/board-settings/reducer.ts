@@ -1,10 +1,13 @@
 import { boardCardActionHandlers } from './action-hander'
-import type { BoardSettingsReducerAction, BoardSettingsState } from './types'
+import type {
+  BoardSettingsReducerAction,
+  BoardSettingsReducerState,
+} from './types'
 
 export function reducer(
-  state: BoardSettingsState,
+  state: BoardSettingsReducerState,
   action: BoardSettingsReducerAction,
-): BoardSettingsState {
+): BoardSettingsReducerState {
   const handler = boardCardActionHandlers[action.type]
   return handler ? handler(state, action as never) : state
 }

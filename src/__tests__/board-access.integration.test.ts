@@ -63,8 +63,22 @@ const call = async (route: Route) => {
 const saveColumns = (settingsId = 'settings-1') =>
   saveBoardColumns([], [], settingsId, 'board-1')
 
-const column = (id: string, label: string) =>
-  ({ id, index: 0, columnType: id, label }) as never
+const COLOR = '#f0fdf4'
+const column = (id: string, label: string, darkTitleText = COLOR) =>
+  ({
+    id,
+    index: 0,
+    columnType: id,
+    label,
+    lightBg: COLOR,
+    lightBorder: COLOR,
+    lightTitleBg: COLOR,
+    lightTitleText: COLOR,
+    darkBg: COLOR,
+    darkBorder: COLOR,
+    darkTitleBg: COLOR,
+    darkTitleText,
+  }) as never
 
 // Everything that reads or changes what is on a board.
 const OPERATIONS: [string, () => Promise<unknown>][] = [
@@ -303,6 +317,20 @@ describe('board access', () => {
         },
       }),
     )
+  })
+
+  it('only saves column colors that are colors', async () => {
+    boardIs({ role: BoardRole.OWNER })
+
+    await expect(
+      saveBoardColumns(
+        [column('kept', 'New', `${COLOR};color:red`)],
+        [],
+        'settings-1',
+        'board-1',
+      ),
+    ).rejects.toThrow(ForbiddenError)
+    expect(changes()).toBe(0)
   })
 
   it("cannot rename a board with another board's settings", async () => {

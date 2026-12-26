@@ -25,7 +25,7 @@ jest.mock('../app-bar', () => ({
 describe('components/session-wrapper', () => {
   it('should render children', () => {
     const { getByText } = render(
-      <SessionWrapper>
+      <SessionWrapper isAuthEnabled>
         <div>Restricted Page</div>
       </SessionWrapper>,
     )

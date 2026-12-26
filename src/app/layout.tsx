@@ -72,7 +72,13 @@ export default function RootLayout({
       <body
         className={`${geistMono.variable} ${geistSans.variable} antialiased`}
       >
-        <SessionWrapper>{children}</SessionWrapper>
+        <SessionWrapper
+          isAuthEnabled={
+            process.env.AUTH_GOOGLE_ENABLED?.toLowerCase() === 'true'
+          }
+        >
+          {children}
+        </SessionWrapper>
         <Analytics />
         <SpeedInsights />
       </body>

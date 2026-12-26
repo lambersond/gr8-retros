@@ -68,6 +68,8 @@ export type RetroBoardControlsState = {
   boardControls: RetroBoardControls
   /** The shared controls have loaded; until then changes to them are lost. */
   isReady: boolean
+  /** Until they have: whether people may be writing cards on their own. */
+  mayBeReflecting: boolean
   formatted: string
   isRunning: boolean
   secondsLeft: number

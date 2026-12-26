@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { NewBoardButton } from './new-board-button'
 import { BoardRole } from '@/components/badges/board-role'
+import { LinkSpinner } from '@/components/link-spinner'
 import { SectionCard } from '@/components/section-card'
 import { MAX_BOARDS_PER_SUBSCRIPTION } from '@/constants'
 import { PaymentTier } from '@/enums'
@@ -52,7 +53,10 @@ export async function MyBoards({
                 <span className='text-sm text-text-primary/90 font-bold truncate group-hover:text-text-primary transition-all'>
                   {retroSession.name ?? 'Untitled Board'}
                 </span>
-                <BoardRole role={board.role} />
+                <span className='flex items-center gap-2'>
+                  <LinkSpinner />
+                  <BoardRole role={board.role} />
+                </span>
               </Link>
             )
           })}

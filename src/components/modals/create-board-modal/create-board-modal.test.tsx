@@ -1,3 +1,4 @@
+import { startTransition } from 'react'
 import {
   act,
   fireEvent,
@@ -70,6 +71,20 @@ describe('components/modals/create-board-modal', () => {
       expect(takeGuidedStartRequest('board-1')).toBe(isGuided)
     },
   )
+
+  it('stays busy until the page of the board is there', async () => {
+    let showPage = jest.fn()
+    mockPush.mockImplementationOnce(() =>
+      startTransition(
+        () => new Promise<void>(resolve => (showPage = jest.fn(resolve))),
+      ),
+    )
+    await create('Standard board')
+
+    expect(screen.getByRole('button', { name: 'Creating…' })).toBeDisabled()
+    await act(async () => showPage())
+    expect(screen.getByRole('button', { name: 'Create board' })).toBeEnabled()
+  })
 
   it('stays open with the name when the board could not be created', async () => {
     await submit('Standard board', { status: 401, responseData: {} })

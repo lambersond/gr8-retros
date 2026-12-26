@@ -3,7 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import clsx from 'clsx'
 import { Column } from './column'
-import { COLUMN_CLASSES, COLUMN_CONTAINER_CLASSES } from './constants'
+import {
+  COLUMN_CLASSES,
+  COLUMN_CONTAINER_CLASSES,
+  MAX_VISIBLE_COLUMNS,
+} from './constants'
 import { FacilitatorView } from './facilitator-view'
 import { OrphanedColumn } from './orphaned-column'
 import { useOrphanedItems } from '@/providers/retro-board/cards'
@@ -48,8 +52,14 @@ export function RetroBoardColumns() {
     return <FacilitatorView />
   }
 
+  const columnCount = columns.length + (orphanedVisible ? 1 : 0)
+  const columnBasis = `${100 / Math.min(columnCount, MAX_VISIBLE_COLUMNS)}%`
+
   return (
-    <div className={COLUMN_CONTAINER_CLASSES}>
+    <div
+      className={COLUMN_CONTAINER_CLASSES}
+      style={{ '--column-basis': columnBasis } as React.CSSProperties}
+    >
       {orphanedVisible && (
         <div
           className={clsx(
@@ -74,7 +84,11 @@ export function RetroBoardColumns() {
         </div>
       )}
       {columns.map(column => (
-        <div key={column.id} className={COLUMN_CLASSES}>
+        <div
+          key={column.id}
+          // Into the space that the orphaned column leaves.
+          className={clsx(COLUMN_CLASSES, orphanedExiting && 'xl:grow')}
+        >
           <Column
             type={column.columnType}
             columnConfig={toColumnConfig(column)}

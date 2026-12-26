@@ -41,13 +41,17 @@ export function SignInGate({
             Sign In
           </button>
           {guestAccessEnabled && (
-            <button
-              type='button'
+            // A link, so that it also works while the page's scripts still load.
+            <a
+              href='?guest=true'
               className='inline-flex items-center cursor-pointer justify-center rounded-md border border-border-light bg-tertiary px-4 py-2.5 text-base font-medium text-text-primary hover:bg-zinc-300 dark:hover:bg-primary focus:outline-none'
-              onClick={onContinueAsGuest}
+              onClick={e => {
+                e.preventDefault()
+                onContinueAsGuest()
+              }}
             >
               Continue as guest
-            </button>
+            </a>
           )}
         </div>
         <p className='text-xs text-text-primary/60'>

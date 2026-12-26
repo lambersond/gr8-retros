@@ -107,7 +107,7 @@ describe('starting a guided retro', () => {
       expect(button()).toBeEnabled()
     })
 
-    it('starts straight away on a paid board', async () => {
+    it('starts on a paid board whatever the server says', async () => {
       mockTier = PaymentTier.SUPPORTER
       serverSays()
       render(<StartGuidedRetroButton />)
@@ -115,7 +115,7 @@ describe('starting a guided retro', () => {
       await userEvent.click(button())
 
       expect(mockStartGuidedRetro).toHaveBeenCalledTimes(1)
-      expect(globalThis.fetch).not.toHaveBeenCalled()
+      expect(posts()).toEqual([ENDPOINT])
     })
 
     it('switches to the plans when the last one went in another tab', async () => {
@@ -132,6 +132,7 @@ describe('starting a guided retro', () => {
 
     it('says so when the board could not be told', async () => {
       mockTier = PaymentTier.SUPPORTER
+      serverSays({ access: 'included', remaining: 3 })
       mockStartGuidedRetro.mockRejectedValue(new Error('disconnected'))
       render(<StartGuidedRetroButton />)
 

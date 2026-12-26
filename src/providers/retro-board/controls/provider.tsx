@@ -40,9 +40,11 @@ const TICKING_TRIGGER_AT = 10 // seconds remaining when ticking starts
 
 export function RetroBoardControlsProvider({
   boardId,
+  mayBeGuided = false,
   children,
 }: Readonly<{
   boardId: string
+  mayBeGuided?: boolean
   children: ReactNode
 }>) {
   const {
@@ -104,6 +106,8 @@ export function RetroBoardControlsProvider({
     defaultVotingMode,
     defaultVotingLimit,
   })
+
+  const mayBeReflecting = mayBeGuided && !isReady
 
   // The board as of the latest render, for actions that end up as a confirm
   // modal's onConfirm. A modal keeps the callback it was opened with, so one
@@ -651,6 +655,7 @@ export function RetroBoardControlsProvider({
     createStore<RetroBoardControlsState>({
       boardControls,
       isReady,
+      mayBeReflecting,
       formatted,
       isRunning,
       secondsLeft,
@@ -700,6 +705,7 @@ export function RetroBoardControlsProvider({
     stateStoreRef.current.setState({
       boardControls,
       isReady,
+      mayBeReflecting,
       formatted,
       isRunning,
       secondsLeft,
@@ -719,6 +725,7 @@ export function RetroBoardControlsProvider({
   }, [
     boardControls,
     isReady,
+    mayBeReflecting,
     formatted,
     isRunning,
     secondsLeft,

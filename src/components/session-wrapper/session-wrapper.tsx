@@ -4,13 +4,16 @@ import { SessionProvider } from 'next-auth/react'
 import { ThemeProvider as NextThemesProvider } from 'next-themes'
 import { AppBar } from '../app-bar'
 import { ModalProvider } from '../modals/modal-provider'
+import { AuthEnabledContext } from '@/hooks/auth-contexts'
 import { AblyIdentityGuard, AblyProvider } from '@/providers/ably'
 import { BoardMembershipProvider } from '@/providers/board-memberships'
 import { ChangelogProvider } from '@/providers/changelog'
 
 export function SessionWrapper({
+  isAuthEnabled,
   children,
 }: Readonly<{
+  isAuthEnabled: boolean
   children: React.ReactNode
 }>) {
   return (
@@ -22,7 +25,7 @@ export function SessionWrapper({
     >
       <main className='bg-page font-sans h-screen overflow-hidden'>
         <div className='flex flex-col h-full'>
-          <Providers>
+          <Providers isAuthEnabled={isAuthEnabled}>
             <AppBar />
             {children}
             <footer className='mt-auto text-sm text-text-tertiary bg-appbar/10'>
@@ -38,16 +41,21 @@ export function SessionWrapper({
   )
 }
 
-function Providers({ children }: Readonly<{ children: React.ReactNode }>) {
+function Providers({
+  isAuthEnabled,
+  children,
+}: Readonly<{ isAuthEnabled: boolean; children: React.ReactNode }>) {
   return (
     <AblyProvider>
       <ModalProvider>
-        <SessionProvider>
-          <AblyIdentityGuard />
-          <BoardMembershipProvider>
-            <ChangelogProvider>{children}</ChangelogProvider>
-          </BoardMembershipProvider>
-        </SessionProvider>
+        <AuthEnabledContext value={isAuthEnabled}>
+          <SessionProvider>
+            <AblyIdentityGuard />
+            <BoardMembershipProvider>
+              <ChangelogProvider>{children}</ChangelogProvider>
+            </BoardMembershipProvider>
+          </SessionProvider>
+        </AuthEnabledContext>
       </ModalProvider>
     </AblyProvider>
   )

@@ -1,6 +1,7 @@
 'use server'
 
 import * as repository from './board-columns-repository'
+import { hasOnlyHexColors } from './utils'
 import { BoardRole } from '@/enums'
 import { getSessionUserIdOrCookie } from '@/lib/auth-handlers'
 import { ForbiddenError } from '@/lib/errors'
@@ -21,6 +22,9 @@ export async function saveBoardColumns(
     BoardRole.FACILITATOR,
   )
   if (board.settings?.id !== boardSettingsId) throw new ForbiddenError()
+  if (!inputColumns.every(column => hasOnlyHexColors(column))) {
+    throw new ForbiddenError('A column color has to be a hex color')
+  }
 
   const updatedColumnIds = new Set(
     inputColumns

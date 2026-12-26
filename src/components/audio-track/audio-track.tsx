@@ -15,6 +15,9 @@ export function AudioTrack({
     const el = ref?.current
     if (!el) return
 
+    // Only now: as part of the page they would load ahead of its scripts.
+    el.preload = 'auto'
+
     const applyVolume = (v: number) => {
       el.volume = clamp01(v)
     }
@@ -43,7 +46,7 @@ export function AudioTrack({
   }, [ref])
 
   return (
-    <audio className={className} loop={loop} preload='auto' ref={ref}>
+    <audio className={className} loop={loop} preload='none' ref={ref}>
       <source src={src} type='audio/mpeg' />
       <track kind='captions' srcLang='en' label={label} />
     </audio>

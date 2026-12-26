@@ -2,7 +2,12 @@
  * @jest-environment node
  */
 import { prismaMock } from '../../../jest.setup'
-import { getFreeRetrosLeft, getStatus, start } from './guided-retro-service'
+import {
+  getFreeRetrosLeft,
+  getStatus,
+  mayBeRunning,
+  start,
+} from './guided-retro-service'
 import { BoardRole, PaymentTier } from '@/enums'
 import { ForbiddenError } from '@/lib/errors'
 
@@ -80,7 +85,6 @@ describe('server/guided-retro/guided-retro-service', () => {
 
   it.each([
     ['none are left', { starts: ALL_USED }, 'used-up'],
-    ['the owner pays', { owners: SUPPORTER }, 'included'],
     [
       'anyone started here in the last day, even with none left',
       {
@@ -106,6 +110,19 @@ describe('server/guided-retro/guided-retro-service', () => {
     expect(recorded()).toEqual([
       { userId: 'me', boardId: 'board-1', freeNumber: undefined },
     ])
+  })
+
+  it('only remembers one on a board whose owner pays', async () => {
+    given({ owners: SUPPORTER })
+
+    await expect(start('board-1', 'me')).resolves.toMatchObject({
+      access: 'included',
+    })
+    expect(prismaMock.guidedRetroStart.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { userId: 'me', boardId: 'board-1' } }),
+    )
+    expect(recorded()).toEqual([])
+    expect(prismaMock.boardSettings.update).not.toHaveBeenCalled()
   })
 
   it.each([
@@ -140,6 +157,19 @@ describe('server/guided-retro/guided-retro-service', () => {
       access: 'restart',
       remaining: 2,
     })
+  })
+
+  it('may still be running for a week, also on a board with a space in its name', async () => {
+    prismaMock.guidedRetroStart.findFirst.mockResolvedValue({
+      id: '1',
+    } as never)
+
+    await expect(mayBeRunning('My%20retro')).resolves.toBe(true)
+    expect(prismaMock.guidedRetroStart.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { boardId: 'My retro', startedAt: { gte: hoursAgo(7 * 24) } },
+      }),
+    )
   })
 
   it('needs a facilitator', async () => {

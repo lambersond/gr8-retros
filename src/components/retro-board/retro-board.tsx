@@ -18,8 +18,11 @@ import { useModals } from '@/hooks/use-modals'
 import { AblyChannelProvider } from '@/providers/ably'
 import type { Board } from '@/types'
 
-export function RetroBoard({ board }: Readonly<{ board: Board }>) {
-  const { status, isAuthenticated } = useAuth()
+export function RetroBoard({
+  board,
+  mayBeGuided,
+}: Readonly<{ board: Board; mayBeGuided: boolean }>) {
+  const { status } = useAuth()
   const { openModal } = useModals()
   const searchParams = useSearchParams()
   const isGuest = searchParams.get('guest') === 'true'
@@ -34,26 +37,19 @@ export function RetroBoard({ board }: Readonly<{ board: Board }>) {
     guestAccessEnabled && board.settings.privateDirectGuestAccess
 
   const shouldShowGate =
-    status === 'unauthenticated' &&
-    !isAuthenticated &&
-    !continueAnyway &&
-    !allowDirectGuestAccess
+    status === 'unauthenticated' && !continueAnyway && !allowDirectGuestAccess
 
   // Show the retro tips at most once per mount, and never once acknowledged
   // (the cookie is set on close for everyone). The ref guard keeps incidental
   // re-renders — session refetch, window focus — from re-opening it.
   const hasPromptedTipsRef = useRef(false)
   useEffect(() => {
-    if (shouldShowGate || status === 'loading') return
+    if (shouldShowGate) return
     if (hasPromptedTipsRef.current) return
     if (Cookies.get(COOKIE_KEY_RETRO_TIPS_ACK)) return
     hasPromptedTipsRef.current = true
     openModal('GoodRetroModal', {})
-  }, [shouldShowGate, status, openModal])
-
-  if (status === 'loading') {
-    return <div className='h-full w-screen' />
-  }
+  }, [shouldShowGate, openModal])
 
   if (shouldShowGate) {
     return (
@@ -67,7 +63,7 @@ export function RetroBoard({ board }: Readonly<{ board: Board }>) {
 
   return (
     <AblyChannelProvider channel={board.id}>
-      <RetroBoardProviders board={board}>
+      <RetroBoardProviders board={board} mayBeGuided={mayBeGuided}>
         <BoardShareButton id={board.id} />
         <RetroBoardHeader id={board.id} />
         <BoardView />
