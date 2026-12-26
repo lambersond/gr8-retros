@@ -1,24 +1,39 @@
+import { QUAD_CHARTS } from '@/constants/quad-charts'
 import { cardsInGroup } from '@/utils/canvas/layout'
-import type { CanvasNode, CardNode, FrameNode, NoteLook } from './types'
+import { sortIntoQuadrants } from '@/utils/canvas/quad-chart'
+import type {
+  CanvasNode,
+  CardNode,
+  FrameNode,
+  NoteLook,
+  QuadrantNode,
+} from './types'
 import type {
   CanvasBoard,
   CanvasCard,
   CanvasLayout,
   Places,
+  QuadChart,
+  Rect,
 } from '@/utils/canvas/types'
 
 // Frames lie under cards, and what is in hand lies over everything.
-const LAYER = { frame: 0, card: 1, active: 2 }
+const LAYER = { quadrant: -1, frame: 0, card: 1, active: 2 }
+
+export const quadrantId = (quadrant: number) => `quadrant-${quadrant}`
 
 /**
  * The board as React Flow nodes, in reading order, which is also the Tab order:
- * each group followed by its cards, then the loose cards from left to right.
+ * each group followed by its cards, then the loose cards from left to right. If
+ * there is a chart, first each quadrant followed by those that are in it.
  * Every position is on the canvas. React Flow's `parentId`, which would make it
  * relative to the group, sends keyboard focus to the wrong place.
  */
 export function toNodes(
   board: CanvasBoard,
   layout: CanvasLayout,
+  /** Those of the chart, if there is one. */
+  rects: Rect[],
   {
     getLook,
     pickedIds,
@@ -43,6 +58,9 @@ export function toNodes(
     !groupCards.some(card => savingIds.includes(card.id)) &&
     (!isTouch || cards.some(card => pickedIds.includes(card.id)))
 
+  const { chart } = board
+  const quadrants = sortIntoQuadrants(board)
+
   // Read out instead of what is on it.
   const describe = (card: CanvasCard, from?: string, groupLabel?: string) =>
     [
@@ -50,6 +68,7 @@ export function toNodes(
       showAuthor && `by ${card.createdBy}`,
       from && `from ${from}`,
       groupLabel !== undefined && `in ${groupLabel}`,
+      chart && card.id in quadrants && `in ${chart.names[quadrants[card.id]]}`,
       card.unsaved === 'failed' && 'not saved',
     ]
       .filter(Boolean)
@@ -84,7 +103,7 @@ export function toNodes(
     }
   }
 
-  const frames = board.groups.flatMap((group): CanvasNode[] => {
+  const toFrame = (group: CanvasBoard['groups'][number]): CanvasNode[] => {
     const { x, y, width, height } = layout[group.id]
     const cards = cardsInGroup(board.cards, group.id)
     const frame: FrameNode = {
@@ -104,14 +123,66 @@ export function toNodes(
       },
     }
     return [frame, ...cards.map(card => toCard(card, cards, group.label))]
-  })
+  }
   const loose = board.cards
     .filter(card => !card.cardGroupId)
     .toSorted(
       (a, b) =>
         layout[a.id].x - layout[b.id].x || layout[a.id].y - layout[b.id].y,
     )
-  return [...frames, ...loose.map(card => toCard(card))]
+  const itemsIn = (quadrant?: number) => {
+    const isIn = (id: string) => quadrants[id] === quadrant
+    return [
+      ...board.groups
+        .filter(group => isIn(group.id))
+        .flatMap(group => toFrame(group)),
+      ...loose.filter(card => isIn(card.id)).map(card => toCard(card)),
+    ]
+  }
+
+  const toQuadrant = (
+    { template, names }: QuadChart,
+    { x, y, width, height }: Rect,
+    quadrant: number,
+  ): QuadrantNode => {
+    const name = names[quadrant]
+    const usual = QUAD_CHARTS.find(other => other.template === template)
+      ?.quadrants[quadrant]
+    return {
+      id: quadrantId(quadrant),
+      type: 'quadrant',
+      position: { x, y },
+      width,
+      height,
+      zIndex: LAYER.quadrant,
+      // The canvas can be moved by it, and notes added on it.
+      style: { pointerEvents: 'none' },
+      focusable: false,
+      draggable: false,
+      data: {
+        template,
+        quadrant,
+        name,
+        hint: usual?.name === name ? usual.hint : undefined,
+        count: board.cards.filter(({ id }) => quadrants[id] === quadrant)
+          .length,
+        isLocked,
+        isTarget: false,
+      },
+      ariaRole: 'group',
+      ariaLabel: name,
+    }
+  }
+
+  return [
+    ...(chart
+      ? rects.flatMap((rect, quadrant) => [
+          toQuadrant(chart, rect, quadrant),
+          ...itemsIn(quadrant),
+        ])
+      : []),
+    ...itemsIn(),
+  ]
 }
 
 /**

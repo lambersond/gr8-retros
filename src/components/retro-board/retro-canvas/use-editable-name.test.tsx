@@ -1,11 +1,11 @@
 import { StrictMode } from 'react'
 import { screen, useUser } from '@test-utils'
-import { useGroupName } from './use-group-name'
+import { useEditableName } from './use-editable-name'
 
 const onSave = jest.fn()
 
 function Name({ name = 'Builds' }: Readonly<{ name?: string }>) {
-  const { draft, edit, change, finish, cancel } = useGroupName(name, onSave)
+  const { draft, edit, change, finish, cancel } = useEditableName(name, onSave)
   if (draft === undefined) return <button onClick={edit}>{name}</button>
   return (
     <input
@@ -29,7 +29,7 @@ async function type(text: string) {
   return view
 }
 
-describe('use-group-name', () => {
+describe('use-editable-name', () => {
   it.each([
     ['Enter', (v: any) => v.user.keyboard('{Enter}')],
     ['clicking away', (v: any) => v.user.click(document.body)],

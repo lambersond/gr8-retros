@@ -11,11 +11,13 @@ import {
 } from '@/providers/retro-board/cards'
 import * as cardGroupService from '@/server/card-group/card-group-service'
 import { layoutCanvas } from '@/utils/canvas/layout'
+import { findQuadrant } from '@/utils/canvas/quad-chart'
 import type { CanvasNode } from '../types'
 import type { Board, Card } from '@/types'
-import type { Point } from '@/utils/canvas/types'
+import type { Point, QuadChart } from '@/utils/canvas/types'
 
 let mockIsAnonymous = false
+let mockQuadChart: QuadChart | undefined
 const mockPublish = jest.fn(async () => {})
 jest.mock('ably/react', () => ({
   useChannel: () => ({ publish: mockPublish }),
@@ -30,6 +32,7 @@ jest.mock('@/providers/ably', () => ({
 }))
 jest.mock('@/providers/retro-board/board-settings', () => ({
   useBoardSettings: () => ({
+    quadChart: mockQuadChart,
     settings: {
       dragAndDrop: { subsettings: { aiNaming: { enabled: false } } },
       canvas: { subsettings: { anonymous: { enabled: mockIsAnonymous } } },
@@ -77,10 +80,12 @@ function setUp() {
       const newNotes = useNewNotes()
       const { board, save, ...canvas } = useCanvas(newNotes.unsaved)
       const layout = layoutCanvas(board)
+      const { chart } = board
       const drag = useCanvasDrag(board, layout, save, toCanvas)
       const composer = useComposer({
         layout,
-        getVisibleArea: () => ({ x: 0, y: 0, width: 1400, height: 700 }),
+        chart,
+        getVisibleArea: () => ({ x: 0, y: -600, width: 1400, height: 1300 }),
         show: () => {},
         addNotes: newNotes.addNotes,
         hidesWriters: false,
@@ -166,10 +171,10 @@ describe('the canvas', () => {
     // In one go: nobody sees them somewhere else first.
     expect(mockPublish).toHaveBeenLastCalledWith([
       expect.objectContaining({
-        data: expect.objectContaining({ type: 'MOVE_ITEMS' }),
+        data: expect.objectContaining({ type: 'DELETE_CARD_GROUP' }),
       }),
       expect.objectContaining({
-        data: expect.objectContaining({ type: 'DELETE_CARD_GROUP' }),
+        data: expect.objectContaining({ type: 'MOVE_ITEMS' }),
       }),
     ])
   })
@@ -209,7 +214,7 @@ describe('the canvas', () => {
   it('shows a new note right away, and keeps it until it is saved', async () => {
     const fetchMock = mockManyFetch([{ status: 500 }])
     const { result } = setUp()
-    act(() => result.current.composer.openAt({ x: 0, y: 200 }))
+    act(() => result.current.composer.openAt({ x: 10, y: 219 }))
 
     await act(async () => result.current.composer.add(['Too many meetings']))
     const shown = result.current.board.cards.at(-1)
@@ -237,11 +242,46 @@ describe('the canvas', () => {
     expect(saved).toHaveLength(1)
     expect(saved[0].unsaved).toBeUndefined()
   })
+
+  it('goes on adding notes in the same quadrant, or else beside them all', async () => {
+    mockManyFetch(Array.from({ length: 3 }, () => ({ status: 500 })))
+    mockQuadChart = {
+      template: 'swot',
+      isOn: true,
+      x: 100,
+      y: 300,
+      names: [],
+    }
+    const { result } = setUp()
+    const added = () =>
+      result.current.board.cards
+        .filter(card => card.unsaved)
+        .map(({ at }) => findQuadrant(mockQuadChart, { ...at, width: 216 }))
+    const list = Array.from({ length: 25 }, (_, i) => `Note ${i}`)
+
+    // More than fit in it.
+    act(() => result.current.composer.openInQuadrant(1))
+    await act(async () => result.current.composer.add(list))
+    expect(new Set(added())).toEqual(new Set([1]))
+
+    act(() => result.current.composer.open())
+    await act(async () => result.current.composer.add(list))
+    expect(added().slice(25)).toEqual(list.map(() => {}))
+
+    // Where it was typed, also at the very edge of the chart.
+    act(() => result.current.composer.openAt({ x: 840, y: 1700 }))
+    const { x, y } = result.current.composer.box ?? {}
+    await act(async () => result.current.composer.close('At the edge'))
+    expect(result.current.board.cards.at(-1)?.at).toEqual({ x, y })
+    expect(added().at(-1)).toBe(3)
+    mockQuadChart = undefined
+  })
+
   it('hides who wrote an anonymous note, but lets them change it', async () => {
     mockIsAnonymous = true
     const fetchMock = mockManyFetch([{ status: 500 }])
     const { result } = setUp()
-    act(() => result.current.composer.openAt({ x: 0, y: 200 }))
+    act(() => result.current.composer.openAt({ x: 10, y: 219 }))
 
     await act(async () => result.current.composer.add(['Too many meetings']))
     expect(result.current.board.cards.at(-1)?.createdBy).toBe('Anonymous')

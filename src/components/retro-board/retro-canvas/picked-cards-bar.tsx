@@ -1,4 +1,5 @@
 import { X } from 'lucide-react'
+import { MoveToButton } from './move-to-button'
 import { NoteColors } from './note-colors'
 import { Toolbar } from './toolbar'
 import { useCard } from '@/components/card'
@@ -33,6 +34,7 @@ export function PickedCardsBar({
   isColorPicked,
   action,
   onAct,
+  onMove,
   onPickColor,
   onClear,
 }: Readonly<PickedCardsBarProps>) {
@@ -59,6 +61,9 @@ export function PickedCardsBar({
         <span className='px-2 text-sm leading-tight'>
           Pick another note to group them
         </span>
+      )}
+      {board.chart && (
+        <MoveToButton names={board.chart.names} onMove={onMove} />
       )}
       <NoteColors
         paper={paper}

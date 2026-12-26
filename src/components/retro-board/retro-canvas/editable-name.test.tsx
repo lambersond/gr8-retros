@@ -1,18 +1,21 @@
 import { screen, useUser } from '@test-utils'
-import { GroupName } from './group-name'
+import { EditableName } from './editable-name'
 
-const mockRename = jest.fn()
-jest.mock('@/providers/retro-board/cards', () => ({
-  useGroupActions: () => ({ renameGroup: mockRename }),
-}))
-
-describe('group-name', () => {
+describe('editable-name', () => {
   it.each([
     ['Escape', 'Other{Escape}'],
     ['Enter on a blank name', '{Enter}'],
     ['Enter on a new name', 'Pipeline{Enter}'],
   ])('closes the field and goes back to the name on %s', async (_, keys) => {
-    const { user } = useUser(<GroupName groupId='g' name='Builds' />)
+    const { user } = useUser(
+      <EditableName
+        name='Builds'
+        label='Group name'
+        maxLength={64}
+        className=''
+        onRename={async () => {}}
+      />,
+    )
     await user.click(screen.getByRole('button'))
     await user.clear(screen.getByRole('textbox'))
     await user.keyboard(keys)
