@@ -2,6 +2,7 @@
 
 import { CreateBoardProps } from './types'
 import prisma from '@/clients/prisma'
+import { newBoardId } from '@/utils/board-url'
 import { buildDefaultColumnData } from '@/utils/column-utils'
 import type { Prisma } from '@prisma/client'
 
@@ -178,8 +179,8 @@ export async function deleteManyBoardsByIds(boardIds: string[]) {
   })
 }
 
-export async function getBoardByName(id: string) {
-  return prisma.retroSession.findUnique({ where: { id } })
+export async function getBoardByName(name: string) {
+  return prisma.retroSession.findUnique({ where: { id: newBoardId(name) } })
 }
 
 export async function updateBoardName(
@@ -195,14 +196,9 @@ export async function updateBoardName(
 
 export async function createBoard(data: CreateBoardProps) {
   const { boardName, ownerId } = data
-  // The id is the raw board name. It must match the URL-decoded route param that
-  // getOrCreateBoardById and the card routes use; pre-encoding it here makes a
-  // name like "My Board" persist as "My%20Board" while the board page operates
-  // on "My Board", so cards target a non-existent session (FK violation).
-  const boardId = boardName
   return prisma.retroSession.create({
     data: {
-      id: boardId,
+      id: newBoardId(boardName),
       name: boardName,
       settings: {
         create: {

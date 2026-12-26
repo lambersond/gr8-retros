@@ -1,4 +1,5 @@
-import { boardApiPath, boardPath } from './board-url'
+import { boardApiPath, boardPath, newBoardId } from './board-url'
+import { decodeBoardId } from '@/lib/board-id'
 
 const NAMES = [
   'Sprint 12',
@@ -20,6 +21,15 @@ describe('utils/board-url', () => {
       expect(search + hash).toBe('')
     }
   })
+
+  it.each([...NAMES, '60%40', 'My%20Board'])(
+    'leads to the board that was made for %j',
+    name => {
+      const id = newBoardId(name)
+
+      expect(decodeBoardId(boardPath(id))).toBe(`/retro/${id}`)
+    },
+  )
 
   it('keeps leading to where a board from before June 2026 has been since', () => {
     expect(boardPath('My%20Board')).toBe('/retro/My%20Board')

@@ -6,6 +6,10 @@ import { decodeBoardId } from '@/lib/board-id'
 export const boardPath = (boardId: string) =>
   `/retro/${isStoredEncoded(boardId) ? boardId : encodeURIComponent(boardId)}`
 
+/** The name, unless that looks encoded: `60%40` leads to `60@`, so it gets that. */
+export const newBoardId = (name: string) =>
+  isStoredEncoded(name) ? decodeBoardId(name) : name
+
 export const boardApiPath = (boardId: string, part: string) =>
   `/api/board/${encodeURIComponent(boardId)}/${part}`
 
