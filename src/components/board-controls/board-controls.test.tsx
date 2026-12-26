@@ -47,10 +47,16 @@ jest.mock('@/providers/retro-board/controls', () => ({
       },
     }),
 }))
+jest.mock('@/providers/retro-board/cards', () => ({
+  useBoardCards: () => ({ groups: { g: {} } }),
+}))
 jest.mock('./facilitate', () => ({}))
 jest.mock('./guided', () => ({ isGuidedRetroAvailable: () => false }))
 jest.mock('./canvas/switch-view-button', () => ({
   SwitchViewButton: () => 'Switch view',
+}))
+jest.mock('./canvas/turn-into-columns-dialog', () => ({
+  TurnIntoColumnsDialog: () => 'The columns there would be',
 }))
 jest.mock('./music', () => ({}))
 jest.mock('./timer', () => ({ TimerInputs: () => 'Timer inputs' }))
@@ -148,5 +154,17 @@ describe('components/board-controls', () => {
     await userEvent.click(pill()!)
 
     expect(screen.getByText('Switch view')).toBeInTheDocument()
+  })
+
+  it('makes columns of groups, in place of the controls', async () => {
+    mockIsCanvas = true
+    mockHasFacilitator = true
+    render(<BoardControls />)
+
+    await userEvent.click(pill()!)
+    await userEvent.click(screen.getByText('Turn Groups Into Columns'))
+
+    expect(screen.getByText(/The columns there would/)).toBeInTheDocument()
+    expect(screen.queryByText('Switch view')).not.toBeInTheDocument()
   })
 })

@@ -17,7 +17,7 @@ const setUp = (isPrivate = false, hasOpenAccess = false) => {
     enabled: isPrivate,
     subsettings: { openAccess: { enabled: hasOpenAccess } },
   }
-  return useUser(<PhonePanel id='panel' onClose={jest.fn()} />)
+  return useUser(<PhonePanel onClose={jest.fn()} />)
 }
 
 describe('PhonePanel', () => {

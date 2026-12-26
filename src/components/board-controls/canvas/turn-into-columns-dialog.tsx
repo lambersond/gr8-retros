@@ -5,11 +5,12 @@ import { SaveFailedMessage } from '@/components/save-failed-message'
 import { useBoardId } from '@/hooks/use-board-id'
 import { useSave } from '@/hooks/use-save'
 import { useBoardSettings } from '@/providers/retro-board/board-settings'
+import { useBoardCards } from '@/providers/retro-board/cards'
 import { useBoardColumns } from '@/providers/retro-board/columns'
 import { canvasUrl } from '@/utils/canvas/canvas-url'
 import { planColumns } from '@/utils/canvas/plan-columns'
+import { toCanvasBoard } from '@/utils/canvas/to-canvas-board'
 import { saveJson } from '@/utils/save-json'
-import type { CanvasBoard } from '@/utils/canvas/types'
 
 const BUTTON =
   'rounded-lg px-4 py-2 text-sm font-medium cursor-pointer disabled:cursor-not-allowed disabled:opacity-50'
@@ -19,9 +20,8 @@ const count = (amount: number, one: string) =>
 
 /** Shows the columns there would be, with the canvas as it is right now. */
 export function TurnIntoColumnsDialog({
-  board,
   onClose,
-}: Readonly<{ board: CanvasBoard; onClose: () => void }>) {
+}: Readonly<{ onClose: () => void }>) {
   const boardId = useBoardId()
   const { resolvedTheme } = useTheme()
   const { status, save } = useSave('TurnIntoColumns')
@@ -31,6 +31,7 @@ export function TurnIntoColumnsDialog({
   const isBusy = status === 'saving' || isDone
   const { isCanvasLocked } = useBoardSettings()
   const { columns } = useBoardColumns()
+  const board = toCanvasBoard(useBoardCards())
   const { made, kept } = planColumns(board, columns)
   const preview = [
     ...made.map(column => ({ column, notes: column.cardIds.length })),

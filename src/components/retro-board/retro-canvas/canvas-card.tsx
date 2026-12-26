@@ -1,11 +1,12 @@
 import clsx from 'clsx'
-import {
-  CARD_FOOTER,
-  CARD_PADDING,
-  LINE_HEIGHT,
-} from '@/utils/canvas/constants'
+import { CircleAlert } from 'lucide-react'
+import { NotePaper } from './note-paper'
+import { CARD_FOOTER } from '@/utils/canvas/constants'
 import type { CardNode } from './types'
 import type { NodeProps } from '@xyflow/react'
+
+// Not rings: those are shadows, which are gone in high contrast.
+const OUTLINE = 'outline-3 outline-offset-2'
 
 export function CanvasCard({
   data: { card, look, showAuthor, isPicked, isTarget },
@@ -13,39 +14,33 @@ export function CanvasCard({
   const hasFailed = card.unsaved === 'failed'
 
   return (
-    <div
+    <NotePaper
+      look={look}
       className={clsx(
-        'flex min-h-full flex-col rounded-md border border-l-4 text-sm shadow-card select-none',
-        isTarget && 'ring-3 ring-warning',
-        isPicked && 'ring-3 ring-primary',
-        hasFailed && 'ring-2 ring-danger',
+        'flex min-h-full flex-col select-none',
+        isTarget && `${OUTLINE} outline-warning`,
+        isPicked && !isTarget && `${OUTLINE} outline-primary`,
+        hasFailed && `${OUTLINE} outline-dashed outline-danger`,
       )}
-      style={{
-        // The borders take up part of the padding.
-        padding: `${CARD_PADDING - 1}px ${CARD_PADDING - 1}px 0 ${CARD_PADDING - 4}px`,
-        lineHeight: `${LINE_HEIGHT}px`,
-        color: look.text,
-        backgroundColor: look.titleBg,
-        borderColor: `color-mix(in srgb, ${look.titleText} 35%, ${look.titleBg})`,
-        borderLeftColor: look.titleText,
-      }}
     >
       <p className='wrap-anywhere whitespace-pre-line'>{card.content}</p>
       <p
-        className={clsx(
-          'mt-auto flex justify-between gap-2 text-xs',
-          hasFailed && 'text-danger',
-        )}
-        style={{
-          color: hasFailed ? undefined : look.titleText,
-          lineHeight: `${CARD_FOOTER}px`,
-        }}
+        // Clear of the corner that curls up.
+        className='mt-auto flex justify-between gap-2 pr-3.5 text-xs text-[color-mix(in_srgb,var(--note-ink)_80%,var(--note-paper))]'
+        style={{ lineHeight: `${CARD_FOOTER}px` }}
       >
         <span className='truncate'>{look.from}</span>
-        <span className='max-w-1/2 shrink-0 truncate italic'>
-          {hasFailed ? 'Not saved' : showAuthor && card.createdBy}
-        </span>
+        {hasFailed ? (
+          <span className='flex shrink-0 items-center gap-1 font-semibold'>
+            <CircleAlert aria-hidden className='size-3.5' />
+            Not saved
+          </span>
+        ) : (
+          <span className='max-w-1/2 shrink-0 truncate italic'>
+            {showAuthor && card.createdBy}
+          </span>
+        )}
       </p>
-    </div>
+    </NotePaper>
   )
 }

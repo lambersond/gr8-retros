@@ -40,15 +40,19 @@ function mockDynamic() {
 jest.mock('next/dynamic', () => mockDynamic)
 jest.mock('./retro-canvas', () => ({}))
 
+const view = () => (
+  <BoardView hasPhonePanel={false} onClosePhonePanel={jest.fn()} />
+)
+
 describe('BoardView', () => {
   it('tells everyone of a switch, and keeps a note that fails to save', async () => {
     mockIsCanvas = true
     const fetchMock = mockManyFetch([{ status: 500 }, { responseData: [] }])
-    const { user, rerender } = useUser(<BoardView />)
+    const { user, rerender } = useUser(view())
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
 
     mockIsCanvas = false
-    await act(async () => rerender(<BoardView />))
+    await act(async () => rerender(view()))
 
     expect(screen.getByRole('status')).toHaveTextContent(/on the columns/)
     expect(screen.getByRole('alert')).toHaveTextContent(/saved yet/)

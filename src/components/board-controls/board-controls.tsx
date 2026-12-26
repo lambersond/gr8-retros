@@ -1,10 +1,16 @@
 'use client'
 
+import { useState } from 'react'
 import clsx from 'clsx'
 import { ChevronDown, StickyNote, Vote, Waypoints } from 'lucide-react'
 import { Popover } from '../common'
 import { BoardControlItem } from './board-control-item'
-import { SwitchViewButton, canSwitchView } from './canvas'
+import {
+  SwitchViewButton,
+  TurnIntoColumnsButton,
+  TurnIntoColumnsDialog,
+  canSwitchView,
+} from './canvas'
 import { FacilitateSessionButton } from './facilitate'
 import { StartGuidedRetroButton, isGuidedRetroAvailable } from './guided'
 import {
@@ -75,6 +81,9 @@ export function BoardControls() {
   const toggleFacilitatorMode = useBoardControlsActions(
     a => a.toggleFacilitatorMode,
   )
+  const [isMakingColumns, setIsMakingColumns] = useState(false)
+  // It is done, or someone else has switched everyone.
+  if (isMakingColumns && !isCanvas) setIsMakingColumns(false)
   const canFacilitate = user.hasFacilitator
   const isVotingOpen = votingState === VotingState.OPEN
   const isVotingIdle = votingState === VotingState.IDLE
@@ -246,6 +255,11 @@ export function BoardControls() {
                   <SwitchViewButton />
                 </BoardControlItem>
               )}
+              {isCanvas && canFacilitate && (
+                <TurnIntoColumnsButton
+                  onClick={() => setIsMakingColumns(true)}
+                />
+              )}
             </div>
           }
         >
@@ -262,6 +276,9 @@ export function BoardControls() {
         {isVotingOpen && <VotingProgressBar />}
       </div>
       {showVotesRemaining && isVotingOpen && <IAmDoneButton />}
+      {isMakingColumns && (
+        <TurnIntoColumnsDialog onClose={() => setIsMakingColumns(false)} />
+      )}
     </div>
   )
 }

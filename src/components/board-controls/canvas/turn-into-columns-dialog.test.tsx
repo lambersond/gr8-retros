@@ -1,6 +1,5 @@
 import { mockManyFetch, screen, useUser, within } from '@test-utils'
 import { TurnIntoColumnsDialog } from './turn-into-columns-dialog'
-import type { CanvasBoard } from '@/utils/canvas/types'
 
 jest.mock('@/hooks/use-board-id', () => ({ useBoardId: () => 'board 1' }))
 jest.mock('@/providers/retro-board/board-settings', () => ({
@@ -16,26 +15,22 @@ jest.mock('@/providers/retro-board/columns', () => ({
 }))
 jest.mock('@/utils/telemetry')
 
-const at = { x: 0, y: 0 }
-const note = (id: string, cardGroupId?: string) => ({
+const mockNote = (id: string, cardGroupId?: string) => ({
   id,
   cardGroupId,
-  content: id,
   createdAt: new Date(2026, 0, 1),
-  createdBy: 'Ann',
   column: 'NOTES',
-  at,
 })
-const board: CanvasBoard = {
-  cards: [note('a', 'g'), note('b', 'g'), note('c')],
-  groups: [{ id: 'g', label: 'Meetings', at }],
-}
+jest.mock('@/providers/retro-board/cards', () => ({
+  useBoardCards: () => ({
+    cards: { a: mockNote('a', 'g'), b: mockNote('b', 'g'), c: mockNote('c') },
+    groups: { g: { id: 'g', label: 'Meetings', cardIds: ['a', 'b'] } },
+  }),
+}))
 
 const setUp = () => {
   const onClose = jest.fn()
-  const view = useUser(
-    <TurnIntoColumnsDialog board={board} onClose={onClose} />,
-  )
+  const view = useUser(<TurnIntoColumnsDialog onClose={onClose} />)
   return { ...view, onClose }
 }
 

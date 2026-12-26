@@ -27,7 +27,7 @@ export function toNodes(
     isTouch,
     savingIds,
   }: {
-    getLook: (column: string) => NoteLook
+    getLook: (column: string, color?: string) => NoteLook
     pickedIds: string[]
     showAuthor: boolean
     isLocked: boolean
@@ -62,7 +62,7 @@ export function toNodes(
   ): CardNode => {
     const { x, y, width, height } = layout[card.id]
     const isPicked = pickedIds.includes(card.id)
-    const look = getLook(card.column)
+    const look = getLook(card.column, card.color)
     return {
       id: card.id,
       type: 'card',

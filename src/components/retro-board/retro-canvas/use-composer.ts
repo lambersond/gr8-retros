@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { sumBy } from 'lodash'
+import { random, sumBy } from 'lodash'
 import { useAuth } from '@/hooks/use-auth'
 import { LANE_WIDTH } from '@/utils/canvas/constants'
 import { cardSize, slideDown, toPoint } from '@/utils/canvas/layout'
@@ -12,6 +12,7 @@ export function useComposer({
   getVisibleArea,
   show,
   addNotes,
+  hidesWriters,
 }: {
   /** Without the box. */
   layout: CanvasLayout
@@ -19,6 +20,7 @@ export function useComposer({
   /** Brings part of the canvas into view. */
   show: (rect: Rect) => void
   addNotes: (contents: string[], spots: Point[]) => void
+  hidesWriters: boolean
 }) {
   const { user } = useAuth()
   const [box, setBox] = useState<Rect>()
@@ -37,11 +39,14 @@ export function useComposer({
   const openAt = (at: Point) => showAt(at, undefined, box?.height)
 
   // Everyone starts typing at once. In different places, as far as there is
-  // room, so they aren't in each other's way.
+  // room, so they aren't in each other's way. Always in the same one, unless that
+  // would say who wrote what.
   const open = () => {
     const area = getVisibleArea()
-    const lane =
-      sumBy(user.id, char => char.codePointAt(0) ?? 0) % countLanes(area.width)
+    const lanes = countLanes(area.width)
+    const lane = hidesWriters
+      ? random(lanes - 1)
+      : sumBy(user.id, char => char.codePointAt(0) ?? 0) % lanes
     const start = { x: area.x + lane * LANE_WIDTH, y: area.y }
     openAt(findSpot('', Object.values(layout), area, start))
   }

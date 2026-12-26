@@ -4,6 +4,7 @@ import { useNewNotes } from './hooks/use-new-notes'
 import { RetroBoardColumns } from './retro-board-columns'
 import { UnsavedNotesMessage } from './unsaved-notes-message'
 import { useBoardSettings } from '@/providers/retro-board/board-settings'
+import type { RetroCanvasProps } from './retro-canvas/types'
 
 // In a file of its own, for the boards that need it.
 const loadCanvas = () => import('./retro-canvas')
@@ -13,7 +14,9 @@ const RetroCanvas = dynamic(
 )
 
 /** The same cards on a canvas or in columns, whichever everyone is on. */
-export function BoardView() {
+export function BoardView(
+  canvasProps: Readonly<Omit<RetroCanvasProps, 'newNotes'>>,
+) {
   const { isCanvas, settings } = useBoardSettings()
   const mayBecomeCanvas = settings.canvas.enabled
   // Here, as they can still be on their way when everyone switches.
@@ -39,7 +42,10 @@ export function BoardView() {
         {shown.news}
       </p>
       {isCanvas ? (
-        <RetroCanvas newNotes={newNotes} />
+        // The footer makes room for it: see SessionWrapper.
+        <div data-fills-screen className='flex min-h-0 flex-1 flex-col'>
+          <RetroCanvas {...canvasProps} newNotes={newNotes} />
+        </div>
       ) : (
         <>
           {newNotes.hasFailed && (

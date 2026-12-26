@@ -1,14 +1,17 @@
-import { useMemo } from 'react'
-import { toCanvasBoard } from './to-canvas-board'
-import { useMoves } from './use-moves'
+import { useCallback, useMemo } from 'react'
+import { useChanges } from './use-changes'
 import {
+  BoardCardsMessageType,
   useBoardCards,
+  useBoardCardsDispatch,
   useGroupActions,
   type GroupingOutcome,
 } from '@/providers/retro-board/cards'
 import { NOTES_COLUMN } from '@/utils/canvas/constants'
+import { toCanvasBoard } from '@/utils/canvas/to-canvas-board'
 import type { NewNotes } from '../hooks/types'
 import type { CanvasAction, MovedCard } from './types'
+import type { NoteColor, NoteColors, Places, Point } from '@/utils/canvas/types'
 
 // One after another, stopping at the first that doesn't go through.
 async function saveEach(
@@ -23,20 +26,45 @@ async function saveEach(
 /** The board as the canvas shows it, and saving what people do on it. */
 export function useCanvas(unsaved: NewNotes['unsaved']) {
   const boardCards = useBoardCards()
-  const { moved, move, hasFailed: hasMoveFailed } = useMoves()
+  const dispatch = useBoardCardsDispatch()
+  const places = useChanges<Point>(
+    'places',
+    useCallback(
+      (places: Places) =>
+        dispatch({ type: BoardCardsMessageType.MOVE_ITEMS, places }),
+      [dispatch],
+    ),
+  )
+  const colors = useChanges<NoteColor>(
+    'colors',
+    useCallback(
+      (colors: NoteColors) => {
+        for (const [cardId, color] of Object.entries(colors)) {
+          const patch = { color }
+          dispatch({ type: BoardCardsMessageType.UPDATE_CARD, cardId, patch })
+        }
+      },
+      [dispatch],
+    ),
+  )
   const { problem, groupCards, joinGroup, leaveGroup, mergeGroups } =
     useGroupActions()
 
   const board = useMemo(
-    () => toCanvasBoard(boardCards, moved, unsaved),
-    [boardCards, moved, unsaved],
+    () =>
+      toCanvasBoard(boardCards, {
+        moved: places.changed,
+        colored: colors.changed,
+        unsaved,
+      }),
+    [boardCards, places.changed, colors.changed, unsaved],
   )
 
   /** Never rejects. What went wrong, if anything, is in `problem`. */
   const save = async (action: CanvasAction) => {
     switch (action.type) {
       case 'move': {
-        return move(action.places)
+        return places.change(action.places)
       }
       case 'group': {
         const { places, targetCardId, at } = action
@@ -68,7 +96,10 @@ export function useCanvas(unsaved: NewNotes['unsaved']) {
 
   return {
     board,
-    problem: problem ?? (hasMoveFailed ? ('failed' as const) : undefined),
+    problem:
+      problem ??
+      (places.hasFailed || colors.hasFailed ? ('failed' as const) : undefined),
     save,
+    color: colors.change,
   }
 }
