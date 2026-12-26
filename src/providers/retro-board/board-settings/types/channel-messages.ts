@@ -1,7 +1,6 @@
 import type { BoardSettingsMessageType } from '../enums'
 import type { BoardRole, PaymentTier } from '@/enums'
 import type {
-  BoardInvite,
   BoardSettings,
   MessageStruct,
   MessageStructRequiredPayload,
@@ -16,10 +15,7 @@ export type BoardSettingsMessageData =
       BoardSettingsMessageType.UPDATE_BOARD_NAME,
       { name: string }
     >
-  | MessageStructRequiredPayload<
-      BoardSettingsMessageType.CREATE_INVITATION_LINK,
-      BoardInvite
-    >
+  | MessageStruct<BoardSettingsMessageType.CREATE_INVITATION_LINK>
   | MessageStruct<BoardSettingsMessageType.REVOKE_INVITATION_LINK>
   | MessageStructRequiredPayload<
       BoardSettingsMessageType.NEW_MEMBER_ADDED,

@@ -8,7 +8,7 @@ import type { BoardSettings } from '@/types'
 
 export function useBoardSettingsActions() {
   const { boardId, id } = useBoardSettings()
-  const { openSidebar, closeSidebar } = useBoardSettingsDispatcher()
+  const { dispatch, openSidebar, closeSidebar } = useBoardSettingsDispatcher()
   const { ensureBoardInCache } = useBoardMemberships()
   const { publish } = useChannel({ channelName: boardId })
 
@@ -95,14 +95,16 @@ export function useBoardSettingsActions() {
       throw new Error('Failed to create invitation link')
     }
 
-    const data = await response.json()
-    copyTextToClipboard(
-      `${globalThis.location.origin}/invite/${data.inviteCode}`,
-    )
+    const invite: NonNullable<BoardSettings['invite']> = await response.json()
+    copyTextToClipboard(`${globalThis.location.origin}/invite/${invite.token}`)
+    dispatch({
+      type: BoardSettingsMessageType.UPDATE_BOARD_SETTINGS,
+      payload: { invite },
+    })
+    // Not the link itself, as everyone on the board gets this.
     publish({
       data: {
         type: BoardSettingsMessageType.CREATE_INVITATION_LINK,
-        payload: data,
       },
     })
   }

@@ -56,6 +56,25 @@ describe('server/board/board-service', () => {
     })
   })
 
+  it.each([
+    ['a facilitator', [{ role: 'FACILITATOR', user: { id: 'me' } }], true],
+    ['a member', [{ role: 'MEMBER', user: { id: 'me' } }], false],
+    ['a guest', [], false],
+  ])('sends the invite link to %s: only who may copy it', async (...given) => {
+    const [, mine, isSent] = given
+    const invite = { token: 'secret' }
+    const owner = { role: 'OWNER', user: { id: 'owner' } }
+    prismaMock.retroSession.findUnique.mockResolvedValue({
+      id: 'board-1',
+      settings: { id: 's', invite, members: [owner, ...mine] },
+      cards: [],
+    } as never)
+
+    const opened = await getOpenBoardAgain('board-1')
+
+    expect(opened?.board?.settings?.invite).toEqual(isSent ? invite : undefined)
+  })
+
   describe('getBoardForNotes', () => {
     const paid = ownedBy(PaymentTier.SUPPORTER)
     const free = ownedBy(PaymentTier.FREE)

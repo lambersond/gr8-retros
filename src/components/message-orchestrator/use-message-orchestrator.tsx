@@ -1,8 +1,12 @@
 import { useChannel } from 'ably/react'
 import { useBoardReload } from './use-board-reload'
 import { useCheckOnArrival } from './use-check-on-arrival'
+import { useInviteReload } from './use-invite-reload'
 import { useBoardAccessRequestsMessageHandlers } from '@/providers/retro-board/board-access-requests'
-import { useBoardSettingsMessageHandlers } from '@/providers/retro-board/board-settings'
+import {
+  BoardSettingsMessageType,
+  useBoardSettingsMessageHandlers,
+} from '@/providers/retro-board/board-settings'
 import { useBoardCardsMessageHandlers } from '@/providers/retro-board/cards'
 import { useBoardColumnsMessageHandlers } from '@/providers/retro-board/columns'
 import type { WSMessage } from '@/types'
@@ -14,6 +18,7 @@ export function useMessageOrchestrator(channelId: string, hasWaited: boolean) {
   const accessRequestsMessageHandlers = useBoardAccessRequestsMessageHandlers()
 
   const { reload, noteMessage } = useBoardReload(channelId)
+  const reloadForInvite = useInviteReload(reload)
 
   const handlers = {
     ...settingsMessageHandlers,
@@ -22,6 +27,7 @@ export function useMessageOrchestrator(channelId: string, hasWaited: boolean) {
     ...accessRequestsMessageHandlers,
     // Everyone switches to the canvas or to the columns: see `canvas-service`.
     BOARD_CHANGED: reload,
+    [BoardSettingsMessageType.CREATE_INVITATION_LINK]: reloadForInvite,
   }
 
   const onMessage = (msg: unknown) => {

@@ -1,3 +1,7 @@
+// Every change here needs its own migration (`prisma migrate dev`): nothing else
+// brings it to the database when the app is deployed. One that was pushed has
+// already run there, as previews use the same database: add another, never edit it.
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -5,7 +9,7 @@ generator client {
 datasource db {
   provider  = "postgresql"
   // Pooled connection for the app; the direct connection is used by the
-  // Prisma CLI (migrate deploy, db push), which can't run through the pooler.
+  // Prisma CLI (migrate deploy), which can't run through the pooler.
   url       = env("DB_DATABASE_URL_POOLED")
   directUrl = env("DB_POSTGRES_URL")
 }

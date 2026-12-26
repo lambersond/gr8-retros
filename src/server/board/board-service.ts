@@ -6,6 +6,7 @@ import { getSessionUserIdOrCookie } from '@/lib/auth-handlers'
 import { hasMinimumRole } from '@/lib/roles'
 import { canOpenBoard } from '@/server/board-access/utils'
 import { boardAccessRequestService } from '@/server/board-access-request'
+import { getInviteFor } from '@/server/board-invite/utils'
 import { withoutWriter } from '@/server/card/anonymous'
 import { userService } from '@/server/user'
 import { includesCanvas } from '@/utils/canvas/plan'
@@ -77,13 +78,16 @@ async function openBoard(board: OpenedBoard) {
   const access = await findRefusal(board, userId)
   if (access) return { authorized: false, board: undefined, access }
 
-  if (board.settings) (board.settings as any).boardTier = boardTier
-
   return {
     authorized: !!board,
     boardTier: boardTier,
     board: {
       ...board,
+      settings: board.settings && {
+        ...board.settings,
+        boardTier,
+        invite: getInviteFor(board.settings, userId),
+      },
       cards: board.cards.map(card => withoutWriter(card, userId)),
     },
   }

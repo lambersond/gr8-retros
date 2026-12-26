@@ -30,12 +30,6 @@ export function useBoardSettingsMessageHandlers() {
           payload: data.payload,
         })
       },
-      [BoardSettingsMessageType.CREATE_INVITATION_LINK]: data => {
-        dispatch({
-          type: BoardSettingsMessageType.CREATE_INVITATION_LINK,
-          payload: data.payload,
-        })
-      },
       [BoardSettingsMessageType.REVOKE_INVITATION_LINK]: () => {
         dispatch({
           type: BoardSettingsMessageType.REVOKE_INVITATION_LINK,
