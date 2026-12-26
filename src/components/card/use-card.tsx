@@ -61,15 +61,10 @@ export function useCard({
       openModal('UpsertContentModal', {
         defaultContent: content,
         onSubmit: async newContent => {
-          const editedCard = await saveJson('/api/card/edit', 'PUT', {
+          // Everyone hears of it from the server.
+          await saveJson('/api/card/edit', 'PUT', {
             cardId,
             content: newContent,
-          })
-          publish({
-            data: {
-              type: BoardCardsMessageType.UPDATE_CARD,
-              payload: { cardId, patch: { content: editedCard.content } },
-            },
           })
         },
         title: 'Edit Card',
@@ -91,15 +86,6 @@ export function useCard({
           },
           credentials: 'include',
           body: JSON.stringify({ cardId }),
-        }).then(res => {
-          if (res.ok) {
-            publish({
-              data: {
-                type: BoardCardsMessageType.DELETE_CARD,
-                payload: { cardId },
-              },
-            })
-          }
         })
       },
     })

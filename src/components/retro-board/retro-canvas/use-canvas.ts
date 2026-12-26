@@ -1,13 +1,13 @@
 import { useMemo } from 'react'
 import { toCanvasBoard } from './to-canvas-board'
 import { useMoves } from './use-moves'
-import { useNewNotes } from './use-new-notes'
 import {
   useBoardCards,
   useGroupActions,
   type GroupingOutcome,
 } from '@/providers/retro-board/cards'
 import { NOTES_COLUMN } from '@/utils/canvas/constants'
+import type { NewNotes } from '../hooks/types'
 import type { CanvasAction, MovedCard } from './types'
 
 // One after another, stopping at the first that doesn't go through.
@@ -21,9 +21,8 @@ async function saveEach(
 }
 
 /** The board as the canvas shows it, and saving what people do on it. */
-export function useCanvas() {
+export function useCanvas(unsaved: NewNotes['unsaved']) {
   const boardCards = useBoardCards()
-  const { unsaved, addNotes, retry } = useNewNotes()
   const { moved, move, hasFailed: hasMoveFailed } = useMoves()
   const { problem, groupCards, joinGroup, leaveGroup, mergeGroups } =
     useGroupActions()
@@ -41,10 +40,12 @@ export function useCanvas() {
       }
       case 'group': {
         const { places, targetCardId, at } = action
-        const group = { places, targetCardId, at }
-        return saveEach(action.cards, card =>
-          groupCards({ ...card, ...group, column: NOTES_COLUMN, position: 0 }),
-        )
+        // Where the group is among the columns.
+        const target = boardCards.cards[targetCardId]
+        const column = target?.column ?? NOTES_COLUMN
+        const position = target?.position ?? 0
+        const group = { places, targetCardId, at, column, position }
+        return saveEach(action.cards, card => groupCards({ ...card, ...group }))
       }
       case 'join': {
         const { places, groupId: cardGroupId } = action
@@ -69,8 +70,5 @@ export function useCanvas() {
     board,
     problem: problem ?? (hasMoveFailed ? ('failed' as const) : undefined),
     save,
-    addNotes,
-    hasFailedNotes: board.cards.some(card => card.unsaved === 'failed'),
-    retryNotes: retry,
   }
 }

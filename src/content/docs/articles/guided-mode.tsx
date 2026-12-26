@@ -48,9 +48,7 @@ export default function GuidedMode() {
         total. There is nothing to turn on: on a free board where you are a{' '}
         <BoardRoleBadge variant='simple' role={BoardRole.FACILITATOR} /> or
         above, choose <strong>Start Guided Retro</strong> in the Board Controls
-        panel. The quickest way in is <strong>New Board</strong> on your profile
-        page: pick <strong>Guided retro</strong> and the board opens on the
-        Reflect phase.
+        panel.
       </p>
       <ul>
         <li>
@@ -68,8 +66,8 @@ export default function GuidedMode() {
         </li>
       </ul>
       <p>
-        How many you have left shows under <strong>Start Guided Retro</strong>,
-        when you create a board, and on your profile page.
+        How many you have left shows under <strong>Start Guided Retro</strong>{' '}
+        and on your profile page.
       </p>
 
       <h2>Turning Guided Mode Off</h2>

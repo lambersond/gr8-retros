@@ -3,7 +3,8 @@
 
 import prisma from '@/clients/prisma'
 import { BoardRole } from '@/enums'
-import { buildDefaultColumnData } from '@/utils/column-utils'
+import { NOTES_COLUMN } from '@/utils/canvas/constants'
+import { buildDefaultColumnData, buildNotesColumn } from '@/utils/column-utils'
 
 export async function updateSettingById(
   settingId: string,
@@ -168,6 +169,7 @@ export async function transferBoardOwnership(
       },
       select: {
         retroSessionId: true,
+        isCanvas: true,
         isFacilitatorModeEnabled: true,
         cardGroupingEnabled: true,
         aiCardGroupNamingEnabled: true,
@@ -185,7 +187,7 @@ export async function resetBoardSettings(settingsId: string, ownerId: string) {
 
   return prisma.$transaction(async tx => {
     // 1. Reset all settings to defaults
-    const { isCanvas } = await tx.boardSettings.update({
+    const { retroSessionId } = await tx.boardSettings.update({
       where: { id: settingsId },
       data: {
         isPrivate: false,
@@ -219,23 +221,31 @@ export async function resetBoardSettings(settingsId: string, ownerId: string) {
         isFacilitatorModeEnabled: false,
         isFacilitateSessionEnabled: true,
         isGuidedModeEnabled: true,
+        isCanvasEnabled: false,
+        canvasAnonymous: false,
+        isCanvas: false,
         isAiSummaryEnabled: false,
       },
     })
 
-    // 2. Replace columns with standard defaults. The notes of a canvas are all
-    // in its one column.
-    if (!isCanvas) {
-      await tx.boardColumn.deleteMany({
-        where: { boardSettingsId: settingsId },
-      })
-      await tx.boardColumn.createMany({
-        data: defaultColumns.map(col => ({
-          boardSettingsId: settingsId,
-          ...col,
-        })),
-      })
-    }
+    // 2. Replace columns with standard defaults, and one for the notes that were
+    // made on the canvas, if there are any.
+    const inNotes = { where: { retroSessionId, column: NOTES_COLUMN } }
+    const notes = await tx.card.count(inNotes)
+    const groups = await tx.cardGroup.count(inNotes)
+    const columnsToMake =
+      notes + groups > 0
+        ? [buildNotesColumn(), ...defaultColumns]
+        : defaultColumns
+    await tx.boardColumn.deleteMany({
+      where: { boardSettingsId: settingsId },
+    })
+    await tx.boardColumn.createMany({
+      data: columnsToMake.map(col => ({
+        boardSettingsId: settingsId,
+        ...col,
+      })),
+    })
 
     // 3. Delete invite links
     await tx.boardInvite.deleteMany({ where: { boardSettingsId: settingsId } })

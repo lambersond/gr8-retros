@@ -10,8 +10,6 @@ import type { NewBoardButtonProps } from './types'
 export function NewBoardButton({
   boardLimit,
   ownedCount,
-  guidedRetrosLeft,
-  includesCanvas,
 }: Readonly<NewBoardButtonProps>) {
   const { openModal } = useModals()
   const router = useRouter()
@@ -20,8 +18,6 @@ export function NewBoardButton({
 
   const handleClick = () => {
     openModal('CreateBoardModal', {
-      guidedRetrosLeft,
-      includesCanvas,
       onSubmit: async ({ boardId }: { boardId: string }) => {
         await ensureBoardInCache(boardId)
         // Lists the board for someone who closed the form and stays here.

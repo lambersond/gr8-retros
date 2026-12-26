@@ -10,6 +10,5 @@ export interface ConfirmModalProps extends ModalProps {
   title?: string
   confirmButtonText?: string
   cancelButtonText?: string
-  hideCancelButton?: boolean
   color?: 'primary' | 'danger'
 }

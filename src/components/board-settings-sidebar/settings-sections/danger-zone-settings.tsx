@@ -61,6 +61,7 @@ export function DangerZoneSettings() {
           <p>This will reset your board to its default state:</p>
           <ul className='list-disc pl-5 text-sm'>
             <li>Columns reset to standard theme</li>
+            <li>Board Canvas turned off, with its notes in a column</li>
             <li>All permissions reset to defaults</li>
             <li>Join links cleared</li>
             <li>All members demoted to Member role</li>

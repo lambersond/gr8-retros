@@ -93,6 +93,12 @@ interface FacilitatorModeSetting extends Setting {
   }
 }
 
+interface CanvasSetting extends Setting {
+  subsettings: {
+    anonymous: ToggleSubsetting
+  }
+}
+
 interface DragAndDropSetting extends Setting {
   subsettings: {
     grouping: ToggleSubsetting
@@ -112,6 +118,7 @@ export type BoardSettingsWithPermissions = {
   dragAndDrop: DragAndDropSetting
   facilitatorMode: FacilitatorModeSetting
   guidedMode: Setting
+  canvas: CanvasSetting
   aiSummary: Setting
 }
 
@@ -128,6 +135,7 @@ export type BoardSettingsWithPermissionsNoIcons = Omit<
   | 'dragAndDrop'
   | 'facilitatorMode'
   | 'guidedMode'
+  | 'canvas'
   | 'aiSummary'
 > & {
   private: Omit<PrivateSetting, 'icon'>
@@ -141,5 +149,6 @@ export type BoardSettingsWithPermissionsNoIcons = Omit<
   dragAndDrop: Omit<DragAndDropSetting, 'icon'>
   facilitatorMode: Omit<FacilitatorModeSetting, 'icon'>
   guidedMode: Omit<Setting, 'icon'>
+  canvas: Omit<CanvasSetting, 'icon'>
   aiSummary: Omit<Setting, 'icon'>
 }

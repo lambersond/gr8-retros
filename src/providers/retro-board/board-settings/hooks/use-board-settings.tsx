@@ -1,5 +1,5 @@
 import { useBoardSettingsState } from '../provider'
-import { isPaidTier } from '@/utils/payment-tier'
+import { includesCanvas } from '@/utils/canvas/plan'
 
 export function useBoardSettings() {
   const ctx = useBoardSettingsState()
@@ -14,7 +14,7 @@ export function useBoardSettings() {
     boardTier,
     isCanvas,
     /** Its owner has no plan (any more): it can be seen, but not changed. */
-    isCanvasLocked: isCanvas && !isPaidTier(boardTier),
+    isCanvasLocked: isCanvas && !includesCanvas(boardTier),
     isAiSummaryEnabled: ctx.settings.isAiSummaryEnabled,
     settings: ctx.boardSettingsWithPermissions,
     invite: ctx.settings.invite,

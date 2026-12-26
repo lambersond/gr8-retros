@@ -19,7 +19,7 @@ import type { UpdateBoardColumn } from '@/server/board-columns/types'
 export function BoardCustomizationSettings() {
   const { openModal } = useModals()
   const { columns } = useBoardColumns()
-  const { id, boardId, boardTier, isCanvas } = useBoardSettings()
+  const { id, boardId, boardTier } = useBoardSettings()
   const { publish } = useChannel(boardId)
   const {
     user: { hasFacilitator },
@@ -55,8 +55,7 @@ export function BoardCustomizationSettings() {
     })
   }
 
-  // A canvas makes its own columns.
-  if (!hasFacilitator || isCanvas) return
+  if (!hasFacilitator) return
 
   if (boardTier === PaymentTier.FREE) {
     return (

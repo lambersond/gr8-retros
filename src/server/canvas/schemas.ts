@@ -11,6 +11,7 @@ const point = { x: z.number(), y: z.number() }
 const note = {
   id: z.uuid(),
   content: z.string().trim().min(1).max(MAX_NOTE_LENGTH),
+  isAnonymous: z.boolean().optional(),
 }
 
 export const notesSchema = z
@@ -32,3 +33,5 @@ export const placesSchema = z
     z.object(point).transform(at => toPoint(at)),
   )
   .refine(places => Object.keys(places).length <= MAX_PLACES_PER_SAVE)
+
+export const viewSchema = z.object({ isCanvas: z.boolean() })

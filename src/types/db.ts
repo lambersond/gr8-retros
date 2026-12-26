@@ -71,11 +71,11 @@ interface MovedCardParams {
 export interface GroupCardsParams extends MovedCardParams {
   /** The card it was dropped on. */
   targetCardId: string
-  /** Where the group goes, and what it is called, if this starts one. */
+  /** Where the group goes in the columns, and its name, if this starts one. */
   column: string
   position: number
   label?: string
-  /** The same on a canvas, where it isn't up to the column. */
+  /** Where it goes on a canvas. */
   at?: Point
 }
 

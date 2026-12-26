@@ -8,6 +8,7 @@ const card = (id: string, extra: Partial<CanvasCard> = {}): CanvasCard => ({
   id,
   content: 'Standups run long',
   createdAt: new Date(2026, 0, 1, 0, 0, age++),
+  column: 'NOTES',
   createdBy: 'Ann',
   at: { x: 0, y: 0 },
   ...extra,

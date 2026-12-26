@@ -8,10 +8,8 @@ describe('server/canvas/schemas', () => {
     expect(notesSchema.parse([note])).toEqual([
       { id: ID, content: 'Slow builds', x: 2, y: -10_000 },
     ])
-    // From a phone.
-    expect(notesSchema.parse([{ id: ID, content: 'x' }])).toEqual([
-      { id: ID, content: 'x' },
-    ])
+    const fromPhone = { id: ID, content: 'x', isAnonymous: true }
+    expect(notesSchema.parse([fromPhone])).toEqual([fromPhone])
     expect(placesSchema.parse({ a: { x: 0.4, y: 1e9 } })).toEqual({
       a: { x: 0, y: 10_000 },
     })

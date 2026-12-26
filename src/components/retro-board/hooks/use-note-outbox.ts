@@ -1,5 +1,5 @@
 import { useCallback, useEffect } from 'react'
-import { noop } from 'lodash'
+import { noop, pick } from 'lodash'
 import { useOutbox } from './use-outbox'
 import { useBoardId } from '@/hooks/use-board-id'
 import { ABLY_RECONNECTED_EVENT, askBeforeLeaving } from '@/providers/ably'
@@ -29,7 +29,9 @@ export function useNoteOutbox<T extends NewNote>(
         const cards: Card[] = await saveJson(
           canvasUrl(boardId, 'notes'),
           'POST',
-          batch.map(({ id, content, x, y }) => ({ id, content, x, y })),
+          batch.map(note =>
+            pick(note, 'id', 'content', 'x', 'y', 'isAnonymous'),
+          ),
           AbortSignal.timeout(TIMEOUT_MS),
         )
         onSaved(cards)
@@ -42,9 +44,7 @@ export function useNoteOutbox<T extends NewNote>(
   )
   const { items, add, retry } = useOutbox(send, MAX_NOTES_PER_SAVE)
 
-  // Once more on its own when the connection is back, and when the canvas turns
-  // into columns: these then go in with the notes that weren't in a group, or
-  // else in the last column.
+  // Once more on its own when the connection is back, and on leaving the board.
   const hasFailed = items.some(item => item.hasFailed)
   useEffect(() => {
     if (!hasFailed) return

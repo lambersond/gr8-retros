@@ -4,6 +4,7 @@
 import * as columns from '../board/[boardId]/columns/route'
 import * as guidedRetro from '../board/[boardId]/guided-retro/route'
 import * as boardName from '../board/[boardId]/name/route'
+import * as view from '../board/[boardId]/view/route'
 import * as board from '../board/route'
 import * as accessRequest from '../board-settings/[settingsId]/access-request/route'
 import * as claim from '../board-settings/[settingsId]/claim/route'
@@ -53,7 +54,8 @@ const ROUTES: [string, Route][] = [
   ['transfer a board', transfer.POST],
   ['rename a board', boardName.PUT],
   ['create an owned board', board.POST],
-  ['turn a canvas into columns', columns.POST],
+  ['turn groups into columns', columns.POST],
+  ['switch the view', view.PUT],
   ['see what a guided retro takes', guidedRetro.GET],
   ['start a guided retro', guidedRetro.POST],
   ['accept an invite', acceptInvite.GET],

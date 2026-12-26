@@ -5,13 +5,11 @@ import { LinkSpinner } from '@/components/link-spinner'
 import { SectionCard } from '@/components/section-card'
 import { MAX_BOARDS_PER_SUBSCRIPTION } from '@/constants'
 import { PaymentTier } from '@/enums'
-import { isPaidTier } from '@/utils/payment-tier'
 import type { MyBoardsProps } from './types'
 
 export async function MyBoards({
   myBoards,
   userInfo,
-  guidedRetrosLeft,
   myPendingRequests,
 }: Readonly<MyBoardsProps>) {
   const boardsData = await myBoards
@@ -27,12 +25,7 @@ export async function MyBoards({
       label={
         <div className='flex items-center justify-between'>
           My Boards ({ownedCount}/{boardLimit})
-          <NewBoardButton
-            boardLimit={boardLimit}
-            ownedCount={ownedCount}
-            guidedRetrosLeft={await guidedRetrosLeft}
-            includesCanvas={isPaidTier(userInfoData?.paymentTier)}
-          />
+          <NewBoardButton boardLimit={boardLimit} ownedCount={ownedCount} />
         </div>
       }
     >

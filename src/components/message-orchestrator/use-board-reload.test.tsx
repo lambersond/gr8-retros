@@ -59,6 +59,25 @@ describe('message-orchestrator/use-board-reload', () => {
     expect(mockShowCards.mock.lastCall[0].board.name).toBe('Latest')
   })
 
+  it('goes on until nothing is missing when changes keep coming in', async () => {
+    jest.useFakeTimers()
+    const { result } = renderHook(() => useBoardReload('board-1'))
+    for (const name of ['1', '2', '3', '4', 'Nearly there']) {
+      getBoard.mockImplementationOnce(async () => {
+        result.current.noteMessage()
+        return saved(name)
+      })
+    }
+    getBoard.mockResolvedValueOnce(saved('Latest'))
+
+    await reconnect()
+    await act(() => jest.runAllTimersAsync())
+    jest.useRealTimers()
+
+    const shown = mockShowCards.mock.calls.map(([{ board }]) => board.name)
+    expect(shown).toEqual(['Nearly there', 'Latest'])
+  })
+
   it('tries again when it fails', async () => {
     jest.useFakeTimers()
     renderHook(() => useBoardReload('board-1'))

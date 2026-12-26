@@ -13,16 +13,16 @@ import type { NotesBoard } from './types'
 /** A page to add notes to a canvas from a phone, while it is on a big screen. */
 export function PhoneNotes(props: Readonly<{ board: NotesBoard }>) {
   const { board, check } = useNotesBoard(props.board)
-  const { id, name, isCanvas, isLocked } = board
+  const { id, name, isCanvas, isAnonymous, isLocked } = board
   const [draft, setDraft] = useState('')
-  const { notes, hasFailed, send, retry } = useMyNotes()
+  const { notes, hasFailed, send, retry } = useMyNotes(isAnonymous)
 
   // The canvas may have been locked, or the board closed to this person.
   useEffect(() => {
     if (hasFailed) void check()
   }, [hasFailed, check])
 
-  // What someone is typing when the canvas turns into columns can still be sent.
+  // What someone is typing when everyone goes to the columns can still be sent.
   const isOpen = isCanvas ? !isLocked : draft !== ''
 
   return (
@@ -31,13 +31,17 @@ export function PhoneNotes(props: Readonly<{ board: NotesBoard }>) {
         <h1 className='text-2xl font-bold wrap-anywhere'>{name}</h1>
         {!isCanvas && (
           <p role='status'>
-            This board has columns. Open it to add cards and take part.
+            Everyone is on the columns right now. Open the board to add cards
+            and take part.
           </p>
         )}
         {isLocked && (
           <p role='status'>
             This canvas is locked, so no notes can be added right now.
           </p>
+        )}
+        {isOpen && isAnonymous && (
+          <p>Your notes don&apos;t say who wrote them.</p>
         )}
         {isOpen && (
           <NoteForm

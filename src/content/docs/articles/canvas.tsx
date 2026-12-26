@@ -4,25 +4,68 @@ import { BoardRole, PaymentTier } from '@/enums'
 export default function Canvas() {
   return (
     <>
-      <h1 className='pt-8'>Canvas</h1>
+      <h1 className='pt-8'>Board Canvas</h1>
       <p>
-        A canvas is a board without columns. Everyone puts notes wherever they
-        like, you group what belongs together, and then you turn the groups into
-        columns. From there it is a standard board, with everything that comes
-        with one.
+        The canvas is another way to see your board, without columns. Everyone
+        puts notes wherever they like and groups what belongs together. You can
+        go back and forth between the canvas and the columns: both show the same
+        cards.
       </p>
       <p className='text-sm text-text-secondary italic'>
-        Note: Making a canvas needs the{' '}
+        Note: The canvas is there when the board owner is on the{' '}
         <PaymentTierBadge tier={PaymentTier.SUPPORTER} /> plan or above.
         Everyone else on the board can take part without a subscription.
       </p>
 
-      <h2>Starting One</h2>
+      <h2>Turning It On</h2>
       <p>
-        Choose <strong>New Board</strong> on your profile page and pick{' '}
-        <strong>Canvas</strong>. An existing board can&rsquo;t be changed into
-        one.
+        A <BoardRoleBadge variant='simple' role={BoardRole.ADMIN} /> or the
+        owner turns on <strong>Board Canvas</strong> in the board settings. It
+        has two settings of its own:
       </p>
+      <ul>
+        <li>
+          <strong>Anonymous Ideas:</strong> new notes on the canvas say{' '}
+          <strong>Anonymous</strong> instead of who wrote them, in the columns
+          too. They stay that way when you turn this off again, and notes from
+          before keep their names. You can still edit and delete your own.
+        </li>
+        <li>
+          <strong>Show Card Author:</strong> whether cards have a name on them.
+          This is the same setting as under Advanced Settings, so it counts for
+          the canvas and the columns.
+        </li>
+      </ul>
+
+      <h2>Switching Between the Canvas and the Columns</h2>
+      <p>
+        A <BoardRoleBadge variant='simple' role={BoardRole.FACILITATOR} /> and
+        above can open the board controls at the top and choose{' '}
+        <strong>Open Board Canvas</strong>, or <strong>Back to Columns</strong>{' '}
+        when the canvas is on. Everyone&rsquo;s screen switches at the same
+        time.
+      </p>
+      <ul>
+        <li>
+          The first time, your cards are laid out column by column, in the
+          colors of their columns. From then on they stay where you put them.
+        </li>
+        <li>
+          In the columns, notes you added on the canvas are in the first one,
+          called <strong>Notes</strong>. It is made when there is a note for it.
+          Groups show up as groups. Once you have turned groups into columns,
+          those come before it.
+        </li>
+        <li>
+          Voting, guided retros, comments, upvotes and action items are in the
+          columns. You can&rsquo;t open the canvas during a vote, until its
+          results are reset, and during a guided retro or a facilitated session.
+        </li>
+        <li>
+          Turning <strong>Board Canvas</strong> off takes everyone back to the
+          columns. No notes are lost.
+        </li>
+      </ul>
 
       <h2>Adding Notes</h2>
       <ul>
@@ -65,8 +108,8 @@ export default function Canvas() {
           takes you to the same page.
         </li>
         <li>
-          Once the canvas has columns, the page leads to the board instead. You
-          can still send what you were typing.
+          While everyone is on the columns, the page leads to the board instead.
+          You can still send what you were typing.
         </li>
       </ul>
 
@@ -84,8 +127,8 @@ export default function Canvas() {
           whole group, tap one of its notes and drag the group by its name.
         </li>
         <li>
-          Click a group&rsquo;s name to change it. The name is what its column
-          will be called.
+          Click a group&rsquo;s name to change it. It is also what its column is
+          called if you turn the groups into columns.
         </li>
         <li>
           Click one of your own notes to edit it. You can also delete it there,
@@ -93,30 +136,28 @@ export default function Canvas() {
         </li>
       </ul>
 
-      <h2>Turning It Into Columns</h2>
+      <h2>Turning Groups Into Columns</h2>
       <p>
-        A <BoardRoleBadge variant='simple' role={BoardRole.FACILITATOR} /> and
-        above can choose <strong>Turn into columns</strong>. It first shows the
-        columns you will get. Every group becomes a column with the
-        group&rsquo;s name, from left to right as they are on the canvas. Notes
-        that aren&rsquo;t in a group go in a column called{' '}
-        <strong>Everything else</strong>. What someone is still typing at that
-        moment goes there too, or in the last column if every note was in a
-        group.
+        Once there is a group on the canvas, a{' '}
+        <BoardRoleBadge variant='simple' role={BoardRole.FACILITATOR} /> and
+        above can choose <strong>Turn groups into columns</strong>. It first
+        shows the columns you will get. Every group becomes a column with the
+        group&rsquo;s name, from left to right as they are on the canvas.
+        Columns you already had stay if they still have notes that aren&rsquo;t
+        in a group.
       </p>
       <p>
-        Everyone&rsquo;s screen switches at the same time. After that you can
-        vote, comment, add action items, run a guided retro and customize the
-        columns. A board can&rsquo;t go back to being a canvas.
+        Everyone then switches to the columns. You can go back to the canvas
+        later, but the groups are columns from then on.
       </p>
 
       <h2>If the Plan Ends</h2>
       <p>
-        When the owner&rsquo;s plan ends, their canvases are locked. Everyone
-        can still look at the notes, and a{' '}
+        When the owner&rsquo;s plan ends, a canvas that is on is locked.
+        Everyone can still look at the notes, but nothing can be added or moved
+        until the owner has a plan again. A{' '}
         <BoardRoleBadge variant='simple' role={BoardRole.FACILITATOR} /> can
-        still turn them into columns, but nothing can be added or moved until
-        the owner has a plan again.
+        still take everyone back to the columns, where all the notes are.
       </p>
     </>
   )

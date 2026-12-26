@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { omit } from 'lodash'
 import { useRouter } from 'next/navigation'
 import { BoardSettingsMessageType } from '../enums'
 import { useBoardSettingsDispatch } from '../provider'
@@ -18,7 +19,9 @@ export function useBoardSettingsMessageHandlers() {
       [BoardSettingsMessageType.UPDATE_BOARD_SETTINGS]: data => {
         dispatch({
           type: BoardSettingsMessageType.UPDATE_BOARD_SETTINGS,
-          payload: data.payload,
+          // This may have been sent just before everyone switched to the canvas
+          // or back, so what it says of that is left out: see `useBoardReload`.
+          payload: omit(data.payload, 'isCanvas'),
         })
       },
       [BoardSettingsMessageType.UPDATE_BOARD_NAME]: data => {

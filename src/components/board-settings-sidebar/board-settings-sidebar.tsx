@@ -9,6 +9,7 @@ import {
   BoardCustomizationSettings,
   BoardMembers,
   BoardNameSettings,
+  CanvasSettings,
   CardAuthoringSettings,
   ClaimBoard,
   CommentsSettings,
@@ -53,8 +54,8 @@ export function BoardSettingsSidebar() {
         <ClaimBoard />
         {isCanvas && (
           <p className='pb-4 text-sm text-text-secondary'>
-            Voting, guided retros, comments, upvotes and action items work once
-            this canvas has been turned into columns.
+            Everyone is on the canvas. Voting, guided retros, comments, upvotes
+            and action items are there again in the columns.
           </p>
         )}
         <section className='flex flex-col gap-4 pb-4'>
@@ -63,6 +64,7 @@ export function BoardSettingsSidebar() {
           <VotingSettings />
           <FacilitatorModeSettings />
           <GuidedModeSettings />
+          <CanvasSettings />
           <DragAndDropSettings />
           <AiSummarySettings />
           <AdvancedSettings />

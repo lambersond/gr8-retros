@@ -6,25 +6,31 @@ import { VotingState } from '@/enums'
 let mockCanRunTimer: boolean
 let mockVotingState: VotingState
 let mockIsCanvas: boolean
+let mockHasFacilitator: boolean
+let mockHasTimer: boolean
+let mockHasCanvas: boolean
 
 jest.mock('@/hooks/use-auth', () => ({
   useAuth: () => ({ user: { id: 'me' } }),
 }))
 jest.mock('@/providers/retro-board/board-settings', () => ({
+  isFacilitateSessionAvailable: () => false,
   useBoardPermissions: () => ({
-    user: { hasFacilitator: false },
+    user: { hasFacilitator: mockHasFacilitator },
     userPermissions: {
       'timer.restricted.canControl': mockCanRunTimer,
       'voting.restricted.canVote': true,
     },
   }),
   useBoardSettings: () => ({
+    boardTier: 'SUPPORTER',
     isCanvas: mockIsCanvas,
     settings: {
-      timer: { enabled: true },
+      timer: { enabled: mockHasTimer },
       music: { enabled: false },
       voting: { enabled: true },
       guidedMode: { enabled: false },
+      canvas: { enabled: mockHasCanvas },
     },
   }),
 }))
@@ -42,7 +48,10 @@ jest.mock('@/providers/retro-board/controls', () => ({
     }),
 }))
 jest.mock('./facilitate', () => ({}))
-jest.mock('./guided', () => ({}))
+jest.mock('./guided', () => ({ isGuidedRetroAvailable: () => false }))
+jest.mock('./canvas/switch-view-button', () => ({
+  SwitchViewButton: () => 'Switch view',
+}))
 jest.mock('./music', () => ({}))
 jest.mock('./timer', () => ({ TimerInputs: () => 'Timer inputs' }))
 jest.mock('./voting', () => ({ Voting: () => 'Voting' }))
@@ -57,6 +66,9 @@ describe('components/board-controls', () => {
     mockCanRunTimer = true
     mockVotingState = VotingState.IDLE
     mockIsCanvas = false
+    mockHasFacilitator = false
+    mockHasTimer = true
+    mockHasCanvas = false
   })
 
   it('opens from the keyboard, named with the time left', async () => {
@@ -97,5 +109,44 @@ describe('components/board-controls', () => {
     expect(
       screen.queryByRole('button', { name: 'Cast My Votes' }),
     ).not.toBeInTheDocument()
+  })
+
+  // Only what has votes is shown after a vote, so what is new would be missing.
+  it.each([
+    [VotingState.IDLE, 1],
+    [VotingState.OPEN, 0],
+    [VotingState.CLOSED, 0],
+  ])(
+    'with voting %s, leads a facilitator to the canvas: %d',
+    async (state, times) => {
+      mockHasCanvas = true
+      mockHasFacilitator = true
+      mockVotingState = state
+      render(<BoardControls />)
+
+      await userEvent.click(pill()!)
+
+      expect(screen.queryAllByText('Switch view')).toHaveLength(times)
+    },
+  )
+
+  it('does not let a member switch', async () => {
+    mockHasCanvas = true
+    render(<BoardControls />)
+
+    await userEvent.click(pill()!)
+
+    expect(screen.queryByText('Switch view')).not.toBeInTheDocument()
+  })
+
+  it('leads back from a canvas when there is nothing else to control', async () => {
+    mockIsCanvas = true
+    mockHasFacilitator = true
+    mockHasTimer = false
+    render(<BoardControls />)
+
+    await userEvent.click(pill()!)
+
+    expect(screen.getByText('Switch view')).toBeInTheDocument()
   })
 })

@@ -7,6 +7,7 @@ import { MAX_BOARDS_PER_SUBSCRIPTION } from '@/constants'
 import { BoardRole, PaymentTier } from '@/enums'
 import { publishMessageToChannel } from '@/lib/ably'
 import { SETTINGS_ROLE_MAP, userHasPermission } from '@/lib/roles'
+import { canvasService } from '@/server/canvas'
 
 const TIER_ORDER: Record<PaymentTier, number> = {
   [PaymentTier.FREE]: 0,
@@ -16,6 +17,7 @@ const TIER_ORDER: Record<PaymentTier, number> = {
 }
 
 const TIER_GATED_SETTINGS: Record<string, PaymentTier> = {
+  isCanvasEnabled: PaymentTier.SUPPORTER,
   cardGroupingEnabled: PaymentTier.SUPPORTER,
   aiCardGroupNamingEnabled: PaymentTier.BELIEVER,
   isAiSummaryEnabled: PaymentTier.BELIEVER,
@@ -45,6 +47,10 @@ export async function updateSettingById(
       userId,
       fullPatch,
     )
+    // There would be no way back to the columns for people who are on it.
+    if (fullPatch.isCanvasEnabled === false && newSettings.isCanvas) {
+      await canvasService.endCanvas(newSettings.retroSessionId)
+    }
     return newSettings
   } catch {
     return {
@@ -198,6 +204,10 @@ export async function resetBoardSettings(settingsId: string, userId: string) {
 
   try {
     const result = await repository.resetBoardSettings(settingsId, userId)
+    // Everyone may have been on the canvas, which is turned off now.
+    await publishMessageToChannel(result.settings.retroSessionId, {
+      data: { type: 'BOARD_CHANGED' },
+    })
     return {
       settings: {
         ...result.settings,
@@ -274,6 +284,9 @@ export async function transferBoardOwnership(
         },
       },
     })
+    if (settingsPatch.isCanvasEnabled === false && result.isCanvas) {
+      await canvasService.endCanvas(result.retroSessionId)
+    }
 
     return {
       success: true,

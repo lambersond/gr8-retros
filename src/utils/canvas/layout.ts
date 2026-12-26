@@ -51,9 +51,8 @@ export function toPlaces(value: unknown): Places {
 }
 
 // Oldest first. Dates of cards that arrived over Ably are text.
-export const byAge = <T extends Pick<CanvasCard, 'id' | 'createdAt'>>(
-  cards: T[],
-) => sortBy(cards, [card => new Date(card.createdAt).getTime(), 'id'])
+const byAge = <T extends Pick<CanvasCard, 'id' | 'createdAt'>>(cards: T[]) =>
+  sortBy(cards, [card => new Date(card.createdAt).getTime(), 'id'])
 
 // Compared to an average small letter. Too much only leaves a card some room.
 function charWidth(char: string) {
@@ -111,7 +110,7 @@ function settle(boxes: Box[], fixed: Rect[]) {
   return settled
 }
 
-const groupSize = (cards: Pick<CanvasCard, 'content'>[]): Size => ({
+export const groupSize = (cards: Pick<CanvasCard, 'content'>[]): Size => ({
   width: CARD_WIDTH + 2 * GROUP_PADDING,
   height:
     GROUP_HEADER +
@@ -124,7 +123,9 @@ const groupSize = (cards: Pick<CanvasCard, 'content'>[]): Size => ({
 export const frameAround = (card: Point) =>
   toPoint({ x: card.x - GROUP_PADDING, y: card.y })
 
-export const cardsInGroup = <T extends CanvasOutline['cards'][number]>(
+export const cardsInGroup = <
+  T extends Omit<CanvasOutline['cards'][number], 'column'>,
+>(
   cards: T[],
   groupId: string,
 ) => byAge(cards.filter(card => card.cardGroupId === groupId))

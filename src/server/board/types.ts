@@ -4,7 +4,6 @@ import type { BoardAccessSettings } from '@/server/board-access/types'
 export interface CreateBoardProps {
   boardName: string
   ownerId: string
-  isCanvas?: boolean
 }
 
 /** What decides who can open a board and what its plan is. */

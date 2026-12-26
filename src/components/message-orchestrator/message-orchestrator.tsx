@@ -4,7 +4,8 @@ import type { MessageOrchestratorProps } from './types'
 export function MessageOrchestrator({
   children,
   boardId,
+  hasWaited,
 }: Readonly<MessageOrchestratorProps>) {
-  useMessageOrchestrator(boardId)
+  useMessageOrchestrator(boardId, hasWaited)
   return children
 }

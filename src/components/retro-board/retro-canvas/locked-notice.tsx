@@ -18,7 +18,7 @@ export function LockedNotice() {
       <span>
         plan or above to add and move notes. Nothing is lost
         {user.hasFacilitator
-          ? ', and you can still turn it into columns.'
+          ? ', and you can go back to the columns from the board controls.'
           : '.'}
       </span>
     </div>

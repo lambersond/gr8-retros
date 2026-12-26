@@ -2,24 +2,27 @@ import { useState } from 'react'
 import { v7 as uuidv7 } from 'uuid'
 import { useNoteOutbox } from '../hooks/use-note-outbox'
 import type { MyNote } from './types'
-
-type Note = Omit<MyNote, 'status'>
+import type { NewNote } from '@/utils/canvas/types'
 
 /** The notes sent from this page since it was opened, the latest first. */
-export function useMyNotes() {
-  const { items, hasFailed, add, retry } = useNoteOutbox<Note>()
-  const [notes, setNotes] = useState<Note[]>([])
+export function useMyNotes(isAnonymous: boolean) {
+  const { items, hasFailed, add, retry } = useNoteOutbox()
+  const [notes, setNotes] = useState<NewNote[]>([])
 
   const send = (contents: string[]) => {
-    const added = contents.map(content => ({ id: uuidv7(), content }))
+    const added = contents.map(content => ({
+      id: uuidv7(),
+      content,
+      isAnonymous,
+    }))
     setNotes(earlier => [...added.toReversed(), ...earlier])
     add(added)
   }
 
-  const withStatus = (note: Note): MyNote => {
-    const unsent = items.find(item => item.value.id === note.id)
-    if (!unsent) return { ...note, status: 'sent' }
-    return { ...note, status: unsent.hasFailed ? 'failed' : 'sending' }
+  const withStatus = ({ id, content }: NewNote): MyNote => {
+    const unsent = items.find(item => item.value.id === id)
+    if (!unsent) return { id, content, status: 'sent' }
+    return { id, content, status: unsent.hasFailed ? 'failed' : 'sending' }
   }
 
   return {

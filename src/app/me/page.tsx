@@ -51,7 +51,6 @@ export default async function Me() {
               <MyBoards
                 myBoards={userBoards}
                 userInfo={userInfo}
-                guidedRetrosLeft={guidedRetrosLeft}
                 myPendingRequests={pendingRequests}
               />
             </Suspense>

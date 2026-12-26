@@ -253,6 +253,23 @@ export const BASE_SETTINGS: BoardSettingsWithPermissionsNoIcons = {
     key: 'isGuidedModeEnabled',
     title: 'Guided Mode',
   },
+  canvas: {
+    render: true,
+    canEdit: false,
+    enabled: false,
+    isUnlocked: false,
+    key: 'isCanvasEnabled',
+    title: 'Board Canvas',
+    subsettings: {
+      anonymous: {
+        canEdit: false,
+        enabled: false,
+        key: 'canvasAnonymous',
+        kind: 'toggle',
+        title: 'Anonymous Ideas',
+      },
+    },
+  },
   aiSummary: {
     render: true,
     canEdit: false,

@@ -19,15 +19,17 @@ import { boardService } from '@/server/board'
 import { reportIssue } from '@/utils/telemetry'
 import type { Board } from '@/types'
 
-const MAX_TRIES = 5
+const MAX_QUICK_TRIES = 5
+const MAX_FAILURES = 5
 const RETRY_DELAY_MS = 1000
 
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 
 /**
  * Gets the whole board again after this tab was offline, as whatever happened in
- * the meantime was never sent to it, and when a canvas has become columns, which
- * changes everything at once. `noteMessage` has to hear of every message.
+ * the meantime was never sent to it, and when everyone switches to the canvas or
+ * back, for which this is the only way: a message with the settings can be older
+ * than the last switch. `noteMessage` has to hear of every message.
  */
 export function useBoardReload(boardId: string) {
   const router = useRouter()
@@ -65,7 +67,8 @@ export function useBoardReload(boardId: string) {
   }, [fetchBoards, router])
 
   const reload = useCallback(async () => {
-    for (let tries = 1; tries <= MAX_TRIES; tries++) {
+    let failures = 0
+    for (let tries = 1; failures < MAX_FAILURES; tries++) {
       const heard = messagesRef.current
       try {
         const opened = await boardService.getOpenBoardAgain(boardId)
@@ -73,13 +76,17 @@ export function useBoardReload(boardId: string) {
         const { board } = opened
         // No longer theirs to open. The server has another screen for that.
         if (!board) return router.refresh()
-        // A change that came in while waiting may not be in what came back.
+        // A change that came in while waiting may not be in what came back. With
+        // a lot going on this is shown all the same, and what it lacks is there
+        // the next time.
         const isLatest = messagesRef.current === heard
-        if (isLatest || tries === MAX_TRIES) {
-          return show(board as unknown as Board)
-        }
+        const isOverdue = tries >= MAX_QUICK_TRIES
+        if (isLatest || isOverdue) show(board as unknown as Board)
+        if (isLatest) return
+        if (isOverdue) await wait(RETRY_DELAY_MS)
       } catch {
-        await wait(RETRY_DELAY_MS * tries)
+        failures += 1
+        await wait(RETRY_DELAY_MS * failures)
       }
     }
     reportIssue('board_reload_failed')

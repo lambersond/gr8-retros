@@ -38,6 +38,7 @@ export function RetroBoard({
 
   const shouldShowGate =
     status === 'unauthenticated' && !continueAnyway && !allowDirectGuestAccess
+  const [hasWaited] = useState(shouldShowGate)
 
   // Show the retro tips at most once per mount, and never once acknowledged
   // (the cookie is set on close for everyone). The ref guard keeps incidental
@@ -63,7 +64,11 @@ export function RetroBoard({
 
   return (
     <AblyChannelProvider channel={board.id}>
-      <RetroBoardProviders board={board} mayBeGuided={mayBeGuided}>
+      <RetroBoardProviders
+        board={board}
+        mayBeGuided={mayBeGuided}
+        hasWaited={hasWaited}
+      >
         <BoardShareButton id={board.id} />
         <RetroBoardHeader id={board.id} />
         <BoardView />

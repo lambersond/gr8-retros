@@ -8,8 +8,10 @@ export type CanvasLayout = Record<string, Rect>
 /** Something to find room for. */
 export type Box = Rect & { id: string }
 
-export type CanvasCard = Pick<Card, 'id' | 'content' | 'createdAt'> & {
-  createdBy: string
+export type CanvasCard = Pick<
+  Card,
+  'id' | 'content' | 'createdAt' | 'column' | 'createdBy'
+> & {
   cardGroupId?: string
   /** Where it was put. Not used while it is in a group. */
   at: Point
@@ -21,27 +23,39 @@ export type CanvasBoard = { cards: CanvasCard[]; groups: CanvasGroup[] }
 
 /** What it takes to work out where everything is. */
 export type PlacedBoard = {
-  cards: Omit<CanvasCard, 'createdBy' | 'unsaved'>[]
+  cards: Omit<CanvasCard, 'column' | 'createdBy' | 'unsaved'>[]
   groups: CanvasGroup[]
+}
+
+type InColumn = { column: string; position?: number | null }
+/** Something from a board's columns. Without a place it is new to the canvas. */
+export type ColumnBoard = {
+  cards: (Omit<PlacedBoard['cards'][number], 'at'> &
+    InColumn & { at?: Point })[]
+  groups: (Omit<CanvasGroup, 'at'> & InColumn & { at?: Point })[]
 }
 
 /** What it takes to work out the columns, for the preview and for real. */
 export type CanvasOutline = {
-  cards: { id: string; createdAt: Date; cardGroupId?: string | null }[]
+  cards: (Pick<Card, 'id' | 'createdAt' | 'column'> & {
+    cardGroupId?: string | null
+  })[]
   groups: CanvasGroup[]
 }
 
-export type PlannedColumn = Omit<
+/** A group that becomes a column, with the same id. */
+export type GroupColumn = Omit<
   Column,
-  'id' | 'boardSettingsId' | 'createdAt' | 'updatedAt'
-> & {
-  /** The id of the group it was. */
-  id?: string
-  cardIds: string[]
-}
+  'boardSettingsId' | 'createdAt' | 'updatedAt'
+> & { cardIds: string[] }
 
 /**
  * A note as it is sent to the server. The browser makes its id. Without a place,
  * as from a phone, the server finds one.
  */
-export type NewNote = Partial<Point> & { id: string; content: string }
+export type NewNote = Partial<Point> & {
+  id: string
+  content: string
+  /** It was when it was written, which holds even if it is saved later. */
+  isAnonymous?: boolean
+}

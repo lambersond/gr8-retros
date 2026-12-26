@@ -6,9 +6,9 @@ import { getSessionUserIdOrCookie } from '@/lib/auth-handlers'
 import { hasMinimumRole } from '@/lib/roles'
 import { canOpenBoard } from '@/server/board-access/utils'
 import { boardAccessRequestService } from '@/server/board-access-request'
-import { canvasService } from '@/server/canvas'
+import { withoutWriter } from '@/server/card/anonymous'
 import { userService } from '@/server/user'
-import { isPaidTier } from '@/utils/payment-tier'
+import { includesCanvas } from '@/utils/canvas/plan'
 import type { BoardWithAccess, CreateBoardProps } from './types'
 
 type OpenedBoard = NonNullable<
@@ -37,13 +37,14 @@ export async function getBoardForNotes(id: string) {
   const access = await findRefusal(board, userId)
   if (access) return { access }
 
-  const { isCanvas = false } = board.settings ?? {}
+  const { isCanvas = false, canvasAnonymous = false } = board.settings ?? {}
   return {
     board: {
       id: board.id,
       name: board.name ?? board.id,
       isCanvas,
-      isLocked: isCanvas && !isPaidTier(getOwnerTier(board.settings)),
+      isAnonymous: canvasAnonymous,
+      isLocked: isCanvas && !includesCanvas(getOwnerTier(board.settings)),
     },
   }
 }
@@ -81,7 +82,10 @@ async function openBoard(board: OpenedBoard) {
   return {
     authorized: !!board,
     boardTier: boardTier,
-    board,
+    board: {
+      ...board,
+      cards: board.cards.map(card => withoutWriter(card, userId)),
+    },
   }
 }
 
@@ -105,7 +109,6 @@ export async function checkBoardAvailability(boardId: string) {
 }
 
 export async function createBoard(data: CreateBoardProps) {
-  if (data.isCanvas) await canvasService.requireCanvasPlan(data.ownerId)
   return repository.createBoard(data)
 }
 

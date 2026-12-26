@@ -255,6 +255,22 @@ export default function BoardSettings() {
 
         <SettingGroup>
           <SettingRow
+            name='Board Canvas'
+            defaultValue='Off'
+            plan='Supporter'
+            description='Lets facilitators switch everyone between the columns and a canvas, where notes can go anywhere. See the Board Canvas guide for details.'
+          />
+          <SettingRow
+            name='Anonymous Ideas'
+            defaultValue='Off'
+            plan='Supporter'
+            description='New notes on the canvas do not say who wrote them, not in the columns either.'
+            indent
+          />
+        </SettingGroup>
+
+        <SettingGroup>
+          <SettingRow
             name='AI Summaries'
             defaultValue='Off'
             plan='Believer'
