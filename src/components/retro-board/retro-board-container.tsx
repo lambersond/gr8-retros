@@ -4,6 +4,7 @@ import { RequestAccessScreen } from './request-access-screen'
 import { RetroBoard } from './retro-board'
 import { auth } from '@/auth'
 import { COOKIE_KEY_USER_ID, COOKIE_KEY_USER_NAME } from '@/constants'
+import { AblyProvider } from '@/providers/ably'
 import { boardService } from '@/server/board'
 import { guidedRetroService } from '@/server/guided-retro'
 import { isAnonymousId } from '@/utils/anonymous-id'
@@ -24,17 +25,26 @@ export async function RetroBoardContainer({ id }: Readonly<{ id: string }>) {
     )
   }
 
-  return (
-    <BoardVisitor session={session} guest={guest}>
-      {board ? (
-        <RetroBoard board={board as any} mayBeGuided={mayBeGuided} />
-      ) : (
+  if (!board) {
+    return (
+      <BoardVisitor session={session} guest={guest}>
         <RequestAccessScreen
           access={access}
           isAuthenticated={!!session?.user}
         />
-      )}
-    </BoardVisitor>
+      </BoardVisitor>
+    )
+  }
+
+  // The connection comes first. It loads the page anew if this turns out to be
+  // someone else, also from the sign-in screen, and for that it has to go by what
+  // the browser finds out itself instead of what the server said.
+  return (
+    <AblyProvider boardId={board.id}>
+      <BoardVisitor session={session} guest={guest}>
+        <RetroBoard board={board as any} mayBeGuided={mayBeGuided} />
+      </BoardVisitor>
+    </AblyProvider>
   )
 }
 

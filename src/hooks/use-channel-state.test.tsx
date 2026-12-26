@@ -353,7 +353,10 @@ describe('hooks/use-channel-state', () => {
     async function openDetachedBoard() {
       const ably = {
         channels: {
-          get: () => ({ object: { get: async () => detachedRoot } }),
+          get: () => ({
+            whenState: async () => {},
+            object: { get: async () => detachedRoot },
+          }),
         },
       }
       const result = renderBoard(ably)
@@ -425,7 +428,12 @@ describe('hooks/use-channel-state', () => {
         compact: () => openRound,
       }
       const board = renderBoard({
-        channels: { get: () => ({ object: { get: async () => loadedRoot } }) },
+        channels: {
+          get: () => ({
+            whenState: async () => {},
+            object: { get: async () => loadedRoot },
+          }),
+        },
       })
       await waitFor(() =>
         expect(board.current.boardControls.voting.state).toBe(VotingState.OPEN),

@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useAbly } from 'ably/react'
 import type { LivePath } from '@/types/live-objects'
+import type { RealtimeChannel } from 'ably'
 
-type ChannelWithObjects = { object: { get(): Promise<LivePath> } }
+type ChannelWithObjects = Pick<RealtimeChannel, 'whenState'> & {
+  object: { get(): Promise<LivePath> }
+}
 
 /**
  * The LiveObjects root of a channel, once it has synced. `channel.object` is
@@ -19,8 +22,10 @@ export function useLiveObjectsRoot(channelName: string) {
       channelName,
     ) as unknown as ChannelWithObjects
 
-    channel.object
-      .get()
+    // Asking earlier fails for good if the first try to connect does.
+    channel
+      .whenState('attached')
+      .then(() => channel.object.get())
       .then(rootObject => {
         if (isCurrent) setRoot(rootObject)
       })

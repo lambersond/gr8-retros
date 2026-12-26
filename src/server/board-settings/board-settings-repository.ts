@@ -62,7 +62,6 @@ export async function claimBoardSettings(settingsId: string, userId: string) {
             select: {
               id: true,
               name: true,
-              email: true,
             },
           },
         },
