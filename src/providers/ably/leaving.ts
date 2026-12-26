@@ -11,9 +11,12 @@ export function askBeforeLeaving(ask: boolean) {
  * browser tells whoever listened first, so this can keep it from Ably.
  */
 export function listenForLeaving() {
-  globalThis.addEventListener('beforeunload', event => {
-    if (!shouldAsk) return
-    event.preventDefault()
-    event.stopImmediatePropagation()
-  })
+  // The same function each time, so the browser only adds it once.
+  globalThis.addEventListener('beforeunload', keepFromAbly)
+}
+
+function keepFromAbly(event: BeforeUnloadEvent) {
+  if (!shouldAsk) return
+  event.preventDefault()
+  event.stopImmediatePropagation()
 }

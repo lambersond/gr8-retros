@@ -163,7 +163,10 @@ export class FakeLiveObjectsClient {
     this.root = this.pathObject([])
     this.ably = {
       channels: {
-        get: () => ({ object: { get: async () => this.root } }),
+        get: () => ({
+          whenState: async () => {},
+          object: { get: async () => this.root },
+        }),
       },
     }
   }

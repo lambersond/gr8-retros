@@ -138,7 +138,12 @@ function suspendedRoot(root: LivePath): LivePath {
 }
 
 const ablyServing = (root: LivePath) => ({
-  channels: { get: () => ({ object: { get: async () => root } }) },
+  channels: {
+    get: () => ({
+      whenState: async () => {},
+      object: { get: async () => root },
+    }),
+  },
 })
 
 const ClientContext = createContext<TestClient | undefined>(undefined)

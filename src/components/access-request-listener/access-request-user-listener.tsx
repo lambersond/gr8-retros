@@ -1,7 +1,7 @@
 'use client'
 
 import { useChannel } from 'ably/react'
-import { AblyChannelProvider } from '@/providers/ably'
+import { AblyChannelProvider, AblyProvider } from '@/providers/ably'
 
 export type AccessRequestResolvedMessage = {
   type: 'ACCESS_REQUEST_APPROVED' | 'ACCESS_REQUEST_REJECTED'
@@ -22,9 +22,11 @@ export function AccessRequestUserListener({
 }: Readonly<Props>) {
   const channel = `access-requests:${userId}`
   return (
-    <AblyChannelProvider channel={channel}>
-      <Subscriber channel={channel} onResolved={onResolved} />
-    </AblyChannelProvider>
+    <AblyProvider>
+      <AblyChannelProvider channel={channel}>
+        <Subscriber channel={channel} onResolved={onResolved} />
+      </AblyChannelProvider>
+    </AblyProvider>
   )
 }
 

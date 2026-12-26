@@ -17,9 +17,9 @@ const SETTLED_STATES: ConnectionState[] = ['connected', 'failed']
  * Presence, votes, dice rolls and the chosen facilitator are matched by the
  * Ably clientId, so a connection carrying another identity leaves its user
  * unable to take part until they refresh. That happens when the person changes
- * under an open or recovered connection: a guest signs in, or an account signs
- * out or its session ends. A connection's clientId can't change, so the fix is
- * a reload on a fresh connection.
+ * under an open connection: a guest signs in, or an account signs out or its
+ * session ends. A connection's clientId can't change, so the fix is a reload on
+ * a fresh connection.
  */
 export function useAblyIdentityGuard() {
   const ably = useAbly()

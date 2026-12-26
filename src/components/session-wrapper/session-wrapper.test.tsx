@@ -11,13 +11,6 @@ jest.mock('@/hooks/use-auth', () => ({
   useAuth: () => ({ isAuthenticated: false }),
 }))
 
-// The real provider opens an Ably realtime connection.
-jest.mock('@/providers/ably', () => ({
-  ...jest.requireActual('@/providers/ably'),
-  AblyProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
-  AblyIdentityGuard: () => <></>,
-}))
-
 jest.mock('../app-bar', () => ({
   AppBar: () => <div>App Bar</div>,
 }))

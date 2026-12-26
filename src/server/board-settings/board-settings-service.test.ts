@@ -3,6 +3,7 @@
  */
 import { prismaMock } from '../../../jest.setup'
 import {
+  claimBoardSettings,
   resetBoardSettings,
   transferBoardOwnership,
   updateSettingById,
@@ -41,6 +42,17 @@ describe('server/board-settings/board-settings-service', () => {
     prismaMock.$transaction.mockImplementation((run: unknown) =>
       (run as (tx: typeof prismaMock) => Promise<never>)(prismaMock),
     )
+  })
+
+  // The answer goes on to everyone who has the board open.
+  it('only gives the name of someone who claims a board', async () => {
+    await claimBoardSettings('settings-1', 'supporter')
+
+    const [args] = prismaMock.boardSettings.update.mock.lastCall ?? []
+    expect(args?.include?.members).toHaveProperty('select.user.select', {
+      id: true,
+      name: true,
+    })
   })
 
   it('turns off what a free new owner does not get, but not Guided Mode', async () => {
