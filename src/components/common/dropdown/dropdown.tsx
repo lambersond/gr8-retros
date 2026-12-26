@@ -143,11 +143,17 @@ export function Dropdown<S, T>({
     }
   }, [open, searchable])
 
+  const close = () => {
+    setOpen(false)
+    setSearchTerm('')
+    // What had it in the list goes away.
+    buttonRef.current?.focus()
+  }
+
   const handleSingleSelect = (option: DropdownOption<S, T>) => {
     setChoice(option)
     onSelect(option)
-    setOpen(false)
-    setSearchTerm('')
+    close()
 
     if (clearAfterSelect) {
       const emptyOption = { id: 'default-empty', label: placeholder }
@@ -203,12 +209,17 @@ export function Dropdown<S, T>({
   }
 
   const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Escape') {
-      setOpen(false)
-      setSearchTerm('')
-    } else if (e.key === 'ArrowDown' && filteredOptions.length > 0) {
+    if (e.key === 'ArrowDown' && filteredOptions.length > 0) {
       e.preventDefault()
     }
+  }
+
+  // From the button and from the list. Only closes the list, not also a dialog
+  // it is in.
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (!open || e.key !== 'Escape') return
+    e.preventDefault()
+    close()
   }
 
   const isOptionSelected = (optionId: S | T | 'default-empty') => {
@@ -308,7 +319,10 @@ export function Dropdown<S, T>({
   )
 
   return (
-    <div className='relative inline-flex flex-col text-left rounded-md w-full'>
+    <div
+      className='relative inline-flex flex-col text-left rounded-md w-full'
+      onKeyDown={handleKeyDown}
+    >
       {!!label && (
         <label
           className={clsx(

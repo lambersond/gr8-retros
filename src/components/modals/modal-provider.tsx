@@ -6,7 +6,10 @@ import type { Modal, ModalState, ModalAction } from '@/types/modals'
 const reducer = (state: ModalState, action: ModalAction<Modal>): ModalState => {
   switch (action.type) {
     case 'open': {
-      return { ...state, [action.modal]: { open: true, props: action.props } }
+      // Last, to be on top of the ones that are open.
+      const others = { ...state }
+      delete others[action.modal]
+      return { ...others, [action.modal]: { open: true, props: action.props } }
     }
     case 'close': {
       return { ...state, [action.modal]: { open: false, props: {} } }
