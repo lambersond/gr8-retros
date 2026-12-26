@@ -134,6 +134,34 @@ describe('providers/retro-board/cards/reducer', () => {
     expect(pickBy(groupIds)).toEqual(grouped)
   })
 
+  // Like the server does. Where they were before is out of date.
+  it.each([
+    [
+      'its group has ended',
+      {
+        type: BoardCardsMessageType.DELETE_CARD_GROUP,
+        groupId: 'g',
+        restoredCards: [{ cardId: 'a', position: 1 }],
+      },
+    ],
+    [
+      'the others were completed',
+      { type: BoardCardsMessageType.DELETE_COMPLETED_CARDS },
+    ],
+  ])('leaves a card where its group was once %s', (_, action) => {
+    const state = createInitialState({
+      cards: [
+        { id: 'a', cardGroupId: 'g', canvasX: 1, canvasY: 2, actionItems: [] },
+        { id: 'b', cardGroupId: 'g', isDiscussed: true, actionItems: [] },
+      ],
+      cardGroups: [{ id: 'g', canvasX: 3, canvasY: 4 }],
+    } as unknown as Board)
+
+    expect(
+      reducer(state, action as BoardCardsReducerAction).cards.a,
+    ).toMatchObject({ canvasX: 3, canvasY: 4 })
+  })
+
   it('does not add a comment that came with the loaded board twice', () => {
     const add = {
       type: BoardCardsMessageType.ADD_CARD_COMMENT,

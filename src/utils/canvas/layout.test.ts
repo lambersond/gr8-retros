@@ -1,7 +1,7 @@
 import { omit } from 'lodash'
 import { CANVAS_LIMIT, GAP, LINE_HEIGHT } from './constants'
 import { cardSize, layoutCanvas, toPlaces } from './layout'
-import type { CanvasBoard, CanvasCard, Rect } from './types'
+import type { CanvasBoard, CanvasCard, Point, Rect } from './types'
 
 let age = 0
 const card = (id: string, extra: Partial<CanvasCard> = {}): CanvasCard => ({
@@ -14,6 +14,7 @@ const card = (id: string, extra: Partial<CanvasCard> = {}): CanvasCard => ({
   ...extra,
 })
 
+const group = (at: Point) => ({ id: 'g', label: '', column: 'NOTES', at })
 const board = (
   cards: CanvasCard[],
   groups: CanvasBoard['groups'] = [],
@@ -71,7 +72,7 @@ describe('layoutCanvas', () => {
       c.id === 'b' || c.id === 'e' ? { ...c, cardGroupId: 'g' } : c,
     )
     const inPlace = layoutCanvas(
-      board(grouped, [{ id: 'g', label: '', at: { x: 0, y: before.b.y } }]),
+      board(grouped, [group({ x: 0, y: before.b.y })]),
     )
 
     expect(inPlace.a).toEqual(before.a)
@@ -79,9 +80,7 @@ describe('layoutCanvas', () => {
     expect(inPlace.c.y).toBe(inPlace.g.y + inPlace.g.height + GAP)
     expect(inPlace.d.y).toBe(inPlace.c.y + inPlace.c.height + GAP)
 
-    const movedAway = layoutCanvas(
-      board(grouped, [{ id: 'g', label: '', at: { x: 900, y: 0 } }]),
-    )
+    const movedAway = layoutCanvas(board(grouped, [group({ x: 900, y: 0 })]))
     expect(movedAway).toMatchObject(omit(before, ['b', 'e']))
   })
 
@@ -96,9 +95,7 @@ describe('layoutCanvas', () => {
 
   it('keeps a group wrapped around all of its cards', () => {
     const cards = column().map(c => ({ ...c, cardGroupId: 'g' }))
-    const { g, ...inside } = layoutCanvas(
-      board(cards, [{ id: 'g', label: '', at: { x: 0, y: 0 } }]),
-    )
+    const { g, ...inside } = layoutCanvas(board(cards, [group({ x: 0, y: 0 })]))
     const within = (inner: Rect) =>
       inner.x >= g.x &&
       inner.x + inner.width <= g.x + g.width &&

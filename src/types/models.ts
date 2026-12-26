@@ -2,6 +2,17 @@ import type { BoardRole, PaymentTier, VotingMode } from '@/enums'
 
 export type ColumnType = 'GOOD' | 'MEH' | 'BAD' | 'SHOUTOUT'
 
+export type QuadChart = {
+  template: 'impact' | 'eisenhower' | 'swot'
+  /** Kept while it is hidden, to come back as it was. */
+  isOn: boolean
+  /** Its middle, from where it grows as far as it needs to. */
+  x: number
+  y: number
+  /** From left to right, and from top to bottom. */
+  names: string[]
+}
+
 export type Board = {
   id: string
   name: string | null
@@ -39,6 +50,7 @@ export type Board = {
     privateCardRetention: number
     privateOpenAccess: boolean
     privateDirectGuestAccess: boolean
+    quadChart: QuadChart | null
     timerDefault: number
     timerRestricted: boolean
     upvoteAnytime: boolean

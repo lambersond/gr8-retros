@@ -28,8 +28,8 @@ const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 /**
  * Gets the whole board again after this tab was offline, as whatever happened in
  * the meantime was never sent to it, and when everyone switches to the canvas or
- * back, for which this is the only way: a message with the settings can be older
- * than the last switch. `noteMessage` has to hear of every message.
+ * back, or the quad chart changes. This is the only way for those: a message with
+ * the settings can be older than that. `noteMessage` has to hear of every message.
  */
 export function useBoardReload(boardId: string) {
   const router = useRouter()

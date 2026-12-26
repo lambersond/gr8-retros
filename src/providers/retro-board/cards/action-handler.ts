@@ -1,5 +1,5 @@
 /* eslint-disable unicorn/no-null */
-import { mapValues, omit } from 'lodash'
+import { mapValues, omit, pick } from 'lodash'
 import {
   BoardCardsMessageType,
   BoardCardsInternalActionType,
@@ -7,7 +7,19 @@ import {
   BoardCardsSortOptions,
 } from './enums'
 import * as utils from './utils'
-import type { ActionHandler, BoardCardsReducerAction } from './types'
+import type {
+  ActionHandler,
+  BoardCardsReducerAction,
+  CardGroupState,
+} from './types'
+
+// On a canvas, a card that comes out of a group is where that was, unless it is
+// moved after this.
+const freedFrom = (group?: CardGroupState) => ({
+  cardGroupId: null,
+  position: group?.position ?? 0,
+  ...(group && pick(group, 'canvasX', 'canvasY')),
+})
 
 export const boardCardActionHandlers: {
   [K in BoardCardsMessageType | BoardCardsInternalActionType]: ActionHandler<
@@ -64,8 +76,7 @@ export const boardCardActionHandlers: {
         const survivorId = remaining[0]
         newCards[survivorId] = {
           ...newCards[survivorId],
-          cardGroupId: null,
-          position: group.position ?? 0,
+          ...freedFrom(group),
         }
       }
     }
@@ -260,10 +271,9 @@ export const boardCardActionHandlers: {
     delete newGroups[groupId]
 
     // None of its cards can be left behind, whatever came through before this.
-    const position = state.groups[groupId]?.position ?? 0
     const newCards = mapValues(state.cards, card =>
       card.cardGroupId === groupId
-        ? { ...card, cardGroupId: null, position }
+        ? { ...card, ...freedFrom(state.groups[groupId]) }
         : card,
     )
     for (const { cardId, position, column } of restoredCards) {

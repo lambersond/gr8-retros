@@ -6,9 +6,9 @@ import { ForbiddenError } from '@/lib/errors'
 import { boardAccessService } from '@/server/board-access'
 import { withoutWriter } from '@/server/card/anonymous'
 import { includesCanvas } from '@/utils/canvas/plan'
-import type { AddNotesParams } from './types'
+import type { AddNotesParams, QuadrantName } from './types'
 import type { BoardForUser } from '@/server/board-access/types'
-import type { NoteColors, Places } from '@/utils/canvas/types'
+import type { NoteColors, Places, QuadChart } from '@/utils/canvas/types'
 
 async function requirePlan(boardId: string) {
   if (!includesCanvas(await repository.findOwnerTier(boardId))) {
@@ -119,4 +119,40 @@ export async function turnIntoColumns(boardId: string, userId: string) {
   const board = await requireFacilitator(boardId, userId)
   await repository.turnIntoColumns(board.id)
   await tellEveryone(board.id)
+}
+
+/** Puts a quad chart behind everyone's notes, or takes it away. */
+export async function showQuadChart(
+  boardId: string,
+  userId: string,
+  template: QuadChart['template'] | null,
+) {
+  const board = await requireFacilitator(boardId, userId)
+  await requirePlan(board.id)
+  await repository.showQuadChart(board.id, template)
+  await tellEveryone(board.id)
+}
+
+/** Not for just anyone: a stray click on a name would change it for everyone. */
+export async function renameQuadrant(
+  boardId: string,
+  userId: string,
+  quadrant: QuadrantName,
+) {
+  const board = await requireFacilitator(boardId, userId)
+  await requirePlan(board.id)
+  const chart = await repository.renameQuadrant(board.id, quadrant)
+  await tellEveryone(board.id)
+  return chart
+}
+
+/** Switches everyone to the columns, with one for each quadrant of the chart. */
+export async function turnQuadrantsIntoColumns(
+  boardId: string,
+  userId: string,
+) {
+  const board = await requireFacilitator(boardId, userId)
+  const isDone = await repository.turnQuadrantsIntoColumns(board.id)
+  if (isDone) await tellEveryone(board.id)
+  return isDone
 }

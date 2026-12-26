@@ -1,6 +1,7 @@
 // Deliberately NOT a 'use server' module: see board-access-repository.ts.
 import { omit, uniq } from 'lodash'
 import prisma from '@/clients/prisma'
+import { QUAD_CHARTS } from '@/constants/quad-charts'
 import { BoardRole } from '@/enums'
 import {
   withBoardLock,
@@ -9,11 +10,18 @@ import {
 import { getTailPosition } from '@/server/card-group/restore-utils'
 import { ANONYMOUS, NOTES_COLUMN } from '@/utils/canvas/constants'
 import { placeByColumn } from '@/utils/canvas/place-by-column'
-import { planColumns } from '@/utils/canvas/plan-columns'
-import { findRoom } from '@/utils/canvas/room'
+import { planColumns, planQuadrants } from '@/utils/canvas/plan-columns'
+import { sortIntoQuadrants, toQuadChart } from '@/utils/canvas/quad-chart'
+import { findRoom, findRoomForChart } from '@/utils/canvas/room'
 import { buildDefaultColumnData, buildNotesColumn } from '@/utils/column-utils'
-import type { AddNotesParams } from './types'
-import type { NewNote, NoteColors, Places, Point } from '@/utils/canvas/types'
+import type { AddNotesParams, QuadrantName } from './types'
+import type {
+  NewNote,
+  NoteColors,
+  Places,
+  Point,
+  QuadChart,
+} from '@/utils/canvas/types'
 import type { Prisma } from '@prisma/client'
 
 type Tx = Prisma.TransactionClient
@@ -55,7 +63,10 @@ export const colorNotes = (boardId: string, colors: NoteColors) =>
     ),
   )
 
-const ORIGIN: Point = { x: 0, y: 0 }
+const withSomePlace = <T extends { at?: Point }>(item: T) => ({
+  ...item,
+  at: item.at ?? { x: 0, y: 0 },
+})
 
 const findSettings = (tx: Tx, boardId: string) =>
   tx.boardSettings.findUniqueOrThrow({
@@ -66,8 +77,9 @@ const findSettings = (tx: Tx, boardId: string) =>
       isCanvasEnabled: true,
       canvasAnonymous: true,
       isCardAuthoringEnabled: true,
+      quadChart: true,
       columns: {
-        select: { id: true, columnType: true, index: true },
+        select: { id: true, columnType: true, index: true, label: true },
         orderBy: { index: 'asc' },
       },
     },
@@ -137,8 +149,8 @@ async function findPlaces(tx: Tx, boardId: string, notes: NewNote[]) {
 
   const { cards, groups } = await findContent(tx, boardId)
   const spots = findRoom(contents, {
-    cards: cards.map(card => ({ ...card, at: card.at ?? ORIGIN })),
-    groups: groups.map(group => ({ ...group, at: group.at ?? ORIGIN })),
+    cards: cards.map(card => withSomePlace(card)),
+    groups: groups.map(group => withSomePlace(group)),
   })
   return notes.map(note =>
     hasNoPlace(note) ? { ...note, ...spots.shift() } : note,
@@ -300,6 +312,23 @@ async function leaveCanvas(
   await touchBoard(tx, boardId)
 }
 
+async function replaceColumns(
+  tx: Tx,
+  boardSettingsId: string,
+  made: Omit<Prisma.BoardColumnCreateManyInput, 'boardSettingsId'>[],
+  kept: { id: string; index: number }[],
+) {
+  await tx.boardColumn.deleteMany({
+    where: { boardSettingsId, id: { notIn: kept.map(column => column.id) } },
+  })
+  for (const { id, index } of kept) {
+    await tx.boardColumn.update({ where: { id }, data: { index } })
+  }
+  await tx.boardColumn.createMany({
+    data: made.map(column => ({ ...column, boardSettingsId })),
+  })
+}
+
 /**
  * Shows everyone the columns, with each group on the canvas as one of them.
  * Does nothing if somebody else has just done it.
@@ -311,27 +340,18 @@ export async function turnIntoColumns(boardId: string) {
 
     const { cards, groups } = await findContent(tx, boardId)
     const { made, kept } = planColumns(
-      { cards, groups: groups.map(g => ({ ...g, at: g.at ?? ORIGIN })) },
+      { cards, groups: groups.map(group => withSomePlace(group)) },
       settings.columns,
     )
     // Someone has just taken the last group apart.
     if (made.length === 0) return leaveCanvas(tx, boardId, settings)
 
-    await tx.boardColumn.deleteMany({
-      where: {
-        boardSettingsId: settings.id,
-        id: { notIn: kept.map(column => column.id) },
-      },
-    })
-    for (const { id, index } of kept) {
-      await tx.boardColumn.update({ where: { id }, data: { index } })
-    }
-    await tx.boardColumn.createMany({
-      data: made.map(column => ({
-        ...omit(column, 'cardIds'),
-        boardSettingsId: settings.id,
-      })),
-    })
+    await replaceColumns(
+      tx,
+      settings.id,
+      made.map(column => omit(column, 'cardIds')),
+      kept,
+    )
     // In one go, however many there are. Back on the canvas they get a place
     // with the rest of their column: where they were before is out of date.
     const moves = made.flatMap(({ columnType, cardIds }) =>
@@ -353,5 +373,140 @@ export async function turnIntoColumns(boardId: string) {
     await tx.cardGroup.deleteMany({ where: { retroSessionId: boardId } })
     await setToColumns(tx, settings.id)
     await touchBoard(tx, boardId)
+  })
+}
+
+const saveQuadChart = (tx: Tx, settingsId: string, quadChart: QuadChart) =>
+  tx.boardSettings.update({ where: { id: settingsId }, data: { quadChart } })
+
+/**
+ * Puts a quad chart behind the notes, or takes it away. The one that was there
+ * last comes back as it was. In place of another one, it is empty: what was in
+ * that goes beside it.
+ */
+export async function showQuadChart(
+  boardId: string,
+  template: QuadChart['template'] | null,
+) {
+  return withBoardLock(boardId, async tx => {
+    const settings = await findSettings(tx, boardId)
+    const last = toQuadChart(settings.quadChart)
+    if (!settings.isCanvas) return
+    if (!template || template === last?.template) {
+      if (last) {
+        await saveQuadChart(tx, settings.id, { ...last, isOn: !!template })
+      }
+      return
+    }
+
+    const { cards, groups } = await findContent(tx, boardId)
+    const board = {
+      cards: cards.map(card => withSomePlace(card)),
+      groups: groups.map(group => withSomePlace(group)),
+    }
+    const { x, y } = last ?? findRoomForChart(board)
+    const sorted = sortIntoQuadrants({ ...board, chart: last })
+    const takeOut = <T extends { id: string; at?: Point }>(item: T) =>
+      item.id in sorted ? { ...item, at: undefined } : item
+    await saveNewPlaces(
+      tx,
+      placeByColumn(
+        {
+          cards: cards.map(card => takeOut(card)),
+          groups: groups.map(group => takeOut(group)),
+        },
+        settings.columns.map(column => column.columnType),
+      ),
+    )
+    const names = QUAD_CHARTS.find(
+      chart => chart.template === template,
+    )!.quadrants.map(({ name }) => name)
+    await saveQuadChart(tx, settings.id, { template, isOn: true, x, y, names })
+    await touchBoard(tx, boardId)
+  })
+}
+
+/**
+ * Returns the chart as it is then. It keeps its names if there is another one by
+ * now, or none.
+ */
+export async function renameQuadrant(
+  boardId: string,
+  { template, quadrant, name }: QuadrantName,
+) {
+  return withBoardLock(boardId, async tx => {
+    const { id, quadChart } = await findSettings(tx, boardId)
+    const chart = toQuadChart(quadChart)
+    if (chart?.template !== template) return chart
+
+    const renamed = { ...chart, names: chart.names.with(quadrant, name) }
+    await saveQuadChart(tx, id, renamed)
+    return renamed
+  })
+}
+
+/**
+ * Shows everyone the columns, with each quadrant as one of them. Everything
+ * keeps its place on the canvas, for when they go back to it. Returns false if
+ * there is no chart to do it with.
+ */
+export async function turnQuadrantsIntoColumns(boardId: string) {
+  return withBoardLock(boardId, async tx => {
+    const settings = await findSettings(tx, boardId)
+    // Somebody else has just done it.
+    if (!settings.isCanvas) return true
+    const chart = toQuadChart(settings.quadChart)
+    if (!chart?.isOn) return false
+
+    const { cards, groups } = await findContent(tx, boardId)
+    const { made, kept } = planQuadrants(
+      {
+        cards: cards.map(card => withSomePlace(card)),
+        groups: groups.map(group => withSomePlace(group)),
+        chart,
+      },
+      settings.columns,
+    )
+    await replaceColumns(
+      tx,
+      settings.id,
+      made.map(column => omit(column, 'cardIds', 'itemIds')),
+      kept,
+    )
+    // The notes in a group go along with it.
+    const moves = made.flatMap(({ columnType, itemIds }) =>
+      itemIds.flatMap((itemId, i) =>
+        [
+          itemId,
+          ...cards.filter(card => card.cardGroupId === itemId).map(c => c.id),
+        ].map(id => ({ id, columnType, position: i + 1 })),
+      ),
+    )
+    const ids = moves.map(move => move.id)
+    const types = moves.map(move => move.columnType)
+    const positions = moves.map(move => move.position)
+    await tx.$executeRaw`
+      UPDATE "Card" AS item
+      SET "column" = move."column", "position" = move."position"
+      FROM unnest(${ids}::text[], ${types}::text[], ${positions}::float8[])
+        AS move("id", "column", "position")
+      WHERE item."id" = move."id"`
+    await tx.$executeRaw`
+      UPDATE "CardGroup" AS item
+      SET "column" = move."column", "position" = move."position"
+      FROM unnest(${ids}::text[], ${types}::text[], ${positions}::float8[])
+        AS move("id", "column", "position")
+      WHERE item."id" = move."id"`
+    // A note in a group keeps the column it came from, which may be gone.
+    await tx.$executeRaw`
+      UPDATE "Card" AS card
+      SET "column" = grouped."column"
+      FROM "CardGroup" AS grouped
+      WHERE card."cardGroupId" = grouped."id"
+        AND card."retroSessionId" = ${boardId}
+        AND card."column" <> ALL(${[...made, ...kept].map(column => column.columnType)}::text[])`
+    await setToColumns(tx, settings.id)
+    await touchBoard(tx, boardId)
+    return true
   })
 }

@@ -4,6 +4,8 @@
 import * as columns from '../board/[boardId]/columns/route'
 import * as guidedRetro from '../board/[boardId]/guided-retro/route'
 import * as boardName from '../board/[boardId]/name/route'
+import * as quadrantColumns from '../board/[boardId]/quad-chart/columns/route'
+import * as quadChart from '../board/[boardId]/quad-chart/route'
 import * as view from '../board/[boardId]/view/route'
 import * as board from '../board/route'
 import * as accessRequest from '../board-settings/[settingsId]/access-request/route'
@@ -56,6 +58,9 @@ const ROUTES: [string, Route][] = [
   ['create an owned board', board.POST],
   ['turn groups into columns', columns.POST],
   ['switch the view', view.PUT],
+  ['put up a quad chart', quadChart.PUT],
+  ['rename a quadrant', quadChart.PATCH],
+  ['turn quadrants into columns', quadrantColumns.POST],
   ['see what a guided retro takes', guidedRetro.GET],
   ['start a guided retro', guidedRetro.POST],
   ['accept an invite', acceptInvite.GET],

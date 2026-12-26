@@ -1,4 +1,10 @@
-import type { CanvasBoard, CanvasCard, NoteColors, Places } from './types'
+import type {
+  CanvasBoard,
+  CanvasCard,
+  NoteColors,
+  Places,
+  QuadChart,
+} from './types'
 import type { Card, CardGroup } from '@/types'
 
 /**
@@ -15,7 +21,13 @@ export function toCanvasBoard(
     moved = {},
     colored = {},
     unsaved = [],
-  }: { moved?: Places; colored?: NoteColors; unsaved?: CanvasCard[] } = {},
+    chart,
+  }: {
+    moved?: Places
+    colored?: NoteColors
+    unsaved?: CanvasCard[]
+    chart?: QuadChart
+  } = {},
 ): CanvasBoard {
   const placeOf = (item: {
     id: string
@@ -25,7 +37,12 @@ export function toCanvasBoard(
 
   const groups = Object.values(boardCards.groups)
     .filter(group => group.cardIds.length > 0)
-    .map(group => ({ id: group.id, label: group.label, at: placeOf(group) }))
+    .map(group => ({
+      id: group.id,
+      label: group.label,
+      column: group.column,
+      at: placeOf(group),
+    }))
   const groupIds = new Set(groups.map(group => group.id))
 
   const saved = Object.values(boardCards.cards).map(card => ({
@@ -47,5 +64,5 @@ export function toCanvasBoard(
   // answer to saving it.
   const added = unsaved.filter(({ id }) => !boardCards.cards[id])
 
-  return { cards: [...saved, ...added], groups }
+  return { cards: [...saved, ...added], groups, chart }
 }
