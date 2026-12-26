@@ -18,14 +18,11 @@ const CommentsSidebarDispatchCtx = createContext<
 >(undefined)
 
 export function CommentsSidebarProvider({
-  boardId,
   children,
 }: Readonly<{
-  boardId: string
   children: ReactNode
 }>) {
   const [state, dispatch] = useReducer(reducer, {
-    boardId,
     cardId: undefined,
     groupId: undefined,
     sidebarOpen: false,

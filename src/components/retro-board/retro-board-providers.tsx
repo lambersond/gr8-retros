@@ -36,7 +36,7 @@ export function RetroBoardProviders({
           <BoardColumnsProvider board={board}>
             <BoardCardsProvider board={board}>
               <SessionStatsProvider boardId={board.id}>
-                <CommentsSidebarProvider boardId={board.id}>
+                <CommentsSidebarProvider>
                   <DiceRendererProvider config={RENDERER_CONFIG}>
                     <FacilitatorDiceProvider>
                       <BoardAccessRequestsProvider

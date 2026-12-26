@@ -12,6 +12,8 @@ const NEEDS_ANOTHER = [
   ' * ',
   'Sprint\n12',
   accessRequestsChannel('someone'),
+  'constructor',
+  '__proto__',
 ]
 
 describe('lib/channel-name', () => {

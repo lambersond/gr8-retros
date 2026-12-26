@@ -184,7 +184,7 @@ export function useCard({
     }
 
   const openCommentsSidebar = () => {
-    openSidebar(cardId, id)
+    openSidebar(cardId)
   }
 
   return {

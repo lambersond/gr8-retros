@@ -16,7 +16,6 @@ import { CardGroupExpandedList } from './card-group-expanded-list'
 import { GroupActionItem } from './group-action-item'
 import { useColumnMap } from '@/components/column-badge'
 import { GuidedPhase } from '@/enums'
-import { useBoardId } from '@/hooks/use-board-id'
 import { useModals } from '@/hooks/use-modals'
 import { useCommentsSidebarActions } from '@/providers/comments-sidebar'
 import {
@@ -53,7 +52,6 @@ export function CardGroup({
   const { settings } = useBoardSettings()
   const { userPermissions } = useBoardPermissions()
   const { openModal } = useModals()
-  const boardId = useBoardId()
   const { publish } = useChannel()
   const setDiscussed = useSetDiscussed()
   const { renameGroup } = useGroupActions()
@@ -175,8 +173,8 @@ export function CardGroup({
   )
 
   const handleOpenComments = useCallback(() => {
-    openGroupSidebar(group.id, boardId)
-  }, [group.id, boardId, openGroupSidebar])
+    openGroupSidebar(group.id)
+  }, [group.id, openGroupSidebar])
 
   const handleEditGroup = () =>
     openModal('EditCardGroupModal', {

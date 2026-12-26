@@ -23,5 +23,8 @@ function isChannelName(boardId: string) {
   // These stand for many channels: `*`, `team:*`.
   const isWildcard = boardId.split(':').some(part => part.trim() === '*')
   const isTaken = [ACCESS_REQUESTS, CODED].some(it => boardId.startsWith(it))
-  return !isRefused && !isWildcard && !isTaken
+  // Ably's React library keeps channels in an object, which has these already:
+  // `constructor`.
+  const isBuiltIn = boardId in {}
+  return !isRefused && !isWildcard && !isTaken && !isBuiltIn
 }

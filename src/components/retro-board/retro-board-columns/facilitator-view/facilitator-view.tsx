@@ -181,11 +181,11 @@ export function FacilitatorView() {
   const handleViewComments = useCallback(() => {
     if (!topItem) return
     if (topItem.kind === 'card') {
-      openSidebar(topItem.data.id, id)
+      openSidebar(topItem.data.id)
     } else {
-      openGroupSidebar(topItem.data.id, id)
+      openGroupSidebar(topItem.data.id)
     }
-  }, [topItem, openSidebar, openGroupSidebar, id])
+  }, [topItem, openSidebar, openGroupSidebar])
 
   const handleSkip = () => {
     if (!topItem) return
