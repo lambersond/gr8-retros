@@ -63,7 +63,7 @@ export function PickedCardsBar({
       <NoteColors
         paper={paper}
         isPicked={isColorPicked}
-        className='mx-2 max-md:order-last max-md:basis-full max-md:justify-center'
+        className='mx-2 @max-5xl:order-last @max-5xl:basis-full @max-5xl:justify-center'
         onPick={onPickColor}
       />
       {isOwnCard && (

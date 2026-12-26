@@ -190,8 +190,14 @@ export function NoteComposer({
         createPortal(
           <Toolbar
             label='New note'
-            // A click leaves the focus where it is, to go on typing.
-            onMouseDown={event => event.preventDefault()}
+            // A click leaves the focus where it is, to go on typing. Not one in
+            // the emoji picker, which can be searched.
+            onMouseDown={event => {
+              const isInside = event.currentTarget.contains(
+                event.target as Node,
+              )
+              if (isInside) event.preventDefault()
+            }}
             onKeyDown={event => {
               if (event.key !== 'Escape') return
               event.stopPropagation()

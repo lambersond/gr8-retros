@@ -1,6 +1,11 @@
 import { act, fireEvent, screen, useUser } from '@test-utils'
 import { NoteComposer } from './note-composer'
 
+jest.mock('emoji-picker-react', () => ({
+  __esModule: true,
+  default: () => <input aria-label='Search' autoFocus />,
+}))
+
 const setUp = () => {
   const onAdd = jest.fn()
   const onClose = jest.fn()
@@ -65,6 +70,21 @@ describe('NoteComposer', () => {
     await user.keyboard('{Escape}')
     expect(onClose.mock.lastCall).toEqual([undefined])
     expect(field).toHaveValue('')
+  })
+
+  it('is still left as usual once the emoji picker was opened and closed', async () => {
+    const { user, onClose } = setUp()
+
+    await user.keyboard('Slow')
+    const smiley = screen.getByRole('button', { name: 'Insert emoji' })
+    await user.click(smiley)
+    await user.click(await screen.findByRole('textbox', { name: 'Search' }))
+    await user.click(smiley)
+    expect(smiley).toHaveFocus()
+    expect(onClose).not.toHaveBeenCalled()
+
+    await user.click(screen.getByText('Elsewhere'))
+    expect(onClose).toHaveBeenLastCalledWith('Slow')
   })
 
   it('stays open while its color is picked, by mouse or by keyboard', async () => {

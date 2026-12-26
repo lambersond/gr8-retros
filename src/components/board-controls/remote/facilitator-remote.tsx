@@ -183,6 +183,7 @@ function RemoteFrame({ children }: Readonly<{ children: React.ReactNode }>) {
     // on the fieldset's anonymous content box.
     <fieldset
       ref={remoteRef}
+      data-remote
       style={style}
       className='pointer-events-none fixed z-40 size-30 rounded-full border border-border-light bg-paper shadow-lg lg:size-40'
     >

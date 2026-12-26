@@ -220,7 +220,7 @@ export function RetroCanvas({
         )}
         <div
           ref={areaRef}
-          className={clsx('min-w-0 flex-1', !heldId && GLIDE)}
+          className={clsx('@container min-w-0 flex-1', !heldId && GLIDE)}
           onKeyDown={handleKeyDown}
           onKeyUp={handleKeyUp}
           onDoubleClick={handleDoubleClick}
@@ -278,9 +278,10 @@ export function RetroCanvas({
                 />
               </ViewportPortal>
             )}
+            {/* On a narrow canvas it goes above the facilitator's remote. */}
             <Panel
               position='bottom-center'
-              className='flex flex-col items-center gap-2'
+              className='flex flex-col items-center gap-2 group-has-data-remote/page:@max-2xl:mb-36'
             >
               <CanvasMessages
                 problem={problem}

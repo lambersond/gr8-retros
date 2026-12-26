@@ -15,6 +15,7 @@ import { useViewingMembers } from '@/providers/viewing-members'
 
 /** More would run into the buttons beside them. */
 const MAX_ON_PHONES = 4
+const MAX_ON_PHONES_BESIDE_FACILITATOR = 1
 
 export function ViewingMembers() {
   const { viewingMembers } = useViewingMembers()
@@ -45,8 +46,13 @@ export function ViewingMembers() {
     ([clientId]) => clientId !== chosenFacilitatorId,
   )
 
+  const maxOnPhones =
+    showPlaceholder || facilitatorEntry
+      ? MAX_ON_PHONES_BESIDE_FACILITATOR
+      : MAX_ON_PHONES
+
   return (
-    <div className='flex items-center gap-3 z-10'>
+    <div className='flex items-center gap-2 sm:gap-3 z-10'>
       {showPlaceholder && (
         <>
           {canManageFacilitator ? (
@@ -126,7 +132,7 @@ export function ViewingMembers() {
             key={clientId}
             className={clsx(
               'relative flex items-center -ml-3 first:ml-0 transition-all duration-200 hover:z-10 hover:scale-110',
-              i >= MAX_ON_PHONES && 'max-sm:hidden',
+              i >= maxOnPhones && 'max-sm:hidden',
             )}
           >
             <Tooltip title={member.name}>
@@ -140,9 +146,9 @@ export function ViewingMembers() {
             </Tooltip>
           </div>
         ))}
-        {otherEntries.length > MAX_ON_PHONES && (
+        {otherEntries.length > maxOnPhones && (
           <span className='ml-1 text-sm text-text-secondary sm:hidden'>
-            +{otherEntries.length - MAX_ON_PHONES}
+            +{otherEntries.length - maxOnPhones}
           </span>
         )}
       </div>

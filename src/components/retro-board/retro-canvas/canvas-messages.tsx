@@ -15,7 +15,11 @@ export function CanvasMessages({
   if (!problem && !hasFailedNotes) return
 
   return (
-    <div className='flex max-w-[92vw] flex-col gap-1 rounded-lg border border-danger bg-paper px-3 py-2 shadow-card-hover'>
+    <div
+      // Or typing would end, and the button move away before the click.
+      onMouseDown={event => event.preventDefault()}
+      className='flex max-w-[92cqw] flex-col gap-1 rounded-lg border border-danger bg-paper px-3 py-2 shadow-card-hover'
+    >
       {hasFailedNotes && <UnsavedNotesMessage onRetry={onRetryNotes} />}
       {problem && <GroupingProblemMessage problem={problem} />}
     </div>
