@@ -6,6 +6,7 @@ import {
   type CreateBoardFields,
 } from '@/components/forms/create-board-form'
 import { SaveFailedMessage } from '@/components/save-failed-message'
+import { boardPath } from '@/utils/board-url'
 import { saveJson } from '@/utils/save-json'
 import type { CreateBoardModalProps } from './types'
 
@@ -32,7 +33,7 @@ export function CreateBoardModal({
   const handleSubmit = (fields: CreateBoardFields) =>
     save(
       () => createBoard(fields),
-      id => router.push(`/retro/${id}`),
+      id => router.push(boardPath(id)),
     )
 
   return (

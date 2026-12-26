@@ -45,6 +45,7 @@ import {
   useBoardControlsActions,
   useBoardControlsState,
 } from '@/providers/retro-board/controls'
+import { boardApiPath } from '@/utils/board-url'
 import { isRepeatClick } from '@/utils/is-repeat-click'
 import { saveJson } from '@/utils/save-json'
 import type { FacilitatorItem } from './types'
@@ -135,7 +136,7 @@ export function FacilitatorView() {
       (targetCardId: string) =>
       async (data: { content: string; assignedToId?: string }) => {
         const newActionItem = await saveJson(
-          `/api/board/${id}/card/${targetCardId}/action-item`,
+          boardApiPath(id, `card/${targetCardId}/action-item`),
           'POST',
           data,
         )
