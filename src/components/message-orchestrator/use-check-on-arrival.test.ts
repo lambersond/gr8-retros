@@ -12,17 +12,17 @@ jest.mock('@/providers/retro-board/board-settings', () => ({
 describe('message-orchestrator/use-check-on-arrival', () => {
   it.each([
     ['a board that can switch to a canvas', true, false, 1],
-    ['a board that was behind the sign-in screen', false, true, 1],
+    ['a board that may be old', false, true, 1],
     ['no other board', false, false, 0],
   ])(
     'loads %s again once it is listening',
-    async (_, canSwitch, hasWaited, times) => {
+    async (_, canSwitch, mayBeOld, times) => {
       mockIsCanvasEnabled = canSwitch
       const attached = Promise.withResolvers<never>()
       const channel = { whenState: () => attached.promise }
       const reload = jest.fn(async () => {})
       const { rerender } = renderHook(() =>
-        useCheckOnArrival(channel, reload, hasWaited),
+        useCheckOnArrival(channel, reload, mayBeOld),
       )
       expect(reload).not.toHaveBeenCalled()
 

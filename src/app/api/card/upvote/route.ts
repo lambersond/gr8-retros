@@ -15,6 +15,7 @@ export const POST = withUser(
     const upvoteCard = await cardService.upvoteCard({
       cardId: body.cardId,
       userId: user.id,
+      isUpvoted: body.isUpvoted,
     })
 
     return NextResponse.json(upvoteCard)

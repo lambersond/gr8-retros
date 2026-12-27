@@ -20,7 +20,8 @@ jest.mock('@/providers/ably', () => ({
   ABLY_RECONNECTED_EVENT: 'reconnected',
   askBeforeLeaving: jest.fn(),
 }))
-jest.mock('next/navigation', () => ({ useRouter: () => ({}) }))
+const mockRouter = { refresh: jest.fn() }
+jest.mock('next/navigation', () => ({ useRouter: () => mockRouter }))
 jest.mock('@/providers/board-memberships', () => ({
   useBoardMemberships: () => ({}),
 }))
@@ -77,7 +78,7 @@ const open = (board: Board) =>
     <BoardSettingsProvider settings={board.settings} boardName='Sprint 42'>
       <BoardColumnsProvider board={board}>
         <BoardCardsProvider board={board}>
-          <MessageOrchestrator boardId='board-1' hasWaited={false}>
+          <MessageOrchestrator boardId='board-1' mayBeOld={false}>
             <BoardShareButton id='board-1' onShowPhonePanel={jest.fn()} />
             <BoardView hasPhonePanel={false} onClosePhonePanel={jest.fn()} />
           </MessageOrchestrator>
@@ -110,5 +111,20 @@ describe('a tab that hears of a change to the board', () => {
     await hear('CREATE_INVITATION_LINK')
 
     expect(await screen.findByRole('button')).toBeInTheDocument()
+  })
+
+  it('goes back to the server when it may not stay on a private board', async () => {
+    jest.useFakeTimers()
+    open(boardWith({ isPrivate: false }))
+    jest
+      .mocked(boardService.getOpenBoardAgain)
+      .mockResolvedValue({ board: undefined } as never)
+
+    await hear('UPDATE_BOARD_SETTINGS', { isPrivate: true })
+    expect(mockRouter.refresh).not.toHaveBeenCalled()
+    await act(() => jest.runOnlyPendingTimersAsync())
+    jest.useRealTimers()
+
+    expect(mockRouter.refresh).toHaveBeenCalledTimes(1)
   })
 })

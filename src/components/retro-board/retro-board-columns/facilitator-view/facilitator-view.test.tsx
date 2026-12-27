@@ -151,7 +151,9 @@ describe('components/retro-board/retro-board-columns/facilitator-view', () => {
       act(async () => {
         const answered = waiting
         waiting = []
-        for (const resolve of answered) resolve({ ok } as Response)
+        for (const resolve of answered) {
+          resolve({ ok, json: async () => ({}) } as Response)
+        }
       })
   })
 

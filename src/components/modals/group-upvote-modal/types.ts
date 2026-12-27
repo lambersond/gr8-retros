@@ -9,5 +9,5 @@ export interface GroupUpvoteCard {
 
 export interface GroupUpvoteModalProps extends ModalProps {
   cards: GroupUpvoteCard[]
-  onUpvote: (cardId: string) => void
+  onUpvote: (cardId: string, isUpvoted: boolean) => void
 }

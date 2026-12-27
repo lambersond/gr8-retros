@@ -10,6 +10,7 @@ export {
   useGroupActions,
   useOrphanedItems,
   useSetDiscussed,
+  useSetUpvoted,
 } from './hooks'
 export type {
   BoardCardsState,

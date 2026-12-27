@@ -1,35 +1,31 @@
-import { isAwaitingSave, saveDiscussed } from './save-discussed'
+import { isAwaitingSave, saveChoice } from './save-choice'
 
 jest.mock('@/utils/telemetry', () => ({ reportIssue: jest.fn() }))
 
-const CARD_ID = 'card-1'
+const KEY = 'discussed card-1'
 
-const sentValues = () =>
-  (globalThis.fetch as jest.Mock).mock.calls.map(
-    ([, init]) => JSON.parse(init.body).isDiscussed,
-  )
-
-describe('providers/retro-board/cards/save-discussed', () => {
-  // Every request waits until the test answers it, in the order they were sent.
+describe('providers/retro-board/cards/save-choice', () => {
+  // Every save waits until the test answers it, in the order they were sent.
   let answers: ((ok: boolean) => Promise<void>)[]
   const show = jest.fn()
+  const send = jest.fn()
   const share = jest.fn(async () => {})
 
-  const save = (isDiscussed: boolean) =>
-    saveDiscussed({ cardId: CARD_ID, isDiscussed, show, share })
+  const save = (choice: boolean, key = KEY) =>
+    saveChoice({ key, choice, issue: 'card', show, save: send, share })
 
   beforeEach(() => {
-    jest.clearAllMocks()
     answers = []
-    globalThis.fetch = jest.fn(
+    send.mockImplementation(
       () =>
-        new Promise(resolve => {
+        new Promise<void>((resolve, reject) => {
           answers.push(async ok => {
-            resolve({ ok } as Response)
+            if (ok) resolve()
+            else reject(new Error('refused'))
             await new Promise(done => setTimeout(done))
           })
         }),
-    ) as jest.Mock
+    )
   })
 
   it('shows the change before it is saved, and shares it only after', async () => {
@@ -45,10 +41,10 @@ describe('providers/retro-board/cards/save-discussed', () => {
 
   it('holds back changes others share only while it is saving', async () => {
     save(true)
-    expect(isAwaitingSave(CARD_ID, false)).toBe(true)
+    expect(isAwaitingSave(KEY, false)).toBe(true)
 
     await answers[0](true)
-    expect(isAwaitingSave(CARD_ID, false)).toBe(false)
+    expect(isAwaitingSave(KEY, false)).toBe(false)
   })
 
   it('saves a change made mid-save after the first, and shares only the last', async () => {
@@ -56,10 +52,10 @@ describe('providers/retro-board/cards/save-discussed', () => {
     save(false)
 
     expect(show.mock.calls).toEqual([[true], [false]])
-    expect(sentValues()).toEqual([true])
+    expect(send.mock.calls).toEqual([[true]])
 
     await answers[0](true)
-    expect(sentValues()).toEqual([true, false])
+    expect(send.mock.calls).toEqual([[true], [false]])
     expect(share).not.toHaveBeenCalled()
 
     await answers[1](true)
@@ -76,7 +72,7 @@ describe('providers/retro-board/cards/save-discussed', () => {
 
   it('leaves the card as someone else marked it when the save fails', async () => {
     save(true)
-    isAwaitingSave(CARD_ID, true)
+    isAwaitingSave(KEY, true)
     await answers[0](false)
 
     expect(show).toHaveBeenLastCalledWith(true)
@@ -100,12 +96,15 @@ describe('providers/retro-board/cards/save-discussed', () => {
     expect(share.mock.calls).toEqual([[true]])
   })
 
-  it('treats a lost connection as a failed save', async () => {
-    globalThis.fetch = jest.fn().mockRejectedValue(new TypeError('offline'))
+  it('keeps apart what is about something else', async () => {
+    save(true)
+    save(false, 'upvoted card-1 me')
 
-    await save(true)
+    expect(send.mock.calls).toEqual([[true], [false]])
+    expect(isAwaitingSave('upvoted card-1 someone', true)).toBe(false)
 
-    expect(show).toHaveBeenLastCalledWith(false)
-    expect(share).not.toHaveBeenCalled()
+    await answers[1](true)
+    expect(share.mock.calls).toEqual([[false]])
+    await answers[0](true)
   })
 })

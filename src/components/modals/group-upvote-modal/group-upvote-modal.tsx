@@ -2,7 +2,7 @@ import clsx from 'clsx'
 import { ArrowBigUp } from 'lucide-react'
 import { Modal } from '@/components/common'
 import { useModals } from '@/hooks/use-modals'
-import type { GroupUpvoteModalProps } from './types'
+import type { GroupUpvoteCard, GroupUpvoteModalProps } from './types'
 
 export function GroupUpvoteModal({
   open = true,
@@ -15,8 +15,8 @@ export function GroupUpvoteModal({
     closeModal('GroupUpvoteModal')
   }
 
-  const handleUpvote = (cardId: string) => {
-    onUpvote(cardId)
+  const handleUpvote = ({ id, isUpvoted }: GroupUpvoteCard) => {
+    onUpvote(id, !isUpvoted)
     onClose()
   }
 
@@ -26,7 +26,7 @@ export function GroupUpvoteModal({
         {cards?.map(card => (
           <li key={card.id}>
             <button
-              onClick={() => handleUpvote(card.id)}
+              onClick={() => handleUpvote(card)}
               className={clsx(
                 'w-full flex items-center gap-3 rounded-lg',
                 'border border-border-light px-4 py-3',

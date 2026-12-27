@@ -72,6 +72,8 @@ export default function RootLayout({
       <body
         className={`${geistMono.variable} ${geistSans.variable} antialiased`}
       >
+        {/* Before the page: one that can't be drawn at all is reported too. */}
+        <Analytics />
         <SessionWrapper
           isAuthEnabled={
             process.env.AUTH_GOOGLE_ENABLED?.toLowerCase() === 'true'
@@ -79,7 +81,6 @@ export default function RootLayout({
         >
           {children}
         </SessionWrapper>
-        <Analytics />
         <SpeedInsights />
       </body>
     </html>

@@ -16,7 +16,7 @@ export type CardMessageData =
   | MessageStruct<BoardCardsMessageType.DELETE_CARD, { cardId: string }>
   | MessageStruct<
       BoardCardsMessageType.TOGGLE_UPVOTE,
-      { cardId: string; userId: string }
+      { cardId: string; userId: string; isUpvoted?: boolean }
     >
   | MessageStruct<
       BoardCardsMessageType.ADD_ACTION_ITEM,
