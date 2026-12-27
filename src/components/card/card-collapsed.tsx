@@ -21,12 +21,11 @@ export function CardCollapsed({
   isUpvoted = false,
   isDiscussed = false,
   createdBy = 'Anonymous',
-  currentUserId = 'temp-user-id',
   comments = [],
   votes,
 }: Readonly<CardProps>) {
-  const { handleDiscussed, handleEdit, handleUpvote, openCommentsSidebar } =
-    useCard({ cardId: id, currentUserId })
+  const { handleDiscussed, handleEdit, handleUpvoted, openCommentsSidebar } =
+    useCard({ cardId: id })
   const { user, userPermissions } = useBoardPermissions()
   const { settings } = useBoardSettings()
 
@@ -34,7 +33,7 @@ export function CardCollapsed({
     s => s.boardControls.facilitatorMode.isActive,
   )
   const canUpvote = userPermissions['upvoting.restricted.canUpvote']
-  const upvoteAction = canUpvote ? handleUpvote : undefined
+  const upvoteAction = canUpvote ? handleUpvoted(!isUpvoted) : undefined
 
   return (
     <div className='flex flex-col w-full'>

@@ -64,6 +64,19 @@ describe('server/card/card-service', () => {
     )
   })
 
+  it('keeps an upvote that is given again', async () => {
+    const card = { ...CARD, upvotedBy: ['me'] }
+    prismaMock.card.findUnique.mockResolvedValue(card as never)
+
+    await upvoteCard({ cardId: 'card-1', userId: 'me', isUpvoted: true })
+
+    expect(prismaMock.card.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ upvotedBy: ['me'] }),
+      }),
+    )
+  })
+
   it('takes groups along when the type of a column changes', async () => {
     await updateManyCardColumnTypes('board-1', [{ from: 'GOOD', to: 'START' }])
 

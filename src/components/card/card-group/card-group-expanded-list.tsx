@@ -74,7 +74,6 @@ export function CardGroupExpandedList({
               isUpvoted={card.upvotedBy.includes(currentUserId ?? '')}
               isDiscussed={card.isDiscussed}
               createdBy={card.createdBy}
-              currentUserId={currentUserId}
               comments={card.comments}
             />
           </div>

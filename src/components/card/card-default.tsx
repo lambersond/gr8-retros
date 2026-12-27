@@ -36,7 +36,6 @@ export function CardDefault({
   isDiscussed = false,
   createdBy = 'Anonymous',
   actionItems = [],
-  currentUserId = 'temp-user-id',
   comments = [],
   votes,
   isMergeTarget = false,
@@ -46,9 +45,9 @@ export function CardDefault({
     handleDelete,
     handleDiscussed,
     handleEdit,
-    handleUpvote,
+    handleUpvoted,
     openCommentsSidebar,
-  } = useCard({ cardId: id, currentUserId })
+  } = useCard({ cardId: id })
   const { user, userPermissions } = useBoardPermissions()
   const { settings } = useBoardSettings()
 
@@ -98,7 +97,7 @@ export function CardDefault({
   const actionsItemsExist = actionItems.length > 0
   const actionsItemsComplete = actionItems.every(item => item.isDone)
 
-  const upvoteAction = canUpvote ? handleUpvote : undefined
+  const upvoteAction = canUpvote ? handleUpvoted(!isUpvoted) : undefined
 
   return (
     <summary

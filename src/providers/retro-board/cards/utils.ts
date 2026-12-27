@@ -71,6 +71,11 @@ export function updateCard(
   return { ...state, cards: { ...state.cards, [cardId]: updater(card) } }
 }
 
+/** What a choice that is being saved is about: see `saveChoice`. */
+export const discussedKey = (cardId: string) => `discussed ${cardId}`
+export const upvotedKey = (cardId: string, userId: string) =>
+  `upvoted ${cardId} ${userId}`
+
 /** What was read again after being offline can already have what is added. */
 export function addOnce<T extends { id: string }>(items: T[], item: T) {
   return items.some(({ id }) => id === item.id) ? items : [...items, item]

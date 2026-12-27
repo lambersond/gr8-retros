@@ -15,12 +15,12 @@ import type { Board } from '@/types'
 export function RetroBoardProviders({
   board,
   mayBeGuided,
-  hasWaited,
+  mayBeOld,
   children,
 }: Readonly<{
   board: Board
   mayBeGuided: boolean
-  hasWaited: boolean
+  mayBeOld: boolean
   children: React.ReactNode
 }>) {
   return (
@@ -44,7 +44,7 @@ export function RetroBoardProviders({
                       >
                         <MessageOrchestrator
                           boardId={board.id}
-                          hasWaited={hasWaited}
+                          mayBeOld={mayBeOld}
                         >
                           {children}
                         </MessageOrchestrator>

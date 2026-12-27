@@ -1,7 +1,8 @@
 import { useMemo } from 'react'
 import { BoardCardsMessageType } from '../enums'
 import { useBoardCardsDispatch } from '../provider'
-import { isAwaitingSave } from '../save-discussed'
+import { isAwaitingSave } from '../save-choice'
+import { discussedKey, upvotedKey } from '../utils'
 import { useBoardColumns } from '@/providers/retro-board/columns'
 import { toPlaces } from '@/utils/canvas/layout'
 
@@ -35,7 +36,7 @@ export function useBoardCardsMessageHandlers() {
           // An older change arriving mid-save would flip the card back.
           if (
             'isDiscussed' in patch &&
-            isAwaitingSave(cardId, patch.isDiscussed)
+            isAwaitingSave(discussedKey(cardId), patch.isDiscussed)
           ) {
             return
           }
@@ -64,11 +65,14 @@ export function useBoardCardsMessageHandlers() {
         },
 
         [BoardCardsMessageType.TOGGLE_UPVOTE]: data => {
-          const { cardId, userId } = data.payload
+          const { cardId, userId, isUpvoted } = data.payload
+          // As above: only ever holds back this person's own upvote.
+          if (isAwaitingSave(upvotedKey(cardId, userId), isUpvoted)) return
           dispatch({
             type: BoardCardsMessageType.TOGGLE_UPVOTE,
             cardId,
             userId,
+            isUpvoted,
           })
         },
 

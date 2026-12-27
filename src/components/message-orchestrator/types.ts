@@ -1,6 +1,6 @@
 export type MessageOrchestratorProps = {
   children: React.ReactNode
   boardId: string
-  /** On the sign-in screen, while others went on. */
-  hasWaited: boolean
+  /** Others may have gone on since it was loaded. */
+  mayBeOld: boolean
 }

@@ -8,47 +8,27 @@ import { useBoardMembers } from '@/providers/retro-board/board-settings'
 import {
   BoardCardsMessageType,
   useSetDiscussed,
+  useSetUpvoted,
 } from '@/providers/retro-board/cards'
 import { boardApiPath } from '@/utils/board-url'
 import { saveJson } from '@/utils/save-json'
 
-export function useCard({
-  cardId,
-  currentUserId,
-}: {
-  cardId: string
-  currentUserId?: string
-}) {
+export function useCard({ cardId }: { cardId: string }) {
   const { openModal } = useModals()
   const id = useBoardId()
   const { publish } = useChannel()
   const { openSidebar } = useCommentsSidebarActions()
   const members = useBoardMembers()
   const setDiscussed = useSetDiscussed()
+  const setUpvoted = useSetUpvoted()
 
   const assignableUsers = members.map(member => member.user)
 
-  const handleUpvote = async (event: React.MouseEvent<HTMLButtonElement>) => {
-    event.preventDefault()
-
-    const resp = await fetch('/api/card/upvote', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      credentials: 'include',
-      body: JSON.stringify({ cardId }),
-    })
-
-    if (resp.ok && currentUserId) {
-      publish({
-        data: {
-          type: BoardCardsMessageType.TOGGLE_UPVOTE,
-          payload: { cardId, userId: currentUserId },
-        },
-      })
+  const handleUpvoted =
+    (isUpvoted: boolean) => (event: React.MouseEvent<HTMLButtonElement>) => {
+      event.preventDefault()
+      setUpvoted(cardId, isUpvoted)
     }
-  }
 
   const handleDiscussed =
     (isDiscussed: boolean) => (event: React.MouseEvent<HTMLButtonElement>) => {
@@ -188,7 +168,7 @@ export function useCard({
   }
 
   return {
-    handleUpvote,
+    handleUpvoted,
     handleDiscussed,
     handleEdit,
     handleDelete,

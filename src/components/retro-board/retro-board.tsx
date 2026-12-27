@@ -10,6 +10,7 @@ import { SideEffectsHandler } from '../side-effects-handler'
 import { SignInGate } from '../signin-gate'
 import { BoardShareButton } from './board-share-button'
 import { BoardView } from './board-view'
+import { useWasShown } from './hooks/use-was-shown'
 import { RetroBoardHeader } from './retro-board-header'
 import { RetroBoardProviders } from './retro-board-providers'
 import { COOKIE_KEY_RETRO_TIPS_ACK } from '@/constants/cookies'
@@ -43,6 +44,7 @@ export function RetroBoard({
   const shouldShowGate =
     status === 'unauthenticated' && !continueAnyway && !allowDirectGuestAccess
   const [hasWaited] = useState(shouldShowGate)
+  const wasShown = useWasShown(board)
 
   // Show the retro tips at most once per mount, and never once acknowledged
   // (the cookie is set on close for everyone). The ref guard keeps incidental
@@ -71,7 +73,7 @@ export function RetroBoard({
       <RetroBoardProviders
         board={board}
         mayBeGuided={mayBeGuided}
-        hasWaited={hasWaited}
+        mayBeOld={hasWaited || wasShown}
       >
         <BoardShareButton
           id={board.id}

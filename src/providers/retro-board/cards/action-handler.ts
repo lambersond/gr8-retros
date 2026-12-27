@@ -7,6 +7,7 @@ import {
   BoardCardsSortOptions,
 } from './enums'
 import * as utils from './utils'
+import { withUpvote } from '@/utils/with-upvote'
 import type {
   ActionHandler,
   BoardCardsReducerAction,
@@ -98,16 +99,12 @@ export const boardCardActionHandlers: {
     }
   },
   [BoardCardsMessageType.TOGGLE_UPVOTE]: (state, action) => {
-    const { cardId, userId } = action
+    const { cardId, userId, isUpvoted } = action
 
-    return utils.updateCard(state, cardId, card => {
-      const hasUpvoted = card.upvotedBy.includes(userId)
-      const upvotedBy = hasUpvoted
-        ? card.upvotedBy.filter(id => id !== userId)
-        : [...card.upvotedBy, userId]
-
-      return { ...card, upvotedBy }
-    })
+    return utils.updateCard(state, cardId, card => ({
+      ...card,
+      upvotedBy: withUpvote(card.upvotedBy, userId, isUpvoted),
+    }))
   },
   [BoardCardsMessageType.ADD_ACTION_ITEM]: (state, action) => {
     const { cardId, actionItem } = action

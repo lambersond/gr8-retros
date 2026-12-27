@@ -19,6 +19,7 @@ jest.mock('@/providers/retro-board/board-settings', () => ({
 jest.mock('@/providers/retro-board/cards', () => ({
   BoardCardsMessageType: {},
   useSetDiscussed: () => mockSetDiscussed,
+  useSetUpvoted: () => jest.fn(),
 }))
 
 function DiscussedAction() {

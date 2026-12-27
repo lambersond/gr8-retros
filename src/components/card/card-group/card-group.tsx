@@ -1,7 +1,6 @@
 'use client'
 
 import { useCallback, useMemo, useState } from 'react'
-import { useChannel } from 'ably/react'
 import clsx from 'clsx'
 import {
   CircleAlert,
@@ -23,10 +22,10 @@ import {
   useBoardSettings,
 } from '@/providers/retro-board/board-settings'
 import {
-  BoardCardsMessageType,
   useBoardCards,
   useGroupActions,
   useSetDiscussed,
+  useSetUpvoted,
 } from '@/providers/retro-board/cards'
 import { useBoardControlsState } from '@/providers/retro-board/controls'
 import type { CardGroupAggregates, CardGroupProps } from './types'
@@ -52,8 +51,8 @@ export function CardGroup({
   const { settings } = useBoardSettings()
   const { userPermissions } = useBoardPermissions()
   const { openModal } = useModals()
-  const { publish } = useChannel()
   const setDiscussed = useSetDiscussed()
+  const setUpvoted = useSetUpvoted()
   const { renameGroup } = useGroupActions()
   const { openGroupSidebar } = useCommentsSidebarActions()
   const canUpvote = userPermissions['upvoting.restricted.canUpvote']
@@ -151,25 +150,10 @@ export function CardGroup({
           upvotes: c.upvotedBy?.length ?? 0,
           isUpvoted: c.upvotedBy?.includes(currentUserId ?? ''),
         })),
-        onUpvote: async (cardId: string) => {
-          const resp = await fetch('/api/card/upvote', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            credentials: 'include',
-            body: JSON.stringify({ cardId }),
-          })
-          if (resp.ok && currentUserId) {
-            publish({
-              data: {
-                type: BoardCardsMessageType.TOGGLE_UPVOTE,
-                payload: { cardId, userId: currentUserId },
-              },
-            })
-          }
-        },
+        onUpvote: setUpvoted,
       })
     },
-    [memberCards, currentUserId, openModal, publish],
+    [memberCards, currentUserId, openModal, setUpvoted],
   )
 
   const handleOpenComments = useCallback(() => {

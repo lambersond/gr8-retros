@@ -40,6 +40,8 @@ export type BoardCardsReducerAction =
       type: BoardCardsMessageType.TOGGLE_UPVOTE
       cardId: string
       userId: string
+      /** The opposite of what it was if left out. */
+      isUpvoted?: boolean
     }
   | {
       type: BoardCardsMessageType.ADD_ACTION_ITEM

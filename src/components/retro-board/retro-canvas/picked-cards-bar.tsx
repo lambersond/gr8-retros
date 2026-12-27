@@ -43,7 +43,6 @@ export function PickedCardsBar({
   const card = cards[pickedIds[0]]
   const { handleEdit, handleDelete } = useCard({
     cardId: card.id,
-    currentUserId: user.id,
   })
   const isOwnCard = pickedIds.length === 1 && card.creatorId === user.id
 
