@@ -93,6 +93,25 @@ describe('server/board-settings/board-settings-service', () => {
   })
 
   it.each([
+    ['refuses a setting above the plan', PaymentTier.SUPPORTER, true, 0],
+    ['also when written in another way', PaymentTier.FREE, { set: true }, 0],
+    ['turns on what the plan includes', PaymentTier.BELIEVER, true, 1],
+    ['turns off anything', PaymentTier.FREE, false, 1],
+  ])('%s', async (_, paymentTier, isAiSummaryEnabled, times) => {
+    prismaMock.boardMember.findFirst.mockResolvedValue({
+      user: { paymentTier },
+    } as never)
+    prismaMock.boardSettings.update.mockResolvedValue({} as never)
+
+    const result = await updateSettingById('settings-1', 'owner', {
+      isAiSummaryEnabled,
+    })
+
+    expect('error' in result).toBe(times === 0)
+    expect(prismaMock.boardSettings.update).toHaveBeenCalledTimes(times)
+  })
+
+  it.each([
     ['takes everyone off the canvas with its setting', true, 1],
     ['has nobody to take off it in the columns', false, 0],
   ])('%s', async (_, isCanvas, times) => {

@@ -3,7 +3,7 @@
 
 import { Prisma } from '@prisma/client'
 import prisma from '@/clients/prisma'
-import { BoardRole } from '@/enums'
+import { BoardRole, PaymentTier } from '@/enums'
 import { NOTES_COLUMN } from '@/utils/canvas/constants'
 import { buildDefaultColumnData, buildNotesColumn } from '@/utils/column-utils'
 
@@ -23,6 +23,14 @@ export async function updateSettingById(
     },
     data: patch,
   })
+}
+
+export async function findOwnerTier(settingsId: string) {
+  const owner = await prisma.boardMember.findFirst({
+    where: { role: BoardRole.OWNER, settingsId },
+    select: { user: { select: { paymentTier: true } } },
+  })
+  return owner?.user.paymentTier ?? PaymentTier.FREE
 }
 
 export async function claimBoardSettings(settingsId: string, userId: string) {

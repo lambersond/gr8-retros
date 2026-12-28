@@ -2,6 +2,9 @@
 
 import { createOpenAI } from '@ai-sdk/openai'
 import { generateText } from 'ai'
+import { getSessionUserIdOrCookie } from '@/lib/auth-handlers'
+import { ForbiddenError } from '@/lib/errors'
+import { boardAccessService } from '@/server/board-access'
 
 const gateway = createOpenAI({
   baseURL: 'https://ai-gateway.vercel.sh/v1',
@@ -30,10 +33,19 @@ type SessionStats = {
 }
 
 export async function generateSessionSummary(
+  boardId: string,
   cards: SummaryCard[],
   columnLabels: Record<string, string>,
   stats: SessionStats,
 ): Promise<string> {
+  const userId = await getSessionUserIdOrCookie()
+  const board = await boardAccessService.requireFacilitatorActions(
+    boardId,
+    userId,
+  )
+  // Only a board whose plan includes it can turn it on.
+  if (!board.settings?.isAiSummaryEnabled) throw new ForbiddenError()
+
   if (cards.length === 0) return ''
 
   const cardsByColumn: Record<string, SummaryCard[]> = {}

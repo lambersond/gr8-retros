@@ -149,14 +149,23 @@ export async function handleSubscriptionDeleted(
     return
   }
 
-  await prisma.user.update({
-    where: { id: userId },
+  // Stripe can send this again later. By then they may have a new plan, which
+  // they started as a new customer.
+  const { count } = await prisma.user.updateMany({
+    where: {
+      id: userId,
+      OR: [
+        { stripeCustomerId: subscription.customer as string },
+        { stripeCustomerId: null },
+      ],
+    },
     data: {
       paymentTier: PaymentTier.FREE,
       currentPeriodEnd: null,
       pendingPaymentTier: null,
     },
   })
+  if (count === 0) return
 
   logger.info(`[stripe] Subscription ended for user ${userId} — reset to FREE`)
 }

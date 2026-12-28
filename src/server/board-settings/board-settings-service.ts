@@ -23,6 +23,12 @@ const TIER_GATED_SETTINGS: Record<string, PaymentTier> = {
   isAiSummaryEnabled: PaymentTier.BELIEVER,
 }
 
+/** The settings that a board whose owner has this plan can't turn on. */
+const lockedSettings = (tier: PaymentTier) =>
+  Object.keys(TIER_GATED_SETTINGS).filter(
+    key => TIER_ORDER[tier] < TIER_ORDER[TIER_GATED_SETTINGS[key]],
+  )
+
 export async function updateSettingById(
   id: string,
   userId: string,
@@ -37,6 +43,19 @@ export async function updateSettingById(
       return {
         error: 'INSUFFICIENT_PERMISSIONS',
         message: 'User does not have permission to update settings',
+      }
+    }
+  }
+
+  const turnedOn = Object.keys(TIER_GATED_SETTINGS).filter(
+    key => key in fullPatch && fullPatch[key] !== false,
+  )
+  if (turnedOn.length > 0) {
+    const locked = lockedSettings(await repository.findOwnerTier(id))
+    if (turnedOn.some(key => locked.includes(key))) {
+      return {
+        error: 'PLAN_REQUIRED',
+        message: "This setting is not part of the board's plan",
       }
     }
   }
@@ -256,13 +275,9 @@ export async function transferBoardOwnership(
   }
 
   const newTier = newOwner.paymentTier
-  const settingsPatch: Record<string, boolean> = {}
-
-  for (const [key, requiredTier] of Object.entries(TIER_GATED_SETTINGS)) {
-    if (TIER_ORDER[newTier] < TIER_ORDER[requiredTier]) {
-      settingsPatch[key] = false
-    }
-  }
+  const settingsPatch: Record<string, boolean> = Object.fromEntries(
+    lockedSettings(newTier).map(key => [key, false]),
+  )
 
   try {
     const result = await repository.transferBoardOwnership(

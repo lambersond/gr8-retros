@@ -20,6 +20,7 @@ import {
   getVoteSubmission,
   isInResults,
   tallyVotes,
+  withoutEndedTimer,
 } from './utils'
 import { GuidedPhase, VotingMode, VotingState } from '@/enums'
 import { useAuth } from '@/hooks/use-auth'
@@ -262,38 +263,6 @@ export function RetroBoardControlsProvider({
     syncMusicFromBoard()
   }, [syncTimerFromBoard, syncMusicFromBoard])
 
-  // Reset board state when the local countdown reaches 0.
-  const completedRef = useRef(false)
-
-  useEffect(() => {
-    const isComplete = secondsLeft === 0 && !isRunning
-
-    if (isComplete && !completedRef.current) {
-      completedRef.current = true
-      resetTimerLocally()
-      updateBoardControls({
-        timer: {
-          isCompleted: true,
-          isPlaying: false,
-          remaining: defaultDuration,
-          startedAt: undefined,
-        },
-        music: { ...boardControls.music, shouldPlay: false, isPlaying: false },
-      })
-    }
-
-    if (!isComplete) {
-      completedRef.current = false
-    }
-  }, [
-    secondsLeft,
-    isRunning,
-    defaultDuration,
-    boardControls.music,
-    resetTimerLocally,
-    updateBoardControls,
-  ])
-
   // ---------------------------------------------------------------------------
   // Ticking / ding effects
   // ---------------------------------------------------------------------------
@@ -328,18 +297,13 @@ export function RetroBoardControlsProvider({
   // ---------------------------------------------------------------------------
   // Board control helpers
   // ---------------------------------------------------------------------------
-  const patchTimer = useCallback(
-    (patch: Partial<RetroBoardControls['timer']>) => {
-      updateBoardControls({ timer: { ...boardControls.timer, ...patch } })
-    },
-    [boardControls.timer, updateBoardControls],
-  )
-
   const patchMusic = useCallback(
     (patch: Partial<RetroBoardControls['music']>) => {
-      updateBoardControls({ music: { ...boardControls.music, ...patch } })
+      // A timer that just ran out took its music along, even if not here yet.
+      const { music } = withoutEndedTimer(boardControls)
+      updateBoardControls({ music: { ...music, ...patch } })
     },
-    [boardControls.music, updateBoardControls],
+    [boardControls, updateBoardControls],
   )
 
   const patchVoting = useCallback(
@@ -372,13 +336,14 @@ export function RetroBoardControlsProvider({
       timer: {
         isCompleted: false,
         isPlaying: true,
-        remaining: secondsLeft,
+        remaining: secondsLeft || defaultDuration,
         startedAt: Date.now(),
       },
       music: { ...boardControls.music, shouldPlay: true },
     })
   }, [
     boardControls.music,
+    defaultDuration,
     isRunning,
     pause,
     secondsLeft,
@@ -404,14 +369,28 @@ export function RetroBoardControlsProvider({
     updateBoardControls,
   ])
 
-  const addOneMinute = useCallback(() => {
-    const newSeconds = secondsLeft + 60
-    setSeconds(newSeconds)
-    patchTimer({
-      remaining: newSeconds,
-      startedAt: isRunning ? Date.now() : undefined,
-    })
-  }, [isRunning, secondsLeft, setSeconds, patchTimer])
+  // Asks the board whether the timer runs, since the countdown on screen stops
+  // a moment earlier. A timer that plays without a start would never end.
+  const changeSeconds = useCallback(
+    (newSeconds: number) => {
+      const { timer, music } = boardControls
+      setSeconds(newSeconds)
+      updateBoardControls({
+        timer: {
+          ...timer,
+          remaining: newSeconds,
+          startedAt: timer.isPlaying ? Date.now() : undefined,
+        },
+        music,
+      })
+    },
+    [boardControls, setSeconds, updateBoardControls],
+  )
+
+  const addOneMinute = useCallback(
+    () => changeSeconds(secondsLeft + 60),
+    [changeSeconds, secondsLeft],
+  )
 
   // ---------------------------------------------------------------------------
   // Music actions
@@ -431,17 +410,6 @@ export function RetroBoardControlsProvider({
   const changeTrack = useCallback(
     (option: DropdownOption) => patchMusic({ trackId: option.id }),
     [patchMusic],
-  )
-
-  const handleManualSecondsChange = useCallback(
-    (newSeconds: number) => {
-      setSeconds(newSeconds)
-      patchTimer({
-        remaining: newSeconds,
-        startedAt: isRunning ? Date.now() : undefined,
-      })
-    },
-    [isRunning, setSeconds, patchTimer],
   )
 
   // ---------------------------------------------------------------------------
@@ -680,7 +648,7 @@ export function RetroBoardControlsProvider({
       togglePlay,
       reset,
       addOneMinute,
-      setSeconds: handleManualSecondsChange,
+      setSeconds: changeSeconds,
       toggleMusic,
       changeTrack,
       updateBoardControls,
@@ -749,7 +717,7 @@ export function RetroBoardControlsProvider({
       togglePlay,
       reset,
       addOneMinute,
-      setSeconds: handleManualSecondsChange,
+      setSeconds: changeSeconds,
       toggleMusic,
       changeTrack,
       updateBoardControls,
@@ -773,7 +741,7 @@ export function RetroBoardControlsProvider({
     togglePlay,
     reset,
     addOneMinute,
-    handleManualSecondsChange,
+    changeSeconds,
     toggleMusic,
     changeTrack,
     updateBoardControls,

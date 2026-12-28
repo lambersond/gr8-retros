@@ -1,9 +1,42 @@
 import { MAX_VOTING_LIMIT, MIN_VOTING_LIMIT } from './constants'
-import type { VoteSubmissions } from './types'
+import type { RetroBoardControls, VoteSubmissions } from './types'
 
 export function elapsedSeconds(startedAt?: number) {
   if (!startedAt) return 0
   return Math.max(0, Math.floor((Date.now() - startedAt) / 1000))
+}
+
+/** The moment a running timer runs out. */
+export function timerEndsAt({
+  isPlaying,
+  startedAt,
+  remaining,
+}: RetroBoardControls['timer']) {
+  if (!isPlaying || !startedAt || remaining === undefined) return
+  return startedAt + remaining * 1000
+}
+
+/**
+ * Puts back a timer that has run out, and stops its music. Every tab sees this
+ * coming, so none of them has to tell the rest. A tab that lost its connection
+ * would do so later, with the board controls as it last saw them, and take
+ * everyone back to an earlier step of the retro.
+ */
+export function withoutEndedTimer(
+  controls: RetroBoardControls,
+): RetroBoardControls {
+  const endsAt = timerEndsAt(controls.timer)
+  if (endsAt === undefined || Date.now() < endsAt) return controls
+  return {
+    ...controls,
+    timer: {
+      isCompleted: true,
+      isPlaying: false,
+      remaining: undefined,
+      startedAt: undefined,
+    },
+    music: { ...controls.music, shouldPlay: false, isPlaying: false },
+  }
 }
 
 // Turns the submissions (voter -> the ids they voted for) into results (id ->

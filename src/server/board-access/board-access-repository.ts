@@ -13,6 +13,7 @@ const boardFor = (userId: string) =>
         privateOpenAccess: true,
         ownerId: true,
         isCanvas: true,
+        isAiSummaryEnabled: true,
         members: {
           where: { userId },
           select: { role: true, user: { select: { id: true } } },

@@ -3,9 +3,39 @@ import {
   getVoteSubmission,
   isSessionLead,
   tallyVotes,
+  withoutEndedTimer,
 } from './utils'
+import type { RetroBoardControls } from './types'
 
 describe('providers/retro-board/controls/utils', () => {
+  describe('withoutEndedTimer', () => {
+    it.each([
+      ['stops a timer that ran out, and its music', true, 61, false],
+      ['leaves one that is running', true, 59, true],
+      ['leaves one that was paused long ago', false, 9999, true],
+    ])('%s', (_, isPlaying, secondsAgo, isLeft) => {
+      const controls = {
+        timer: {
+          isPlaying,
+          remaining: 60,
+          startedAt: Date.now() - secondsAgo * 1000,
+        },
+        music: { isPlaying: true, shouldPlay: true, trackId: 'lofi' },
+        guided: { isActive: true, phase: 'GROUP' },
+      } as unknown as RetroBoardControls
+
+      expect(withoutEndedTimer(controls)).toEqual(
+        isLeft
+          ? controls
+          : {
+              ...controls,
+              timer: { isPlaying: false, isCompleted: true },
+              music: { isPlaying: false, shouldPlay: false, trackId: 'lofi' },
+            },
+      )
+    })
+  })
+
   describe('tallyVotes', () => {
     it('groups each voted-for id with its voters', () => {
       expect(

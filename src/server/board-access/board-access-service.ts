@@ -52,12 +52,14 @@ export async function requireBoardRole(
 export async function requireFacilitatorActions(
   boardId: string,
   userId: string,
-) {
+): Promise<BoardForUser> {
   const board = await requireBoardAccess(boardId, userId)
   const isClaimed = !!board.settings?.ownerId
   if (isClaimed && !hasRole(board, BoardRole.FACILITATOR)) {
     throw new ForbiddenError()
   }
+
+  return board
 }
 
 export async function requireCardAccess(cardIds: string[], userId: string) {

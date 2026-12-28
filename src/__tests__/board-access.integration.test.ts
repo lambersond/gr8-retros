@@ -16,6 +16,7 @@ import * as cardUpvote from '@/app/api/card/upvote/route'
 import * as comments from '@/app/api/comments/route'
 import { BoardRole, PaymentTier } from '@/enums'
 import { ForbiddenError } from '@/lib/errors'
+import { generateSessionSummary } from '@/server/ai/generate-session-summary'
 import * as boardRepository from '@/server/board/board-repository'
 import { saveBoardColumns } from '@/server/board-columns/board-columns-service'
 import { canvasService } from '@/server/canvas'
@@ -32,6 +33,8 @@ jest.mock('@/auth', () => ({
 }))
 jest.mock('@/lib/ably', () => ({ publishMessageToChannel: async () => {} }))
 jest.mock('@/server/ai/generate-group-label', () => ({}))
+jest.mock('@ai-sdk/openai', () => ({ createOpenAI: () => jest.fn() }))
+jest.mock('ai', () => ({ generateText: async () => ({ text: 'Good' }) }))
 jest.mock('next/headers', () => ({
   cookies: async () => ({ get: () => {} }),
 }))
@@ -62,6 +65,16 @@ const call = async (route: Route, boardId = 'board-1') => {
 
 const saveColumns = (settingsId = 'settings-1') =>
   saveBoardColumns([], [], settingsId, 'board-1')
+
+const summarize = () =>
+  generateSessionSummary(
+    'board-1',
+    [
+      { content: 'Hello', column: 'GOOD', comments: [], actionItems: [] },
+    ] as never,
+    {},
+    {} as never,
+  )
 
 const COLOR = '#f0fdf4'
 const column = (id: string, label: string, darkTitleText = COLOR) =>
@@ -170,6 +183,7 @@ const OPERATIONS: [string, () => Promise<unknown>][] = [
     'remove orphaned groups',
     () => cardGroupService.deleteCardGroupsByIds(['group-1']),
   ],
+  ['have AI summarize the board', summarize],
   ['change the columns', () => saveColumns()],
   [
     'add notes to a canvas',
@@ -196,6 +210,7 @@ const OPERATIONS: [string, () => Promise<unknown>][] = [
 const ROLE_CHANGES: [string, () => Promise<unknown>, BoardRole][] = [
   ['clear all cards', () => call(cards.DELETE), BoardRole.ADMIN],
   ['change the columns', () => saveColumns(), BoardRole.FACILITATOR],
+  ['have AI summarize the board', summarize, BoardRole.FACILITATOR],
   [
     'switch the view',
     () => canvasService.switchView('board-1', USER, false),
@@ -224,11 +239,13 @@ const boardIs = ({
   role,
   isPrivate = true,
   isClaimed = true,
+  isAiSummaryEnabled = true,
   assignedToId,
 }: {
   role?: BoardRole
   isPrivate?: boolean
   isClaimed?: boolean
+  isAiSummaryEnabled?: boolean
   assignedToId?: string
 }) => {
   const retroSession = {
@@ -237,6 +254,7 @@ const boardIs = ({
       id: 'settings-1',
       isPrivate,
       privateOpenAccess: false,
+      isAiSummaryEnabled,
       ownerId: isClaimed ? 'owner' : undefined,
       members: role ? [{ role, user: { id: USER } }] : [],
     },
@@ -342,6 +360,14 @@ describe('board access', () => {
     await call(completedCards.DELETE)
 
     expect(prismaMock.card.deleteMany).toHaveBeenCalled()
+  })
+
+  it('only has AI summarize a board that turned that on', async () => {
+    boardIs({ role: BoardRole.OWNER })
+    await expect(summarize()).resolves.toBe('Good')
+
+    boardIs({ role: BoardRole.OWNER, isAiSummaryEnabled: false })
+    await expect(summarize()).rejects.toThrow(ForbiddenError)
   })
 
   it("cannot change another board's columns through one's own", async () => {
