@@ -7,6 +7,7 @@ import { PaymentTierBadge } from '@/components/badges'
 import { SectionCard } from '@/components/section-card'
 import { PaymentTier } from '@/enums'
 import { describeFreeGuidedRetros } from '@/utils/guided-retros'
+import { hasSubscription } from '@/utils/payment-tier'
 import type { MyInfoProps } from './types'
 
 export async function MyInfo({
@@ -16,19 +17,7 @@ export async function MyInfo({
   const [data, retrosLeft] = await Promise.all([myInfo, guidedRetrosLeft])
   const tier = data?.paymentTier || PaymentTier.FREE
   return (
-    <SectionCard className='relative flex items-center gap-5'>
-      <div className='absolute top-4 right-4'>
-        {data?.stripeCustomerId ? (
-          <ManageSubscriptionButton />
-        ) : (
-          <Link
-            href='/plans'
-            className='text-sm text-text-secondary hover:text-text-primary transition-colors'
-          >
-            View Subscription Levels
-          </Link>
-        )}
-      </div>
+    <SectionCard className='relative flex max-md:flex-wrap items-center gap-5'>
       <div className='relative flex-shrink-0'>
         {data?.image ? (
           <Image
@@ -63,6 +52,19 @@ export async function MyInfo({
           </p>
         )}
         <LinkedAccounts />
+      </div>
+      {/* A row of its own where it would cover the name. */}
+      <div className='flex flex-wrap gap-x-4 gap-y-1 max-md:basis-full md:absolute md:top-4 md:right-4 md:flex-col md:items-end'>
+        {!hasSubscription(data) && (
+          <Link
+            href='/plans'
+            className='text-sm text-text-secondary hover:text-text-primary transition-colors'
+          >
+            View Subscription Levels
+          </Link>
+        )}
+        {/* Also after cancelling: their invoices are there. */}
+        {data?.stripeCustomerId && <ManageSubscriptionButton />}
       </div>
     </SectionCard>
   )

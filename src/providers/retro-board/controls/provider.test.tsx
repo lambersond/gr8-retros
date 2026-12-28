@@ -15,6 +15,7 @@ let mockFacilitatorModeEnabled: boolean
 let mockFacilitateSessionEnabled: boolean
 let mockDefaultVotingLimit: number
 let mockIsReady: boolean
+let mockSecondsLeft: number
 const mockUpdateBoardControls = jest.fn()
 const mockUpdateBoardControlsAndResetVotes = jest.fn()
 const mockRemoveVoteSubmission = jest.fn()
@@ -69,7 +70,7 @@ jest.mock('@/hooks/use-countdown-timer', () => ({
     start: mockNoop,
     pause: mockNoop,
     setSeconds: mockNoop,
-    secondsLeft: 300,
+    secondsLeft: mockSecondsLeft,
   }),
 }))
 
@@ -105,6 +106,18 @@ jest.mock('@/hooks/use-voting', () => ({
 }))
 
 let actions: RetroBoardControlsActions
+
+/** The countdown is at 0, the board's timer not over yet. */
+function endTimer() {
+  mockSecondsLeft = 0
+  mockControls.timer = {
+    startedAt: Date.now() - 60_000,
+    remaining: 60,
+    isPlaying: true,
+    isCompleted: false,
+  }
+  mockControls.music = { isPlaying: true, shouldPlay: true, trackId: 'track' }
+}
 
 function Actions() {
   actions = useBoardControlsActions(a => a)
@@ -142,6 +155,7 @@ describe('providers/retro-board/controls/provider', () => {
     mockRemoveVoteSubmission.mockReset().mockImplementation(async () => {})
     mockSubmissions = { ann: ['card-1'] }
     mockIsReady = true
+    mockSecondsLeft = 300
     mockFacilitatorModeEnabled = true
     mockFacilitateSessionEnabled = true
     mockDefaultVotingLimit = 3
@@ -183,6 +197,47 @@ describe('providers/retro-board/controls/provider', () => {
       expect(mayBeReflecting).toBe(expected)
     },
   )
+
+  it('writes nothing when the timer gets to 0', () => {
+    mockSecondsLeft = 0
+
+    render(tree())
+
+    expect(mockUpdateBoardControls).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['another minute runs', () => actions.addOneMinute(), 60],
+    ['another time runs', () => actions.setSeconds(120), 120],
+    ['Play starts the usual time', () => actions.togglePlay(), 300],
+  ])('at 0, %s with the music', (_, press, remaining) => {
+    endTimer()
+    setup()
+
+    press()
+
+    expect(mockUpdateBoardControls).toHaveBeenCalledWith(
+      expect.objectContaining({
+        timer: expect.objectContaining({
+          isPlaying: true,
+          remaining,
+          startedAt: expect.any(Number),
+        }),
+        music: expect.objectContaining({ isPlaying: true, shouldPlay: true }),
+      }),
+    )
+  })
+
+  it('leaves the music off when someone picks a track at 0', () => {
+    endTimer()
+    setup()
+
+    actions.changeTrack({ id: 'jazz', label: 'Jazz' })
+
+    expect(mockUpdateBoardControls).toHaveBeenCalledWith({
+      music: { isPlaying: false, shouldPlay: false, trackId: 'jazz' },
+    })
+  })
 
   describe('closeVotingAndDiscuss', () => {
     it('closes voting with the latest tally and starts facilitation in one write', () => {

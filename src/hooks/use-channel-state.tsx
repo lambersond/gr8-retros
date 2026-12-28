@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { GuidedPhase, VotingMode, VotingState } from '@/enums'
 import { useLiveObjectsRoot } from '@/hooks/use-live-objects-root'
-import { clampVotingLimit } from '@/providers/retro-board/controls/utils'
+import {
+  clampVotingLimit,
+  timerEndsAt,
+  withoutEndedTimer,
+} from '@/providers/retro-board/controls/utils'
 import { toWritePromise } from '@/utils/live-object-writes'
 import { createLiveMap } from '@/utils/live-objects'
 import { reportIssue } from '@/utils/telemetry'
@@ -15,6 +19,8 @@ const BOARD_CONTROLS_KEY = 'boardControlsV5'
 // A LiveMap of user id -> card ids. Each person only writes their own key, so
 // concurrent votes never overwrite each other or the board controls.
 const VOTE_SUBMISSIONS_KEY = 'voteSubmissionsV1'
+// Leaves the countdown on screen time to get to 0 and ring.
+const TIMER_END_DELAY_MS = 500
 
 const DEFAULT_BOARD_CONTROLS: RetroBoardControls = {
   timer: {
@@ -47,7 +53,9 @@ const DEFAULT_BOARD_CONTROLS: RetroBoardControls = {
 
 function readBoardControls(root: LivePath): RetroBoardControls {
   const controls = root.get(BOARD_CONTROLS_KEY).compact()
-  return (controls as RetroBoardControls | undefined) ?? DEFAULT_BOARD_CONTROLS
+  return withoutEndedTimer(
+    (controls as RetroBoardControls | undefined) ?? DEFAULT_BOARD_CONTROLS,
+  )
 }
 
 function readVoteSubmissions(root: LivePath): VoteSubmissions {
@@ -163,6 +171,17 @@ export function useBoardControlsLiveMap({
       for (const subscription of subscriptions) subscription.unsubscribe()
     }
   }, [root])
+
+  const endsAt = timerEndsAt(boardControls.timer)
+  useEffect(() => {
+    if (!root || endsAt === undefined) return
+    // One long timeout would be late after the computer has slept.
+    const interval = setInterval(() => {
+      if (Date.now() < endsAt + TIMER_END_DELAY_MS) return
+      setBoardControls(readBoardControls(root))
+    }, TIMER_END_DELAY_MS)
+    return () => clearInterval(interval)
+  }, [root, endsAt])
 
   // A tab still running the code from before voteSubmissionsV1 (open across
   // a deploy) casts into voting.collectedVotes instead of the map. Its votes

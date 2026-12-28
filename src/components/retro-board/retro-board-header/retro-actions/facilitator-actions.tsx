@@ -81,7 +81,7 @@ export function FacilitatorActions({ id }: Readonly<{ id: string }>) {
           : undefined,
       }))
 
-      summary = await generateSessionSummary(summaryCards, columnLabels, {
+      summary = await generateSessionSummary(id, summaryCards, columnLabels, {
         totalCards: stats.totalCards,
         totalGroups: stats.totalGroups,
         totalDiscussed: stats.totalDiscussed,
@@ -111,7 +111,7 @@ export function FacilitatorActions({ id }: Readonly<{ id: string }>) {
       summary,
       sessionData,
     })
-  }, [data, columns, sessionStats, openModal])
+  }, [id, data, columns, sessionStats, openModal])
 
   const hammerOptions = useMemo(() => {
     const exportOptions: MenuOption[] = [

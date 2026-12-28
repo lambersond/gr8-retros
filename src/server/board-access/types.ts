@@ -15,6 +15,7 @@ export type BoardForUser = {
     | (BoardAccessSettings & {
         id: string
         isCanvas: boolean
+        isAiSummaryEnabled: boolean
         members: { role: BoardRole; user: { id: string } }[]
       })
     | null

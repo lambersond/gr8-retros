@@ -5,6 +5,7 @@ import { Check } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useSession, signIn } from 'next-auth/react'
 import { stripeLink } from '@/constants/plans'
+import { hasSubscription } from '@/utils/payment-tier'
 import type { PlanCardProps } from './types'
 
 export function PlanCard({ plan, isYearly }: Readonly<PlanCardProps>) {
@@ -16,9 +17,9 @@ export function PlanCard({ plan, isYearly }: Readonly<PlanCardProps>) {
   const displayNote =
     isYearly && plan.yearlyPriceNote ? plan.yearlyPriceNote : plan.priceNote
 
-  const hasSubscription = !!session?.user?.stripeCustomerId
+  const isSubscribed = hasSubscription(session?.user)
   const isCurrentPlan =
-    hasSubscription &&
+    isSubscribed &&
     !!plan.paymentTier &&
     session?.user?.paymentTier === plan.paymentTier
 
@@ -37,7 +38,7 @@ export function PlanCard({ plan, isYearly }: Readonly<PlanCardProps>) {
       case 'checkout': {
         // If user already has a paid subscription, send them to the billing
         // portal to change plan instead of creating a duplicate subscription.
-        if (hasSubscription) {
+        if (isSubscribed) {
           fetch('/api/stripe/portal', { method: 'POST' })
             .then(res => res.json())
             .then(data => {

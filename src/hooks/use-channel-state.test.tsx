@@ -109,6 +109,8 @@ async function openBoardWithVote() {
 }
 
 describe('hooks/use-channel-state', () => {
+  afterEach(() => jest.useRealTimers())
+
   it('seeds a new board once, with empty submissions', async () => {
     const server = new FakeLiveObjectsServer()
     const first = await connect(server)
@@ -124,6 +126,30 @@ describe('hooks/use-channel-state', () => {
       collectedVotes: {},
     })
     expect(first.current.voteSubmissions).toEqual({})
+  })
+
+  // A tab without a connection would tell them later, with all it knew by then.
+  it('sees a timer run out without telling the others', async () => {
+    const server = new FakeLiveObjectsServer()
+    const board = await connect(server)
+    jest.useFakeTimers()
+    void board.current.updateBoardControls({
+      timer: {
+        startedAt: Date.now(),
+        remaining: 60,
+        isPlaying: true,
+        isCompleted: false,
+      },
+    })
+    await deliver(server)
+    expect(board.current.boardControls.timer.isPlaying).toBe(true)
+
+    // As after the computer has slept: the time is later, few ticks have passed.
+    jest.setSystemTime(Date.now() + 60_000)
+    act(() => jest.advanceTimersByTime(1000))
+
+    expect(board.current.boardControls.timer.isPlaying).toBe(false)
+    expect(server.pending).toBe(0)
   })
 
   it('is ready once updates would be shared rather than dropped', async () => {
@@ -157,6 +183,7 @@ describe('hooks/use-channel-state', () => {
     const server = new FakeLiveObjectsServer()
     const legacy = server.connect()
     const seeding = legacy.root.set('boardControlsV5', {
+      timer: { isPlaying: false, isCompleted: false },
       voting: {
         state: VotingState.OPEN,
         mode: VotingMode.MULTI,
@@ -420,6 +447,7 @@ describe('hooks/use-channel-state', () => {
       // A board whose open round was loaded before the channel detached, so
       // the cast gets past the round check and reaches the refused write.
       const openRound = {
+        timer: { isPlaying: false, isCompleted: false },
         voting: { state: VotingState.OPEN, roundId: 'round-1' },
       }
       const loadedRoot: LivePath = {

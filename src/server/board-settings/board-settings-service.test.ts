@@ -4,12 +4,15 @@
 import { prismaMock } from '../../../jest.setup'
 import {
   claimBoardSettings,
+  removeBoardMember,
   resetBoardSettings,
   transferBoardOwnership,
+  updateBoardMemberRole,
   updateSettingById,
 } from './board-settings-service'
 import { BoardRole, PaymentTier } from '@/enums'
 import { publishMessageToChannel } from '@/lib/ably'
+import { ForbiddenError } from '@/lib/errors'
 import { canvasService } from '@/server/canvas'
 
 jest.mock('@/lib/ably', () => ({ publishMessageToChannel: jest.fn() }))
@@ -28,6 +31,9 @@ const USERS = [
   member('admin', BoardRole.ADMIN, PaymentTier.FREE),
   member('supporter', BoardRole.ADMIN, PaymentTier.SUPPORTER),
 ]
+
+const changeRole = (role: BoardRole) =>
+  updateBoardMemberRole('settings-1', 'supporter', role, 'admin')
 
 describe('server/board-settings/board-settings-service', () => {
   beforeEach(() => {
@@ -53,6 +59,61 @@ describe('server/board-settings/board-settings-service', () => {
       id: true,
       name: true,
     })
+  })
+
+  it.each([BoardRole.OWNER, { set: 'OWNER' }])(
+    'an admin cannot make anyone the owner: %j',
+    async role => {
+      await expect(changeRole(role as BoardRole)).rejects.toThrow(
+        ForbiddenError,
+      )
+
+      expect(prismaMock.boardMember.updateMany).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each([undefined, { not: 'admin' }])(
+    'changes nobody without the id of one person: %j',
+    async id => {
+      const memberId = id as unknown as string
+      for (const change of [
+        updateBoardMemberRole('settings-1', memberId, BoardRole.ADMIN, 'admin'),
+        removeBoardMember('settings-1', memberId, 'admin'),
+      ]) {
+        await expect(change).rejects.toThrow(ForbiddenError)
+      }
+
+      expect(prismaMock.boardMember.updateMany).not.toHaveBeenCalled()
+      expect(prismaMock.boardMember.deleteMany).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each([
+    ['change', () => changeRole(BoardRole.MEMBER), 'updateMany' as const],
+    [
+      'remove',
+      () => removeBoardMember('settings-1', 'supporter', 'admin'),
+      'deleteMany' as const,
+    ],
+  ])('an admin can %s anyone but the owner', async (_, change, method) => {
+    const write = prismaMock.boardMember[method]
+    prismaMock.boardSettings.findUniqueOrThrow.mockResolvedValue({
+      retroSessionId: 'board-1',
+    } as never)
+    write.mockResolvedValue({ count: 1 })
+    await change()
+
+    expect(write.mock.lastCall?.[0]?.where).toEqual({
+      settingsId: 'settings-1',
+      userId: 'supporter',
+      role: { not: BoardRole.OWNER },
+    })
+    expect(publishMessageToChannel).toHaveBeenCalledTimes(1)
+
+    // The owner, or no member any more.
+    write.mockResolvedValue({ count: 0 })
+    await expect(change()).rejects.toThrow(ForbiddenError)
+    expect(publishMessageToChannel).toHaveBeenCalledTimes(1)
   })
 
   it('turns off what a free new owner does not get, but not Guided Mode', async () => {
@@ -90,6 +151,25 @@ describe('server/board-settings/board-settings-service', () => {
     const [args] = prismaMock.boardSettings.update.mock.lastCall ?? []
     expect(args?.data).not.toHaveProperty('isCanvasEnabled')
     expect(canvasService.endCanvas).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['refuses a setting above the plan', PaymentTier.SUPPORTER, true, 0],
+    ['also when written in another way', PaymentTier.FREE, { set: true }, 0],
+    ['turns on what the plan includes', PaymentTier.BELIEVER, true, 1],
+    ['turns off anything', PaymentTier.FREE, false, 1],
+  ])('%s', async (_, paymentTier, isAiSummaryEnabled, times) => {
+    prismaMock.boardMember.findFirst.mockResolvedValue({
+      user: { paymentTier },
+    } as never)
+    prismaMock.boardSettings.update.mockResolvedValue({} as never)
+
+    const result = await updateSettingById('settings-1', 'owner', {
+      isAiSummaryEnabled,
+    })
+
+    expect('error' in result).toBe(times === 0)
+    expect(prismaMock.boardSettings.update).toHaveBeenCalledTimes(times)
   })
 
   it.each([
