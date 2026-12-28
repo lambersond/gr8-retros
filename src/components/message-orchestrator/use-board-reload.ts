@@ -9,6 +9,7 @@ import {
 } from '@/providers/retro-board/board-settings'
 import {
   BoardCardsInternalActionType,
+  useBoardCards,
   useBoardCardsDispatch,
 } from '@/providers/retro-board/cards'
 import {
@@ -39,6 +40,13 @@ export function useBoardReload(boardId: string) {
   const { fetchBoards } = useBoardMemberships()
   const { refetch: fetchAccessRequests } = useBoardAccessRequests()
   const messagesRef = useRef(0)
+  const latestRef = useRef(0)
+  const cards = useBoardCards()
+  const cardsRef = useRef(cards)
+
+  useEffect(() => {
+    cardsRef.current = cards
+  }, [cards])
 
   const show = useCallback(
     (board: Board) => {
@@ -67,19 +75,26 @@ export function useBoardReload(boardId: string) {
   }, [fetchBoards, router])
 
   const reload = useCallback(async () => {
+    latestRef.current += 1
+    const current = latestRef.current
     let failures = 0
     for (let tries = 1; failures < MAX_FAILURES; tries++) {
       const heard = messagesRef.current
+      const shown = cardsRef.current
       try {
         const opened = await boardService.getOpenBoardAgain(boardId)
+        // A newer one took over. Side by side, each would take what the other
+        // shows for a change, and they would never stop.
+        if (latestRef.current !== current) return
         if (!opened) return leave()
         const { board } = opened
         // No longer theirs to open. The server has another screen for that.
         if (!board) return router.refresh()
-        // A change that came in while waiting may not be in what came back. With
-        // a lot going on this is shown all the same, and what it lacks is there
-        // the next time.
-        const isLatest = messagesRef.current === heard
+        // A change that came in while waiting, or that this person made, may not be
+        // in what came back. With a lot going on this is shown all the same, and
+        // what it lacks is there the next time.
+        const isLatest =
+          messagesRef.current === heard && cardsRef.current === shown
         const isOverdue = tries >= MAX_QUICK_TRIES
         if (isLatest || isOverdue) show(board as unknown as Board)
         if (isLatest) return

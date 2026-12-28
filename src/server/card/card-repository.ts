@@ -14,13 +14,6 @@ import type {
 // not say who wrote it.
 const HIDDEN = { creatorId: true } as const
 
-export async function getCardById(cardId: string) {
-  return prisma.card.findUnique({
-    where: { id: cardId },
-    include: { actionItems: true },
-  })
-}
-
 export async function createCard(params: CreateCardParams) {
   const { boardId } = params
   return prisma.$transaction(async tx => {
@@ -96,20 +89,36 @@ export async function markCardDiscussed(params: MarkCardDiscussedParams) {
   })
 }
 
+/**
+ * As `withUpvote`, but by the database and in one go. Many people upvote a card at
+ * once: saving what was read a moment before would undo the others.
+ */
 export async function upvoteCard(params: UpvoteCardParams) {
-  return prisma.card.update({
-    where: { id: params.cardId },
-    data: {
-      upvotedBy: params.upvotedBy,
-      retroSession: {
-        update: {
-          updatedAt: new Date(),
+  const { cardId, userId, isUpvoted = null } = params
+  const [, card] = await prisma.$transaction([
+    prisma.$executeRaw`
+      UPDATE "Card" SET "upvotedBy" = CASE
+        WHEN COALESCE(${isUpvoted}::boolean, ${userId}::text <> ALL("upvotedBy"))
+        THEN array_append(array_remove("upvotedBy", ${userId}::text), ${userId}::text)
+        ELSE array_remove("upvotedBy", ${userId}::text)
+      END
+      WHERE "id" = ${cardId}`,
+    prisma.card.update({
+      where: { id: cardId },
+      data: {
+        // Not done by Prisma for the statement above.
+        updatedAt: new Date(),
+        retroSession: {
+          update: {
+            updatedAt: new Date(),
+          },
         },
       },
-    },
-    omit: HIDDEN,
-    include: { actionItems: true },
-  })
+      omit: HIDDEN,
+      include: { actionItems: true },
+    }),
+  ])
+  return card
 }
 
 export async function updateManyCardColumnTypes(
@@ -159,24 +168,10 @@ export async function deleteCompletedCardsByBoardId(boardId: string) {
   })
 }
 
-export async function deleteCompletedCardsOlderThanNDays(days = 7) {
-  const nDaysAgo = new Date()
-  nDaysAgo.setDate(nDaysAgo.getDate() - days)
-  nDaysAgo.setHours(0, 0, 0, 0)
-
-  return prisma.card.deleteMany({
-    where: {
-      createdAt: {
-        lt: nDaysAgo,
-      },
-      isDiscussed: true,
-      actionItems: {
-        every: { isDone: true },
-      },
-    },
-  })
-}
-
+/**
+ * Counts from the last change to a card. That is when it was marked as discussed, or
+ * later: a card can be written long before the retro it is discussed in.
+ */
 export async function deleteCompletedCardsOlderThanNDaysByBoardId(
   boardId: string,
   days = 7,
@@ -188,7 +183,7 @@ export async function deleteCompletedCardsOlderThanNDaysByBoardId(
   return prisma.card.deleteMany({
     where: {
       retroSessionId: boardId,
-      createdAt: {
+      updatedAt: {
         lt: nDaysAgo,
       },
       isDiscussed: true,

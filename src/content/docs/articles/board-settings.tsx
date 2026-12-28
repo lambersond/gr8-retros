@@ -70,7 +70,7 @@ export default function BoardSettings() {
             name='Card Retention'
             defaultValue='7 days'
             plan='Free'
-            description='How long discussed cards are retained before being automatically removed. Applies to private boards only.'
+            description='How long discussed cards are kept before being automatically removed. The days start again when a card is edited, moved or upvoted. The number of days can only be changed on private boards.'
             indent
           />
         </SettingGroup>

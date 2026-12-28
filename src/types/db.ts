@@ -21,7 +21,9 @@ export interface AddActionItemParams extends CardId {
 }
 
 export interface UpvoteCardParams extends CardId {
-  upvotedBy: string[]
+  userId: string
+  /** Not said by a page from before that was sent along: the opposite, then. */
+  isUpvoted?: boolean
 }
 
 export interface EditCardContentParams extends CardId {

@@ -71,7 +71,7 @@ export type CardMessageData =
     >
   | MessageStruct<
       BoardCardsMessageType.UPDATE_CARD_GROUP,
-      { groupId: string; patch: { label?: string } }
+      { groupId: string; patch: { label?: string; position?: number } }
     >
   | MessageStruct<
       BoardCardsMessageType.UPDATE_CARD_POSITION,

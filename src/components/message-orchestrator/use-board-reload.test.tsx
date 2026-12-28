@@ -3,6 +3,7 @@ import { useBoardReload } from './use-board-reload'
 import { boardService } from '@/server/board'
 
 const mockShowCards = jest.fn()
+let mockCards = {}
 const mockRouter = { refresh: jest.fn(), push: jest.fn() }
 const mockFetchBoards = jest.fn()
 const mockFetchRequests = jest.fn()
@@ -23,6 +24,7 @@ jest.mock('@/providers/retro-board/board-settings', () => ({
 }))
 jest.mock('@/providers/retro-board/cards', () => ({
   ...jest.requireActual('@/providers/retro-board/cards/enums'),
+  useBoardCards: () => mockCards,
   useBoardCardsDispatch: () => mockShowCards,
 }))
 jest.mock('@/providers/retro-board/columns', () => ({
@@ -59,6 +61,22 @@ describe('message-orchestrator/use-board-reload', () => {
     expect(mockShowCards.mock.lastCall[0].board.name).toBe('Latest')
   })
 
+  it('reads it again if this person changed a card while it was loading', async () => {
+    const { rerender } = renderHook(() => useBoardReload('board-1'))
+    let answer!: (board: never) => void
+    getBoard
+      .mockReturnValueOnce(new Promise(resolve => (answer = resolve)))
+      .mockResolvedValueOnce(saved('Latest'))
+
+    await reconnect()
+    mockCards = {}
+    rerender()
+    await act(async () => answer(saved('Too old')))
+
+    await waitFor(() => expect(mockShowCards).toHaveBeenCalledTimes(1))
+    expect(mockShowCards.mock.lastCall[0].board.name).toBe('Latest')
+  })
+
   it('goes on until nothing is missing when changes keep coming in', async () => {
     jest.useFakeTimers()
     const { result } = renderHook(() => useBoardReload('board-1'))
@@ -76,6 +94,21 @@ describe('message-orchestrator/use-board-reload', () => {
 
     const shown = mockShowCards.mock.calls.map(([{ board }]) => board.name)
     expect(shown).toEqual(['Nearly there', 'Latest'])
+  })
+
+  it('leaves it to the newest when it is asked for again meanwhile', async () => {
+    renderHook(() => useBoardReload('board-1'))
+    let answer!: (board: never) => void
+    getBoard
+      .mockReturnValueOnce(new Promise(resolve => (answer = resolve)))
+      .mockResolvedValueOnce(saved('Latest'))
+
+    await reconnect()
+    await reconnect()
+    await act(async () => answer(saved('Too old')))
+
+    const shown = mockShowCards.mock.calls.map(([{ board }]) => board.name)
+    expect(shown).toEqual(['Latest'])
   })
 
   it('tries again when it fails', async () => {

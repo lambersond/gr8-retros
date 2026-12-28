@@ -49,13 +49,14 @@ const board = {
   cards: [
     { id: 'a', column: 'BAD', position: 1 },
     { id: 'b', column: 'GOOD', position: 2 },
+    { id: 'e', column: 'GOOD', position: 2 },
     { id: 'c', column: 'BAD', cardGroupId: 'g' },
     { id: 'd', column: 'BAD', cardGroupId: 'g' },
   ],
   cardGroups: [{ id: 'g', label: 'Builds', column: 'BAD', position: 3 }],
 } as unknown as Board
 
-// The GOOD column, with only card b in it, 100 px tall.
+// The GOOD column, with only card b on screen, 100 px tall.
 const setUp = () => {
   const { result } = renderHook(
     () => ({ ...useColumnDragDrop('GOOD'), ...useBoardCards() }),
@@ -130,9 +131,33 @@ describe('components/retro-board/hooks/use-column-drag-drop', () => {
     expect(result.current.groups).toEqual({})
     expect(result.current.cards.c).toMatchObject({
       column: 'GOOD',
-      position: 2,
+      position: 2.5,
     })
     expect(result.current.cards.d).toMatchObject({ column: 'BAD', position: 5 })
+  })
+
+  it('leaves a card that is put back where it was', async () => {
+    const { result, drop } = setUp()
+    const dragged = document.createElement('div')
+    dragged.dataset.id = 'e'
+    dragged.className = 'dragging'
+    result.current.bodyRef.current!.append(dragged)
+
+    await drop({ id: 'e', kind: 'card' }, UNDER_THE_CARD)
+
+    expect(updateCardPosition).not.toHaveBeenCalled()
+  })
+
+  // Someone can have moved that one to another column at the same moment.
+  it('says nothing about the column of a card that makes room', async () => {
+    const { drop } = setUp()
+
+    await drop({ id: 'a', kind: 'card' }, UNDER_THE_CARD)
+
+    expect(jest.mocked(updateCardPosition).mock.calls).toEqual([
+      [{ cardId: 'a', column: 'GOOD', position: 2.5 }],
+      [{ cardId: 'e', position: 3 }],
+    ])
   })
 
   it('gives a group dropped on a card that card, and its place', async () => {

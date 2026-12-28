@@ -5,6 +5,7 @@ import { prismaMock } from '../../../jest.setup'
 import { updateManyCardColumnTypes } from './card-repository'
 import {
   deleteCardById,
+  deleteCompletedCardsOlderThanNDaysByBoardId,
   editCardContent,
   markCardDiscussed,
   upvoteCard,
@@ -54,8 +55,7 @@ describe('server/card/card-service', () => {
       () => markCardDiscussed({ cardId: 'card-1', isDiscussed: true }),
     ],
   ])('does not tell who wrote a card to someone who %s', async (_, change) => {
-    prismaMock.card.findUnique.mockResolvedValue(CARD as never)
-    prismaMock.card.update.mockClear()
+    prismaMock.$transaction.mockResolvedValue([1, CARD])
 
     await change()
 
@@ -64,17 +64,34 @@ describe('server/card/card-service', () => {
     )
   })
 
-  it('keeps an upvote that is given again', async () => {
-    const card = { ...CARD, upvotedBy: ['me'] }
-    prismaMock.card.findUnique.mockResolvedValue(card as never)
+  // Others can be upvoting it right now.
+  it('leaves it to the database who else has upvoted a card', async () => {
+    prismaMock.$transaction.mockResolvedValue([1, CARD])
 
     await upvoteCard({ cardId: 'card-1', userId: 'me', isUpvoted: true })
 
-    expect(prismaMock.card.update).toHaveBeenLastCalledWith(
+    const [[sql, ...values]] = prismaMock.$executeRaw.mock.calls
+    expect(String(sql)).toContain('UPDATE "Card" SET "upvotedBy"')
+    expect(new Set(values)).toEqual(new Set([true, 'me', 'card-1']))
+    expect(prismaMock.card.update).not.toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({ upvotedBy: ['me'] }),
+        data: expect.objectContaining({ upvotedBy: expect.anything() }),
       }),
     )
+  })
+
+  it('keeps a card that was written long before it was discussed', async () => {
+    jest.useFakeTimers({ now: new Date(2026, 0, 20, 12) })
+
+    await deleteCompletedCardsOlderThanNDaysByBoardId('board-1', 7)
+    jest.useRealTimers()
+
+    const [[{ where } = {}]] = prismaMock.card.deleteMany.mock.calls
+    expect(where).toMatchObject({
+      isDiscussed: true,
+      updatedAt: { lt: new Date(2026, 0, 13) },
+    })
+    expect(where).not.toHaveProperty('createdAt')
   })
 
   it('takes groups along when the type of a column changes', async () => {
