@@ -6,6 +6,7 @@ import { withImpliedSettings } from './utils'
 import { MAX_BOARDS_PER_SUBSCRIPTION } from '@/constants'
 import { BoardRole, PaymentTier } from '@/enums'
 import { publishMessageToChannel } from '@/lib/ably'
+import { ForbiddenError } from '@/lib/errors'
 import { SETTINGS_ROLE_MAP, userHasPermission } from '@/lib/roles'
 import { canvasService } from '@/server/canvas'
 
@@ -22,6 +23,17 @@ const TIER_GATED_SETTINGS: Record<string, PaymentTier> = {
   aiCardGroupNamingEnabled: PaymentTier.BELIEVER,
   isAiSummaryEnabled: PaymentTier.BELIEVER,
 }
+
+/** Only claiming or transferring a board makes someone its owner. */
+const ASSIGNABLE_ROLES = new Set<BoardRole>([
+  BoardRole.ADMIN,
+  BoardRole.FACILITATOR,
+  BoardRole.MEMBER,
+  BoardRole.VIEWER,
+])
+
+/** Without an id, a change would be for every member of the board. */
+const isOnePerson = (memberUserId: unknown) => typeof memberUserId === 'string'
 
 /** The settings that a board whose owner has this plan can't turn on. */
 const lockedSettings = (tier: PaymentTier) =>
@@ -106,12 +118,16 @@ export async function updateBoardMemberRole(
   userId: string,
 ) {
   await userCanManageBoardUsers(userId, settingsId)
-  const updatedMember = await repository.updateBoardMemberRole(
+  if (!isOnePerson(memberUserId) || !ASSIGNABLE_ROLES.has(newRole)) {
+    throw new ForbiddenError()
+  }
+  const { count } = await repository.updateBoardMemberRole(
     settingsId,
     memberUserId,
     newRole,
   )
-  await publishMessageToChannel(updatedMember.settings.retroSessionId, {
+  if (count === 0) throw new ForbiddenError()
+  await publishMessageToChannel(await repository.getBoardId(settingsId), {
     name: 'members-updated',
     data: {
       type: 'UPDATE_MEMBER_ROLE',
@@ -121,7 +137,7 @@ export async function updateBoardMemberRole(
       },
     },
   })
-  return updatedMember
+  return { userId: memberUserId, role: newRole }
 }
 
 export async function removeBoardMember(
@@ -130,11 +146,10 @@ export async function removeBoardMember(
   userId: string,
 ) {
   await userCanManageBoardUsers(userId, settingsId)
-  const removedUser = await repository.removeBoardMember(
-    settingsId,
-    memberUserId,
-  )
-  await publishMessageToChannel(removedUser.settings.retroSessionId, {
+  if (!isOnePerson(memberUserId)) throw new ForbiddenError()
+  const { count } = await repository.removeBoardMember(settingsId, memberUserId)
+  if (count === 0) throw new ForbiddenError()
+  await publishMessageToChannel(await repository.getBoardId(settingsId), {
     name: 'members-updated',
     data: {
       type: 'MEMBER_REMOVED',
@@ -143,7 +158,6 @@ export async function removeBoardMember(
       },
     },
   })
-  return removedUser
 }
 
 async function userCanManageBoardUsers(userId: string, settingsId: string) {

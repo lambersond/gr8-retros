@@ -6,6 +6,7 @@ import { ROLES } from './constants'
 import { Dropdown, IconButton, Modal } from '@/components/common'
 import { useModals } from '@/hooks/use-modals'
 import type { ManageUsersModalProps } from './types'
+import type { BoardRole } from '@/enums'
 import type { AccessRequestItem } from '@/providers/retro-board/board-access-requests'
 
 export function ManageUsersModal({
@@ -57,27 +58,37 @@ export function ManageUsersModal({
     return true
   })
 
+  const showRole = (userId: string, role: BoardRole) =>
+    setMembersList(prev =>
+      prev.map(member =>
+        member.user.id === userId ? { ...member, role } : member,
+      ),
+    )
+
   const handleRoleChange =
-    (userId: string) =>
-    ({ value }: any) => {
-      fetch(`/api/board-settings/${settingsId}/member`, {
+    (userId: string, currentRole: BoardRole) =>
+    async ({ value }: any) => {
+      showRole(userId, value)
+      const res = await fetch(`/api/board-settings/${settingsId}/member`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({ memberUserId: userId, newRole: value }),
       })
+      if (!res.ok) showRole(userId, currentRole)
     }
 
-  const handleRemoveUser = (userId: string) => () => {
-    setMembersList(prev => prev.filter(member => member.user.id !== userId))
-    fetch(`/api/board-settings/${settingsId}/member`, {
+  const handleRemoveUser = (userId: string) => async () => {
+    const res = await fetch(`/api/board-settings/${settingsId}/member`, {
       method: 'DELETE',
       headers: {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ memberUserId: userId }),
     })
+    if (!res.ok) return
+    setMembersList(prev => prev.filter(member => member.user.id !== userId))
   }
 
   const handleAddUser = async ({ value }: any) => {
@@ -154,7 +165,7 @@ export function ManageUsersModal({
           <>
             <Dropdown
               options={rolesList}
-              onSelect={handleRoleChange(member.user.id)}
+              onSelect={handleRoleChange(member.user.id, member.role)}
               selected={getDefaultRole(member.role)}
               width='w-28'
               size='sm'

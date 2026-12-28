@@ -79,50 +79,36 @@ export async function claimBoardSettings(settingsId: string, userId: string) {
   })
 }
 
+// Part of the change itself, so that it also holds while a board is handed over.
+const unlessOwner = (settingsId: string, userId: string) => ({
+  settingsId,
+  userId,
+  role: { not: BoardRole.OWNER },
+})
+
 export async function updateBoardMemberRole(
   settingsId: string,
   userId: string,
   newRole: BoardRole,
 ) {
-  return prisma.boardMember.update({
-    where: {
-      userId_settingsId: {
-        userId,
-        settingsId,
-      },
-    },
-    data: {
-      role: newRole,
-    },
-    select: {
-      userId: true,
-      role: true,
-      settings: {
-        select: {
-          retroSessionId: true,
-        },
-      },
-    },
+  return prisma.boardMember.updateMany({
+    where: unlessOwner(settingsId, userId),
+    data: { role: newRole },
   })
 }
 
 export async function removeBoardMember(settingsId: string, userId: string) {
-  return prisma.boardMember.delete({
-    where: {
-      userId_settingsId: {
-        userId,
-        settingsId,
-      },
-    },
-    select: {
-      userId: true,
-      settings: {
-        select: {
-          retroSessionId: true,
-        },
-      },
-    },
+  return prisma.boardMember.deleteMany({
+    where: unlessOwner(settingsId, userId),
   })
+}
+
+export async function getBoardId(settingsId: string) {
+  const { retroSessionId } = await prisma.boardSettings.findUniqueOrThrow({
+    where: { id: settingsId },
+    select: { retroSessionId: true },
+  })
+  return retroSessionId
 }
 
 // Deleting only the BoardSettings row leaves the RetroSession and its cards
