@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getSession } from 'next-auth/react'
+import { auth } from '@/auth'
+import { PLANS, stripeLink } from '@/constants/plans'
+import { isPaidTier } from '@/utils/payment-tier'
 
 export async function GET(req: NextRequest) {
-  const session = await getSession()
+  const session = await auth()
   const link = req.nextUrl.searchParams.get('link')
 
   // Guard: missing session or link — bounce back to plans
@@ -10,19 +12,21 @@ export async function GET(req: NextRequest) {
     return NextResponse.redirect(new URL('/plans', req.url))
   }
 
-  // Validate that the link points to Stripe — prevents open-redirect abuse
-  let stripeUrl: URL
-  try {
-    stripeUrl = new URL(link)
-    if (stripeUrl.hostname !== 'buy.stripe.com') {
-      return NextResponse.redirect(new URL('/plans', req.url))
-    }
-  } catch {
-    return NextResponse.redirect(new URL('/plans', req.url))
+  // The plans page couldn't tell before they signed in. They change their plan
+  // from there, and would pay twice here.
+  if (isPaidTier(session.user.paymentTier)) {
+    return NextResponse.redirect(new URL('/me', req.url))
   }
+
+  // Only to our own checkout: anyone who uses Stripe has links on the same site
+  const isOurs = [...PLANS.values()].some(plan =>
+    [stripeLink(plan, false), stripeLink(plan, true)].includes(link),
+  )
+  if (!isOurs) return NextResponse.redirect(new URL('/plans', req.url))
 
   // Prefill the user's email and ID so Stripe can associate the checkout
   // with their account and the webhook can find them by client_reference_id
+  const stripeUrl = new URL(link)
   if (session.user.email) {
     stripeUrl.searchParams.set('prefilled_email', session.user.email)
   }

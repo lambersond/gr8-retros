@@ -4,12 +4,12 @@ import * as repository from './card-repository'
 import { publishMessageToChannel } from '@/lib/ably'
 import { getSessionUserIdOrCookie } from '@/lib/auth-handlers'
 import { boardAccessService } from '@/server/board-access'
-import { withUpvote } from '@/utils/with-upvote'
 import type {
   CreateCardParams,
   EditCardContentParams,
   MarkCardDiscussedParams,
   UpdateCardPositionParams,
+  UpvoteCardParams,
 } from '@/types'
 
 // Only its writer can change or delete a card. Sent from here and not by their
@@ -51,31 +51,12 @@ export async function markCardDiscussed(params: MarkCardDiscussedParams) {
   return repository.markCardDiscussed(params)
 }
 
-export async function upvoteCard({
-  cardId,
-  userId,
-  isUpvoted,
-}: {
-  cardId: string
-  userId: string
-  isUpvoted?: boolean
-}) {
-  const foundCard = await repository.getCardById(cardId)
-
-  if (!foundCard) throw new Error('Card not found')
-
-  return repository.upvoteCard({
-    cardId,
-    upvotedBy: withUpvote(foundCard.upvotedBy, userId, isUpvoted),
-  })
+export async function upvoteCard(params: UpvoteCardParams) {
+  return repository.upvoteCard(params)
 }
 
 export async function deleteCompletedCardsByBoardId(boardId: string) {
   return repository.deleteCompletedCardsByBoardId(boardId)
-}
-
-export async function deleteCompletedCardsOlderThanNDays(days = 7) {
-  return repository.deleteCompletedCardsOlderThanNDays(days)
 }
 
 export async function deleteCompletedCardsOlderThanNDaysByBoardId(

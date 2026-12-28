@@ -78,7 +78,7 @@ const open = (board: Board) =>
     <BoardSettingsProvider settings={board.settings} boardName='Sprint 42'>
       <BoardColumnsProvider board={board}>
         <BoardCardsProvider board={board}>
-          <MessageOrchestrator boardId='board-1' mayBeOld={false}>
+          <MessageOrchestrator boardId='board-1'>
             <BoardShareButton id='board-1' onShowPhonePanel={jest.fn()} />
             <BoardView hasPhonePanel={false} onClosePhonePanel={jest.fn()} />
           </MessageOrchestrator>

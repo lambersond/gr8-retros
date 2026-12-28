@@ -2,6 +2,7 @@
 
 import { useCallback, useRef, useState } from 'react'
 import { useChannel } from 'ably/react'
+import { placeBelow } from './place-below'
 import { GuidedPhase } from '@/enums'
 import { useModals } from '@/hooks/use-modals'
 import { useBoardSettings } from '@/providers/retro-board/board-settings'
@@ -14,6 +15,8 @@ import {
 import { useBoardControlsState } from '@/providers/retro-board/controls'
 import { updateCardPosition } from '@/server/card/card-service'
 import { editCardGroup } from '@/server/card-group/card-group-service'
+import { reportIssue } from '@/utils/telemetry'
+import type { ColumnPlace } from './types'
 
 type DropZone =
   { type: 'insert'; index: number } | { type: 'merge'; targetId: string }
@@ -249,13 +252,13 @@ export function useColumnDragDrop(columnType: string) {
     if (outcome === 'saved') await moveGroup(groupId, position)
   }
 
-  // --- Drop + Reorder ---
+  // --- Drop ---
 
   const handleDrop = async (e: React.DragEvent) => {
     e.preventDefault()
     setDropState(undefined)
 
-    let dragData: { id: string; kind: string; fromGroupId?: string }
+    let dragData: Pick<ColumnPlace, 'id' | 'kind'> & { fromGroupId?: string }
     try {
       dragData = JSON.parse(e.dataTransfer.getData('text/plain'))
     } catch {
@@ -280,65 +283,60 @@ export function useColumnDragDrop(columnType: string) {
         ? handleMergeCard(dragId, targetId, fromGroupId)
         : handleMergeGroup(dragId, targetId))
     } else {
-      const rawIndex =
+      const index =
         rawZone.type === 'insert'
           ? rawZone.index
           : mergeZoneToInsertIndex(rects, rawZone.targetId)
-      const index = toFullIndex(rawIndex, draggingFullIndex)
-      await handleReorder(dragId, dragKind, index, fromGroupId)
-    }
-  }
-
-  const handleReorder = async (
-    dragId: string,
-    dragKind: string,
-    _index: number,
-    fromGroupId?: string,
-  ) => {
-    const newPosition = _index + 1
-
-    if (dragKind === 'card') {
+      if (index === draggingFullIndex) return
       if (fromGroupId) {
         const outcome = await leaveGroup({ cardId: dragId, fromGroupId })
         if (outcome !== 'saved') return
       }
-
-      const card = boardCards.cards[dragId]
-      if (
-        !fromGroupId &&
-        card?.position === newPosition &&
-        card?.column === columnType
+      const item = { kind: dragKind, id: dragId }
+      const aboveId = rects[index - 1]?.id
+      const [{ position }, ...others] = placeBelow(
+        aboveId,
+        item,
+        columnType,
+        boardCards,
       )
-        return
-
-      dispatch({
-        type: BoardCardsMessageType.UPDATE_CARD_POSITION,
-        cardId: dragId,
-        position: newPosition,
-        column: columnType,
-      })
-      await updateCardPosition({
-        cardId: dragId,
-        position: newPosition,
-        column: columnType,
-      })
-      publish({
-        data: {
-          type: BoardCardsMessageType.UPDATE_CARD_POSITION,
-          payload: {
-            cardId: dragId,
-            position: newPosition,
-            column: columnType,
-          },
-        },
-      })
-    } else {
-      const group = boardCards.groups[dragId]
-      if (group?.position === newPosition && group?.column === columnType)
-        return
-
-      await moveGroup(dragId, newPosition)
+      // Each by itself: what should make room can be gone by now.
+      const saves = await Promise.allSettled([
+        (dragKind === 'card' ? moveCard : moveGroup)(dragId, position),
+        ...others.map(other => makeRoom(other)),
+      ])
+      if (saves.some(({ status }) => status === 'rejected')) {
+        reportIssue('save_failed', { source: 'Drag' })
+      }
     }
+  }
+
+  // Without the column: someone can have moved it to another one by now.
+  const makeRoom = async ({ kind, id, position }: ColumnPlace) => {
+    const patch = { position }
+    if (kind === 'card') {
+      const type = BoardCardsMessageType.UPDATE_CARD
+      dispatch({ type, cardId: id, patch })
+      await updateCardPosition({ cardId: id, position })
+      publish({ data: { type, payload: { cardId: id, patch } } })
+    } else {
+      const type = BoardCardsMessageType.UPDATE_CARD_GROUP
+      dispatch({ type, groupId: id, patch })
+      await editCardGroup({ cardGroupId: id, position })
+      publish({ data: { type, payload: { groupId: id, patch } } })
+    }
+  }
+
+  const moveCard = async (cardId: string, position: number) => {
+    const place = { cardId, position, column: columnType }
+    dispatch({ type: BoardCardsMessageType.UPDATE_CARD_POSITION, ...place })
+    await updateCardPosition(place)
+    publish({
+      data: {
+        type: BoardCardsMessageType.UPDATE_CARD_POSITION,
+        payload: place,
+      },
+    })
   }
 
   const moveGroup = async (groupId: string, position: number) => {

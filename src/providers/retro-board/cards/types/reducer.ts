@@ -109,7 +109,7 @@ export type BoardCardsReducerAction =
   | {
       type: BoardCardsMessageType.UPDATE_CARD_GROUP
       groupId: string
-      patch: { label?: string; isGeneratingLabel?: boolean }
+      patch: { label?: string; isGeneratingLabel?: boolean; position?: number }
     }
   | {
       type: BoardCardsMessageType.UPDATE_GROUP_POSITION

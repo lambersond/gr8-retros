@@ -12,7 +12,7 @@ import { useBoardCardsMessageHandlers } from '@/providers/retro-board/cards'
 import { useBoardColumnsMessageHandlers } from '@/providers/retro-board/columns'
 import type { WSMessage } from '@/types'
 
-export function useMessageOrchestrator(boardId: string, mayBeOld: boolean) {
+export function useMessageOrchestrator(boardId: string) {
   const settingsMessageHandlers = useBoardSettingsMessageHandlers()
   const cardsMessageHandlers = useBoardCardsMessageHandlers()
   const columnsMessageHandlers = useBoardColumnsMessageHandlers()
@@ -44,5 +44,5 @@ export function useMessageOrchestrator(boardId: string, mayBeOld: boolean) {
   }
 
   const { channel } = useChannel(onMessage)
-  useCheckOnArrival(channel, reload, mayBeOld)
+  useCheckOnArrival(channel, reload)
 }

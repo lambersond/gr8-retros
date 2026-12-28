@@ -1,5 +1,12 @@
 import type { CanvasCard, NoteColor, Point } from '@/utils/canvas/types'
 
+/** Where a card or group is in its column. */
+export type ColumnPlace = {
+  kind: 'card' | 'group'
+  id: string
+  position: number
+}
+
 /** Something on its way to the server, which can take a few tries. */
 export type Outgoing<T> = { value: T; hasFailed: boolean }
 

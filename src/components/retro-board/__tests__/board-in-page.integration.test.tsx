@@ -194,7 +194,7 @@ function openBrowser(html: string, guest?: AnonymousUser) {
   return { container: window.document.querySelector('#root')!, close }
 }
 
-async function visit(visitor: Visitor, { andReturn = false } = {}) {
+async function visit(visitor: Visitor) {
   const page = await load(visitor)
   const { renderToString } = await import('react-dom/server')
   const html = renderToString(page)
@@ -216,12 +216,6 @@ async function visit(visitor: Visitor, { andReturn = false } = {}) {
   )
   log.mockRestore()
   await act(async () => root.unmount())
-  if (andReturn) {
-    const { createRoot } = await import('react-dom/client')
-    const again = createRoot(container)
-    await act(async () => again.render(samePage))
-    await act(async () => again.unmount())
-  }
   close()
   return { html, differences }
 }
@@ -278,16 +272,13 @@ describe('the board in the page', () => {
     expect(html.includes('veiled')).toBe(what === 'hides')
   })
 
-  it.each([
-    ['only loads the board with the page', false, 0],
-    ['loads it again when the browser goes back to that page', true, 1],
-  ])('%s', async (_, andReturn, times) => {
-    await visit(
-      { session: { user: MEMBER, expires: '' }, cardBy: MEMBER.id },
-      { andReturn },
-    )
+  it('is loaded once more for what was added in the meantime', async () => {
+    await visit({
+      session: { user: MEMBER, expires: '' },
+      cardBy: MEMBER.id,
+    })
 
-    expect(mockLoadAgain).toHaveBeenCalledTimes(times)
+    expect(mockLoadAgain).toHaveBeenCalledTimes(1)
   })
 
   // Ably has no channel called `[Team A] Sprint`.
