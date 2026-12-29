@@ -98,3 +98,20 @@ export async function restoreGroupCards(
 
   return restored
 }
+
+// It takes two to make a group. Ends one that a card was taken out of if that
+// leaves fewer, sending the card still in it back to the column it came from.
+export async function endIfTooSmall(tx: Tx, boardId: string, groupId?: string) {
+  if (!groupId) return
+  const group = await tx.cardGroup.findFirst({
+    where: { id: groupId, retroSessionId: boardId },
+    include: { cards: { select: { id: true, column: true } } },
+  })
+  // Ended before, but whoever is trying again never heard so.
+  if (!group) return { groupId, restoredCards: [] }
+  if (group.cards.length > 1) return
+
+  const restoredCards = await restoreGroupCards(tx, group, group.cards)
+  await tx.cardGroup.delete({ where: { id: groupId } })
+  return { groupId, restoredCards }
+}

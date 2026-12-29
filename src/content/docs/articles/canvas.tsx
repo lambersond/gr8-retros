@@ -145,9 +145,26 @@ export default function Canvas() {
           Click a group&rsquo;s name to change it. It is also what its column is
           called if you turn the groups into columns.
         </li>
+      </ul>
+
+      <h2>Editing and Deleting Notes</h2>
+      <ul>
         <li>
-          Click one of your own notes to edit it. You can also delete it there,
-          once it isn&rsquo;t in a group.
+          Double-click one of your own notes to change what it says, right where
+          it is. On a phone or tablet, hold your finger on it.{' '}
+          <strong>Enter</strong> saves it, and <strong>Escape</strong> leaves it
+          as it was.
+        </li>
+        <li>
+          Click one or more notes and press <strong>Delete</strong> or{' '}
+          <strong>Backspace</strong> to delete them. Or choose{' '}
+          <strong>Delete</strong> at the bottom of the canvas.
+        </li>
+        <li>
+          Only the person who wrote a note can edit it. Deleting it can also be
+          done by a{' '}
+          <BoardRoleBadge variant='simple' role={BoardRole.FACILITATOR} /> and
+          above. If you picked notes that you can&rsquo;t delete, those stay.
         </li>
       </ul>
 

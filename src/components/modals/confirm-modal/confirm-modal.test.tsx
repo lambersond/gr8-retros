@@ -1,4 +1,9 @@
-import { renderWithModalProvider, screen, useUser } from '@test-utils'
+import {
+  fireEvent,
+  renderWithModalProvider,
+  screen,
+  useUser,
+} from '@test-utils'
 import { ModalProvider } from '../modal-provider'
 import { ConfirmModal } from './confirm-modal'
 
@@ -81,6 +86,22 @@ describe('components/modals/confirm-modal', () => {
     expect(onCancel).toHaveBeenCalledTimes(1)
     expect(onConfirm).not.toHaveBeenCalled()
     expect(mockCloseModal).toHaveBeenCalledWith('ConfirmModal')
+  })
+
+  it('should not take the key press that opened it for an answer', async () => {
+    const onConfirm = jest.fn()
+    const { user } = useUser(
+      <ConfirmModal open isConfirmFocused onConfirm={onConfirm} />,
+      { wrapper: ModalProvider },
+    )
+    const button = screen.getByText('Confirm')
+    expect(button).toHaveFocus()
+
+    expect(fireEvent.keyDown(button, { key: 'Enter', repeat: true })).toBe(
+      false,
+    )
+    await user.keyboard('{Enter}')
+    expect(onConfirm).toHaveBeenCalledTimes(1)
   })
 
   it('should not call onCancel when confirmed', async () => {

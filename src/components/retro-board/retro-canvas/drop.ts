@@ -50,7 +50,7 @@ export function findDropTarget(
 }
 
 // It takes two to make a group. The card this leaves on its own stays put.
-function placeLastOnes(
+export function placeLastOnes(
   board: CanvasBoard,
   layout: CanvasLayout,
   moved: MovedCard[],

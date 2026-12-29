@@ -1,5 +1,5 @@
 // Deliberately NOT a 'use server' module: see board-access-repository.ts.
-import { omit, uniq } from 'lodash'
+import { compact, omit, uniq } from 'lodash'
 import prisma from '@/clients/prisma'
 import { QUAD_CHARTS } from '@/constants/quad-charts'
 import { BoardRole } from '@/enums'
@@ -7,14 +7,17 @@ import {
   withBoardLock,
   withSharedBoardLock,
 } from '@/server/board/with-board-lock'
-import { getTailPosition } from '@/server/card-group/restore-utils'
+import {
+  endIfTooSmall,
+  getTailPosition,
+} from '@/server/card-group/restore-utils'
 import { ANONYMOUS, NOTES_COLUMN } from '@/utils/canvas/constants'
 import { placeByColumn } from '@/utils/canvas/place-by-column'
 import { planColumns, planQuadrants } from '@/utils/canvas/plan-columns'
 import { sortIntoQuadrants, toQuadChart } from '@/utils/canvas/quad-chart'
 import { findRoom, findRoomForChart } from '@/utils/canvas/room'
 import { buildDefaultColumnData, buildNotesColumn } from '@/utils/column-utils'
-import type { AddNotesParams, QuadrantName } from './types'
+import type { AddNotesParams, DeleteNotesParams, QuadrantName } from './types'
 import type {
   NewNote,
   NoteColors,
@@ -230,6 +233,38 @@ export async function addNotes({
     }
   })
 }
+
+/**
+ * Deletes notes, and with them the groups that are then too small. Unless it
+ * `includesOthers`, it leaves out what someone else wrote. `places` is where the
+ * last note of a group stays.
+ */
+export const deleteNotes = ({
+  boardId,
+  userId,
+  ids,
+  places,
+  includesOthers,
+}: DeleteNotesParams & { includesOthers: boolean }) =>
+  withBoardLock(boardId, async tx => {
+    const notes = await tx.card.findMany({
+      where: {
+        id: { in: ids },
+        retroSessionId: boardId,
+        creatorId: includesOthers ? undefined : userId,
+      },
+      select: { id: true, cardGroupId: true },
+    })
+    const deletedIds = notes.map(note => note.id)
+    await tx.card.deleteMany({ where: { id: { in: deletedIds } } })
+
+    const endedGroups = []
+    for (const groupId of uniq(compact(notes.map(n => n.cardGroupId)))) {
+      endedGroups.push(await endIfTooSmall(tx, boardId, groupId))
+    }
+    await savePlaces(tx, boardId, places)
+    return { deletedIds, endedGroups: compact(endedGroups) }
+  })
 
 const findColumns = (tx: Tx, boardSettingsId: string) =>
   tx.boardColumn.findMany({

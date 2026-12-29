@@ -59,6 +59,12 @@ describe('toNodes', () => {
     expect(draggable.map(node => node.id)).toEqual(ids)
   })
 
+  it('gives the size of everything, so nothing has to be measured', () => {
+    expect(nodes().map(node => node.measured)).toEqual(
+      nodes().map(({ width, height }) => ({ width, height })),
+    )
+  })
+
   it('says all there is to know about a note', () => {
     expect(nodes().map(node => node.ariaLabel)).toEqual([
       undefined,

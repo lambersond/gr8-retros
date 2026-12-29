@@ -1,3 +1,4 @@
+import { useId as mockUseId } from 'react'
 import { render } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { noop } from 'lodash'
@@ -7,13 +8,14 @@ import { PhoneNotes } from './phone-notes'
 import { boardService } from '@/server/board'
 import type { NotesBoard } from './types'
 
-let mockHear: (message: { data: unknown }) => void
+type Hear = (message: { data: unknown }) => void
+const mockListeners = new Map<string, Hear>()
 let mockAttached: Promise<void>
 const mockChannel = { whenState: () => mockAttached }
 const mockRefresh = jest.fn()
 jest.mock('ably/react', () => ({
-  useChannel: (hear: typeof mockHear) => {
-    mockHear = hear
+  useChannel: (hear: Hear) => {
+    mockListeners.set(mockUseId(), hear)
     return { channel: mockChannel }
   },
 }))
@@ -42,7 +44,13 @@ const loadBoard = jest.mocked(boardService.getBoardForNotes)
 /** What the server says of the board from now on. */
 const given = (change: Partial<NotesBoard>) =>
   loadBoard.mockResolvedValue({ board: { ...CANVAS, ...change } })
-const hear = (type: string) => act(async () => mockHear({ data: { type } }))
+const SAVED = { responseData: [] }
+const hear = (type: string, payload?: object) =>
+  act(async () => {
+    for (const listener of mockListeners.values()) {
+      listener({ data: { type, payload } })
+    }
+  })
 
 const setUp = (board = CANVAS) => useUser(<PhoneNotes board={board} />)
 const field = () => screen.queryByRole('textbox', { name: 'Add a note' })
@@ -56,13 +64,14 @@ const sentTo = (fetchMock: jest.Mock) =>
 
 describe('PhoneNotes', () => {
   beforeEach(() => {
+    mockListeners.clear()
     given({})
     // Not listening yet.
     mockAttached = new Promise(noop)
   })
 
   it('sends notes with Enter or the button, and is ready for the next', async () => {
-    const fetchMock = mockManyFetch([{}, {}])
+    const fetchMock = mockManyFetch([SAVED, SAVED])
     const { user } = setUp()
 
     await user.type(field()!, 'Slow builds{Enter}')
@@ -80,7 +89,7 @@ describe('PhoneNotes', () => {
   })
 
   it('sends a note for each line of a list', async () => {
-    const fetchMock = mockManyFetch([{}])
+    const fetchMock = mockManyFetch([SAVED])
     const { user } = setUp()
 
     await user.click(field()!)
@@ -105,7 +114,7 @@ describe('PhoneNotes', () => {
   })
 
   it('says so when a note is not sent, and sends it again as the same note', async () => {
-    const fetchMock = mockManyFetch([{ status: 500 }, {}])
+    const fetchMock = mockManyFetch([{ status: 500 }, SAVED])
     const { user } = setUp()
 
     await user.type(field()!, 'Slow builds{Enter}')
@@ -117,8 +126,20 @@ describe('PhoneNotes', () => {
     expect(second).toBe(first)
   })
 
+  it('knows that a note was sent, also if the answer got lost', async () => {
+    const fetchMock = mockManyFetch([{ status: 500 }])
+    const { user } = setUp()
+    await user.type(field()!, 'Slow builds{Enter}')
+    const [{ id }] = JSON.parse(String(fetchMock.mock.lastCall?.[1]?.body))
+
+    await hear('ADD_CARD', { id: 'of-someone-else' })
+    expect(shown()).toEqual(['Slow buildsNot sent'])
+    await hear('ADD_CARD', { id })
+    expect(shown()).toEqual(['Slow buildsSent'])
+  })
+
   it('says why when the canvas has been locked, until it no longer is', async () => {
-    mockManyFetch([{ status: 403 }, {}])
+    mockManyFetch([{ status: 403 }, SAVED])
     const { user } = setUp()
     given({ isLocked: true })
 
@@ -136,11 +157,11 @@ describe('PhoneNotes', () => {
   })
 
   it('leads to the board during the columns, but lets people finish', async () => {
-    mockManyFetch([{}])
+    mockManyFetch([SAVED])
     const { user } = setUp()
     await user.type(field()!, 'Half a no')
 
-    await hear('ADD_CARD')
+    await hear('ADD_CARD', { id: 'of-someone-else' })
     expect(loadBoard).not.toHaveBeenCalled()
     given({ isCanvas: false })
     await hear('BOARD_CHANGED')
@@ -170,7 +191,7 @@ describe('PhoneNotes', () => {
   })
 
   it('says that notes are anonymous, and sends them that way', async () => {
-    const fetchMock = mockManyFetch([{}])
+    const fetchMock = mockManyFetch([SAVED])
     const { user } = setUp({ ...CANVAS, isAnonymous: true })
     expect(screen.getByText(/don't say who wrote them/)).toBeInTheDocument()
 
@@ -215,7 +236,7 @@ describe('PhoneNotes', () => {
   })
 
   it('sends what was typed before the page was ready', async () => {
-    const fetchMock = mockManyFetch([{}])
+    const fetchMock = mockManyFetch([SAVED])
     const page = <PhoneNotes board={CANVAS} />
     const served = new DOMParser().parseFromString(
       renderToString(page),

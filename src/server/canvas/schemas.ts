@@ -6,6 +6,7 @@ import {
   MAX_NOTE_LENGTH,
   MAX_NOTES_PER_SAVE,
   MAX_CHANGES_PER_SAVE,
+  MAX_NOTES_PER_DELETE,
   MAX_QUADRANT_NAME,
 } from '@/utils/canvas/constants'
 import { toPoint } from '@/utils/canvas/layout'
@@ -45,6 +46,12 @@ export const placesSchema = z
     z.object(point).transform(at => toPoint(at)),
   )
   .refine(isWithinLimit)
+
+export const deletedNotesSchema = z.object({
+  ids: z.array(z.string()).min(1).max(MAX_NOTES_PER_DELETE),
+  /** Of the notes that are the last ones in their group. */
+  places: placesSchema,
+})
 
 export const colorsSchema = z.record(z.string(), color).refine(isWithinLimit)
 

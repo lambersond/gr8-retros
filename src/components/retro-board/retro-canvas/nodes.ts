@@ -69,7 +69,7 @@ export function toNodes(
       from && `from ${from}`,
       groupLabel !== undefined && `in ${groupLabel}`,
       chart && card.id in quadrants && `in ${chart.names[quadrants[card.id]]}`,
-      card.unsaved === 'failed' && 'not saved',
+      (card.unsaved === 'failed' || card.hasFailedEdit) && 'not saved',
     ]
       .filter(Boolean)
       .join(', ')
@@ -174,7 +174,7 @@ export function toNodes(
     }
   }
 
-  return [
+  const nodes = [
     ...(chart
       ? rects.flatMap((rect, quadrant) => [
           toQuadrant(chart, rect, quadrant),
@@ -183,6 +183,12 @@ export function toNodes(
       : []),
     ...itemsIn(),
   ]
+  // Or React Flow measures each one again whenever it changes. It can miss one if
+  // that happens twice in a row, and then it doesn't fit the view any more.
+  return nodes.map(node => ({
+    ...node,
+    measured: { width: node.width, height: node.height },
+  }))
 }
 
 /**

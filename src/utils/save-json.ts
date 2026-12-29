@@ -1,7 +1,7 @@
 /** Sends JSON and gives back the reply. Rejects unless the server accepted it. */
 export async function saveJson(
   url: string,
-  method: 'POST' | 'PUT' | 'PATCH',
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   body: unknown,
   signal?: AbortSignal,
 ) {

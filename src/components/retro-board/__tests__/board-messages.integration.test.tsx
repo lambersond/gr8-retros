@@ -1,3 +1,4 @@
+import { useId as mockUseId } from 'react'
 import { cloneDeep } from 'lodash'
 import { act, render, screen } from '@test-utils'
 import { MessageOrchestrator } from '../../message-orchestrator'
@@ -9,10 +10,11 @@ import { BoardColumnsProvider } from '@/providers/retro-board/columns'
 import { boardService } from '@/server/board'
 import type { Board } from '@/types'
 
-let mockHear: (message: object) => void
+type Hear = (message: object) => void
+const mockListeners = new Map<string, Hear>()
 jest.mock('ably/react', () => ({
-  useChannel: (onMessage: typeof mockHear) => {
-    mockHear = onMessage
+  useChannel: (onMessage: Hear) => {
+    mockListeners.set(mockUseId(), onMessage)
     return { channel: { whenState: () => new Promise(() => {}) } }
   },
 }))
@@ -64,7 +66,11 @@ const boardOn = (isCanvas: boolean) =>
   boardWith({ isCanvas, isCanvasEnabled: true })
 
 const hear = (type: string, payload?: object) =>
-  act(async () => mockHear({ data: { type, payload } }))
+  act(async () => {
+    for (const listener of mockListeners.values()) {
+      listener({ data: { type, payload } })
+    }
+  })
 const save = (board: Board) =>
   jest
     .mocked(boardService.getOpenBoardAgain)

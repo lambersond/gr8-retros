@@ -7,21 +7,23 @@ import { phoneNotesPath } from '@/utils/canvas/canvas-url'
 const BUTTON =
   'flex items-center gap-1 rounded-md bg-primary/85 px-3 py-1.5 text-sm font-semibold whitespace-nowrap text-text-primary hover:bg-primary'
 
-/** Phones get a page of their own to type on. */
+/**
+ * Phones get a page of their own to type on. `ref` is around both, of which only
+ * one is on screen.
+ */
 export function AddNoteButtons({
-  buttonRef,
+  ref,
   onAddNote,
 }: Readonly<{
-  buttonRef: React.Ref<HTMLButtonElement>
+  ref: React.Ref<HTMLDivElement>
   onAddNote: () => void
 }>) {
   const boardId = useBoardId()
 
   return (
-    <>
+    <div ref={ref} className='contents'>
       <button
         type='button'
-        ref={buttonRef}
         onClick={onAddNote}
         className={clsx(BUTTON, 'cursor-pointer max-sm:hidden')}
       >
@@ -35,6 +37,6 @@ export function AddNoteButtons({
         <Plus aria-hidden className='size-4' />
         Add notes
       </Link>
-    </>
+    </div>
   )
 }

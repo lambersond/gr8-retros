@@ -1,4 +1,4 @@
-import type { NewNotes } from '../hooks/types'
+import type { NewNotes, NoteEdits } from '../hooks/types'
 import type {
   CanvasBoard,
   CanvasCard,
@@ -107,15 +107,49 @@ export type NoteColorsProps = {
   onPick: (color: NoteColor) => void
 }
 
-export type NoteComposerProps = {
+export type NoteBoxProps = {
   box: Rect
   look: NoteLook
-  isAnonymous: boolean
+  label: string
+  placeholder?: string
+  hint: string
+  /** Instead of the hint. */
+  problem?: string
+  text: string
   /** Where on the page its tools go. */
   toolsSlot?: HTMLElement | null
   isColorPicked: boolean
+  /**
+   * A finger is still on it. It only gets the focus once that is lifted: on an
+   * iPhone the keyboard doesn't come up for one it gets by itself.
+   */
+  isHeld?: boolean
   /** Not there if it would say who wrote what. */
   onPickColor?: (color: NoteColor) => void
+  onChange: (text: string) => void
+  onEnter: () => void
+  onEscape: () => void
+  /** The focus went somewhere else. */
+  onLeave: () => void
+  onPaste?: (event: React.ClipboardEvent) => void
+}
+
+type SharedBoxProps = Pick<
+  NoteBoxProps,
+  'box' | 'look' | 'toolsSlot' | 'isColorPicked' | 'isHeld' | 'onPickColor'
+>
+
+export type NoteEditorProps = SharedBoxProps & {
+  /** What it says now. */
+  content: string
+  onSave: (content: string) => void
+  onChange: (text: string) => void
+  /** With a key, the keyboard needs somewhere to go on from. */
+  onClose: (isByKey: boolean) => void
+}
+
+export type NoteComposerProps = SharedBoxProps & {
+  isAnonymous: boolean
   /** Puts these on the canvas and moves the box to where the next one goes. */
   onAdd: (contents: string[]) => void
   onResize: (height: number) => void
@@ -125,7 +159,6 @@ export type NoteComposerProps = {
 
 export type PickedCardsBarProps = {
   board: CanvasBoard
-  pickedIds: string[]
   /** The color they have now, if it is the same for all. */
   paper?: string
   isColorPicked: boolean
@@ -133,11 +166,16 @@ export type PickedCardsBarProps = {
   onAct: () => void
   onMove: MoveToButtonProps['onMove']
   onPickColor: (color: NoteColor) => void
+  /** Not there unless it is this person's own, and the only one. */
+  onEdit?: () => void
+  /** Not there if none of them is this person's own. */
+  onDelete?: () => void
   onClear: () => void
 }
 
 export type RetroCanvasProps = {
   newNotes: NewNotes
+  noteEdits: NoteEdits
   /** Where on the page its buttons go: up in the header, clear of the notes. */
   actionsSlot?: HTMLElement | null
   hasPhonePanel: boolean

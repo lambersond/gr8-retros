@@ -10,7 +10,7 @@ exports[`components/modals/confirm-modal should render defaults 1`] = `
       data-testid="modal__backdrop"
     />
     <div
-      aria-labelledby="_r_0_"
+      aria-labelledby="_r_1_"
       class="relative bg-paper outline-none z-1500 overflow-hidden shadow-lg h-full sm:rounded-none sm:rounded-xl max-w-2xl min-w-full sm:min-w-sm sm:w-auto w-sm md:w-md sm:h-fit"
       data-testid="modal"
       role="dialog"
@@ -22,7 +22,7 @@ exports[`components/modals/confirm-modal should render defaults 1`] = `
         <div>
           <h2
             class="text-2xl font-bold text-text-primary"
-            id="_r_0_"
+            id="_r_1_"
           >
             Confirmation
           </h2>
@@ -59,6 +59,7 @@ exports[`components/modals/confirm-modal should render defaults 1`] = `
       >
         <span
           class="my-8 font-bold italic text-text-primary text-xl"
+          id="_r_0_"
         >
           Are you sure you want to proceed?
         </span>
@@ -71,6 +72,7 @@ exports[`components/modals/confirm-modal should render defaults 1`] = `
             Cancel
           </button>
           <button
+            aria-describedby="_r_0_"
             class="bg-primary/85 py-2 px-4 hover:bg-primary rounded-xl text-lg text-text-primary uppercase text-center font-bold cursor-pointer flex items-center justify-center gap-2"
           >
             Confirm
@@ -92,7 +94,7 @@ exports[`components/modals/confirm-modal should render with passed props 1`] = `
       data-testid="modal__backdrop"
     />
     <div
-      aria-labelledby="_r_1_"
+      aria-labelledby="_r_3_"
       class="relative bg-paper outline-none z-1500 overflow-hidden shadow-lg h-full sm:rounded-none sm:rounded-xl max-w-2xl min-w-full sm:min-w-sm sm:w-auto w-sm md:w-md sm:h-fit"
       data-testid="modal"
       role="dialog"
@@ -104,7 +106,7 @@ exports[`components/modals/confirm-modal should render with passed props 1`] = `
         <div>
           <h2
             class="text-2xl font-bold text-text-primary"
-            id="_r_1_"
+            id="_r_3_"
           >
             Test title
           </h2>
@@ -141,6 +143,7 @@ exports[`components/modals/confirm-modal should render with passed props 1`] = `
       >
         <span
           class="my-8 font-bold italic text-text-primary text-xl"
+          id="_r_2_"
         >
           Test message
         </span>
@@ -153,6 +156,7 @@ exports[`components/modals/confirm-modal should render with passed props 1`] = `
             Cancel
           </button>
           <button
+            aria-describedby="_r_2_"
             class="bg-primary/85 py-2 px-4 hover:bg-primary rounded-xl text-lg text-text-primary uppercase text-center font-bold cursor-pointer flex items-center justify-center gap-2"
           >
             Confirm

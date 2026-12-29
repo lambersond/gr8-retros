@@ -1,5 +1,6 @@
 import { act, mockManyFetch, renderHook } from '@test-utils'
 import { useNewNotes } from '../../hooks/use-new-notes'
+import { useNoteEdits } from '../../hooks/use-note-edits'
 import { useCanvas } from '../use-canvas'
 import { useCanvasDrag } from '../use-canvas-drag'
 import { useComposer } from '../use-composer'
@@ -19,8 +20,12 @@ import type { Point, QuadChart } from '@/utils/canvas/types'
 let mockIsAnonymous = false
 let mockQuadChart: QuadChart | undefined
 const mockPublish = jest.fn(async () => {})
+let mockHear: (message: object) => void
 jest.mock('ably/react', () => ({
-  useChannel: () => ({ publish: mockPublish }),
+  useChannel: (hear?: typeof mockHear) => {
+    if (hear) mockHear = hear
+    return { publish: mockPublish }
+  },
 }))
 jest.mock('@/hooks/use-board-id', () => ({ useBoardId: () => 'board-1' }))
 jest.mock('@/hooks/use-auth', () => ({
@@ -75,10 +80,14 @@ const EMPTY = { x: 900, y: 500 }
 
 // The canvas without React Flow, which only says where the pointer is.
 function setUp() {
-  const { result } = renderHook(
+  const { result, unmount } = renderHook(
     () => {
       const newNotes = useNewNotes()
-      const { board, save, ...canvas } = useCanvas(newNotes.unsaved)
+      const edits = useNoteEdits()
+      const { board, save, ...canvas } = useCanvas(
+        newNotes.unsaved,
+        edits.edited,
+      )
       const layout = layoutCanvas(board)
       const { chart } = board
       const drag = useCanvasDrag(board, layout, save, toCanvas)
@@ -97,8 +106,28 @@ function setUp() {
           type: BoardCardsMessageType.ADD_CARD,
           card: card as Card,
         })
+      const change = (cardId: string, content: string) =>
+        dispatch({
+          type: BoardCardsMessageType.UPDATE_CARD,
+          cardId,
+          patch: { content },
+        })
+      const clear = () =>
+        dispatch({ type: BoardCardsMessageType.DELETE_ALL_CARDS })
       const { retry } = newNotes
-      return { ...canvas, board, layout, drag, composer, cards, hear, retry }
+      return {
+        ...canvas,
+        board,
+        layout,
+        drag,
+        composer,
+        cards,
+        edits,
+        hear,
+        change,
+        clear,
+        retry,
+      }
     },
     {
       wrapper: ({ children }) => (
@@ -113,7 +142,7 @@ function setUp() {
     act(() => result.current.drag.drag(pointer, node))
     await act(() => result.current.drag.drop(pointer, node))
   }
-  return { result, dropAt }
+  return { result, dropAt, unmount }
 }
 
 const lastBody = (fetchMock: jest.Mock) =>
@@ -211,6 +240,106 @@ describe('the canvas', () => {
     expect(result.current.problem).toBe('failed')
   })
 
+  it('deletes notes right away, and has them back if that could not be saved', async () => {
+    const restored = { cardId: 'q', column: 'NOTES', position: 1 }
+    const endedGroups = [{ groupId: 'pair', restoredCards: [restored] }]
+    const fetchMock = mockManyFetch([
+      { status: 500 },
+      { responseData: { endedGroups } },
+    ])
+    const { result } = setUp()
+    const shown = () => result.current.board.cards.map(({ id }) => id)
+    const places = { q: { x: 610, y: 150 } }
+
+    act(() => void result.current.deleteNotes(['slow', 'p'], places))
+    expect(shown()).toEqual(['flaky', 'q'])
+    await act(async () => {})
+    expect(shown()).toEqual(['slow', 'flaky', 'p', 'q'])
+    expect(result.current.problem).toBe('failed')
+
+    await act(() => result.current.deleteNotes(['slow', 'p'], places))
+    expect(fetchMock.mock.lastCall?.[0]).toBe('/api/board/board-1/notes')
+    expect(lastBody(fetchMock)).toEqual({ ids: ['slow', 'p'], places })
+    expect(shown()).toEqual(['flaky', 'q'])
+    expect(result.current.problem).toBeUndefined()
+    // The group has ended, and its last note stays where it was.
+    expect(result.current.layout.pair).toBeUndefined()
+    expect(result.current.layout.q).toMatchObject(places.q)
+  })
+
+  it('shows what a note says now right away, and keeps it until it is saved', async () => {
+    const fetchMock = mockManyFetch([{ status: 500 }, { responseData: {} }])
+    const { result } = setUp()
+    const slow = () =>
+      result.current.board.cards.find(({ id }) => id === 'slow')
+
+    act(() => result.current.edits.edit('slow', 'Slow builds'))
+    expect(slow()?.content).toBe('Slow builds')
+    expect(slow()?.hasFailedEdit).toBeUndefined()
+    await act(async () => {})
+    expect(slow()).toMatchObject({
+      content: 'Slow builds',
+      hasFailedEdit: true,
+    })
+    expect(result.current.edits.hasFailed).toBe(true)
+
+    await act(async () => result.current.edits.retry())
+    expect(fetchMock.mock.lastCall?.[0]).toBe('/api/card/edit')
+    expect(lastBody(fetchMock)).toEqual({
+      cardId: 'slow',
+      content: 'Slow builds',
+    })
+    expect(result.current.cards.slow.content).toBe('Slow builds')
+    expect(slow()?.hasFailedEdit).toBeUndefined()
+    expect(result.current.edits.hasFailed).toBe(false)
+  })
+
+  it('tries again once the connection is back, but not for a note that is gone', async () => {
+    const failed = { status: 500 }
+    const fetchMock = mockManyFetch([failed, failed, failed])
+    const { result } = setUp()
+    const reconnect = async () =>
+      act(async () => void globalThis.dispatchEvent(new Event('reconnected')))
+
+    await act(async () => result.current.edits.edit('slow', 'Slow builds'))
+    await reconnect()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(result.current.edits.hasFailed).toBe(true)
+
+    await act(async () => result.current.clear())
+    expect(result.current.edits.hasFailed).toBe(false)
+  })
+
+  it('keeps the last of two quick changes if only that fails', async () => {
+    mockManyFetch([{ responseData: {} }, { status: 500 }])
+    const { result } = setUp()
+
+    await act(async () => {
+      result.current.edits.edit('slow', 'Slow builds')
+      result.current.edits.edit('slow', 'Slow builds again')
+    })
+
+    expect(result.current.cards.slow.content).toBe('Slow builds')
+    expect(result.current.edits.edited.slow).toMatchObject({
+      content: 'Slow builds again',
+      hasFailed: true,
+    })
+  })
+
+  it('gives up on a change once the note says something newer', async () => {
+    const fetchMock = mockManyFetch([{ status: 500 }])
+    const { result, unmount } = setUp()
+    await act(async () => result.current.edits.edit('slow', 'Slow builds'))
+
+    // In the columns, for one.
+    act(() => result.current.change('slow', 'Slow pipeline'))
+    expect(result.current.edits.hasFailed).toBe(false)
+    await act(async () => result.current.edits.retry())
+    unmount()
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
   it('shows a new note right away, and keeps it until it is saved', async () => {
     const fetchMock = mockManyFetch([{ status: 500 }])
     const { result } = setUp()
@@ -241,6 +370,31 @@ describe('the canvas', () => {
     const saved = result.current.board.cards.filter(({ id }) => id === sent.id)
     expect(saved).toHaveLength(1)
     expect(saved[0].unsaved).toBeUndefined()
+  })
+
+  it('sends no note again that everyone has, as someone can have deleted it', async () => {
+    mockIsAnonymous = true
+    const fetchMock = mockManyFetch([{ status: 500 }])
+    const { result } = setUp()
+    act(() => result.current.composer.openAt({ x: 10, y: 219 }))
+    await act(async () => result.current.composer.add(['Too many meetings']))
+    const [{ id }] = lastBody(fetchMock)
+
+    // It was saved: only the answer got lost.
+    const payload = card(id, 0, { creatorId: 'anonymous' })
+    act(() => mockHear({ data: { type: 'ADD_CARD', payload } }))
+    expect(result.current.cards[id].creatorId).toBe('me')
+    act(() => result.current.clear())
+    await act(async () => result.current.retry())
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(result.current.board.cards).toEqual([])
+
+    // It had been sent again before this browser heard of it.
+    act(() => mockHear({ data: { type: 'ADD_CARD', payload } }))
+    act(() => result.current.hear(payload))
+    expect(result.current.cards[id].creatorId).toBe('me')
+    mockIsAnonymous = false
   })
 
   it('goes on adding notes in the same quadrant, or else beside them all', async () => {

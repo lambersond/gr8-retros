@@ -1,8 +1,14 @@
-let shouldAsk = false
+let reasonsToAsk = 0
 
-/** Whether the browser asks people if they are sure when they leave the page. */
-export function askBeforeLeaving(ask: boolean) {
-  shouldAsk = ask
+/**
+ * Has the browser ask people if they are sure when they leave the page, until the
+ * function this returns is called.
+ */
+export function askBeforeLeaving() {
+  reasonsToAsk += 1
+  return () => {
+    reasonsToAsk -= 1
+  }
 }
 
 /**
@@ -16,7 +22,7 @@ export function listenForLeaving() {
 }
 
 function keepFromAbly(event: BeforeUnloadEvent) {
-  if (!shouldAsk) return
+  if (reasonsToAsk === 0) return
   event.preventDefault()
   event.stopImmediatePropagation()
 }

@@ -37,10 +37,13 @@ export function useViewport(areaRef: React.RefObject<HTMLElement | null>) {
   const getVisibleArea = (): Rect => {
     const screen = areaRef.current?.getBoundingClientRect()
     if (!screen) return { x: 0, y: 0, width: 0, height: 0 }
+    // A phone's keyboard goes over the page.
+    const { offsetTop = 0, height = Infinity } = globalThis.visualViewport ?? {}
+    const bottom = Math.min(screen.bottom, offsetTop + height)
     const from = toCanvas({ x: screen.left + EDGE, y: screen.top + EDGE })
     const to = toCanvas({
       x: screen.right - EDGE - ZOOM_BUTTONS,
-      y: screen.bottom - EDGE - TOOLBAR,
+      y: bottom - EDGE - TOOLBAR,
     })
     return { ...from, width: to.x - from.x, height: to.y - from.y }
   }

@@ -6,6 +6,7 @@ import { prismaMock } from '../../../jest.setup'
 import {
   addNotes,
   colorNotes,
+  deleteNotes,
   endCanvas,
   movePlaces,
   renameQuadrant,
@@ -88,6 +89,9 @@ const add = (notes: NewNote[] = NOTES) =>
     notes,
   })
 
+const remove = (ids: string[], places = {}) =>
+  deleteNotes({ boardId: 'board-1', userId: 'me', ids, places })
+
 const nowhere = { canvasX: null, canvasY: null }
 const createdAt = new Date()
 /** What is on the board: a pair in a group, and a card on its own. */
@@ -153,6 +157,7 @@ describe('server/canvas/canvas-service', () => {
     for (const write of [
       prismaMock.card.createMany,
       prismaMock.card.updateMany,
+      prismaMock.card.deleteMany,
       prismaMock.boardColumn.createMany,
       prismaMock.boardColumn.deleteMany,
       update,
@@ -192,9 +197,11 @@ describe('server/canvas/canvas-service', () => {
     await expect(colorNotes('board-1', 'me', { n: 'blue' })).rejects.toThrow(
       ForbiddenError,
     )
+    await expect(remove(['n'])).rejects.toThrow(ForbiddenError)
 
     expect(prismaMock.card.createMany).not.toHaveBeenCalled()
     expect(prismaMock.card.updateMany).not.toHaveBeenCalled()
+    expect(prismaMock.card.deleteMany).not.toHaveBeenCalled()
     expect(publishMessageToChannel).not.toHaveBeenCalled()
   })
 
@@ -273,6 +280,77 @@ describe('server/canvas/canvas-service', () => {
 
     const [args] = prismaMock.card.createMany.mock.lastCall ?? []
     expect(args).toMatchObject({ data: [{ id: 'n', color }] })
+  })
+
+  it('deletes nobody else’s notes, and ends a group with one left', async () => {
+    given({})
+    prismaMock.card.findMany.mockResolvedValue([
+      { id: 'a', cardGroupId: 'pair' },
+      { id: 'b', cardGroupId: null },
+    ] as never)
+    prismaMock.cardGroup.findFirst.mockResolvedValue({
+      id: 'pair',
+      column: NOTES_COLUMN,
+      retroSessionId: 'board-1',
+      cards: [{ id: 'last', column: NOTES_COLUMN }],
+    } as never)
+    const places = { last: { x: 10, y: 20 } }
+
+    const endedGroups = [
+      {
+        groupId: 'pair',
+        restoredCards: [{ cardId: 'last', column: NOTES_COLUMN, position: 3 }],
+      },
+    ]
+    await expect(remove(['a', 'b'], places)).resolves.toEqual({
+      deletedIds: ['a', 'b'],
+      endedGroups,
+    })
+
+    expect(prismaMock.card.findMany.mock.calls[0][0]?.where).toEqual({
+      id: { in: ['a', 'b'] },
+      retroSessionId: 'board-1',
+      creatorId: 'me',
+    })
+    expect(prismaMock.card.deleteMany.mock.calls).toEqual([
+      [{ where: { id: { in: ['a', 'b'] } } }],
+    ])
+    expect(prismaMock.cardGroup.delete).toHaveBeenCalledWith({
+      where: { id: 'pair' },
+    })
+    expect(publishMessageToChannel).toHaveBeenCalledWith('board-1', [
+      { data: { type: 'DELETE_CARD', payload: { cardId: 'a' } } },
+      { data: { type: 'DELETE_CARD', payload: { cardId: 'b' } } },
+      { data: { type: 'DELETE_CARD_GROUP', payload: endedGroups[0] } },
+      { data: { type: 'MOVE_ITEMS', payload: { places } } },
+    ])
+
+    // Again, as nobody heard of it the first time.
+    prismaMock.card.findMany.mockResolvedValue([])
+    await remove(['a', 'b'], places)
+    expect(publishMessageToChannel).toHaveBeenLastCalledWith('board-1', [
+      { data: { type: 'MOVE_ITEMS', payload: { places } } },
+      { data: { type: 'BOARD_CHANGED' } },
+    ])
+  })
+
+  it.each([
+    [BoardRole.VIEWER, 'me'],
+    [BoardRole.MEMBER, 'me'],
+    [BoardRole.FACILITATOR, undefined],
+    [BoardRole.OWNER, undefined],
+  ])('lets a %s delete what was written by %s', async (role, creatorId) => {
+    given({ role })
+    prismaMock.card.findMany.mockResolvedValue([])
+
+    await remove(['a'], {})
+
+    // Undefined is anyone, on this board alone.
+    expect(prismaMock.card.findMany.mock.calls[0][0]?.where).toEqual({
+      id: { in: ['a'] },
+      retroSessionId: 'board-1',
+      creatorId,
+    })
   })
 
   it('colors notes of this board alone, and tells everyone', async () => {

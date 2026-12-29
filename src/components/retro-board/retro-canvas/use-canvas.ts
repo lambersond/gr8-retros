@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from 'react'
 import { useChanges } from './use-changes'
+import { useDeletedNotes } from './use-deleted-notes'
 import { useBoardSettings } from '@/providers/retro-board/board-settings'
 import {
   BoardCardsMessageType,
@@ -10,7 +11,7 @@ import {
 } from '@/providers/retro-board/cards'
 import { NOTES_COLUMN } from '@/utils/canvas/constants'
 import { toCanvasBoard } from '@/utils/canvas/to-canvas-board'
-import type { NewNotes } from '../hooks/types'
+import type { NewNotes, NoteEdits } from '../hooks/types'
 import type { CanvasAction, MovedCard } from './types'
 import type { NoteColor, NoteColors, Places, Point } from '@/utils/canvas/types'
 
@@ -25,7 +26,10 @@ async function saveEach(
 }
 
 /** The board as the canvas shows it, and saving what people do on it. */
-export function useCanvas(unsaved: NewNotes['unsaved']) {
+export function useCanvas(
+  unsaved: NewNotes['unsaved'],
+  edited: NoteEdits['edited'],
+) {
   const boardCards = useBoardCards()
   const { quadChart } = useBoardSettings()
   const chart = quadChart?.isOn ? quadChart : undefined
@@ -50,6 +54,7 @@ export function useCanvas(unsaved: NewNotes['unsaved']) {
       [dispatch],
     ),
   )
+  const { deletedIds, deleteNotes, ...deletions } = useDeletedNotes()
   const { problem, groupCards, joinGroup, leaveGroup, mergeGroups } =
     useGroupActions()
 
@@ -58,10 +63,20 @@ export function useCanvas(unsaved: NewNotes['unsaved']) {
       toCanvasBoard(boardCards, {
         moved: places.changed,
         colored: colors.changed,
+        edited,
+        deletedIds,
         unsaved,
         chart,
       }),
-    [boardCards, places.changed, colors.changed, unsaved, chart],
+    [
+      boardCards,
+      places.changed,
+      colors.changed,
+      edited,
+      deletedIds,
+      unsaved,
+      chart,
+    ],
   )
 
   /** Never rejects. What went wrong, if anything, is in `problem`. */
@@ -102,8 +117,11 @@ export function useCanvas(unsaved: NewNotes['unsaved']) {
     board,
     problem:
       problem ??
-      (places.hasFailed || colors.hasFailed ? ('failed' as const) : undefined),
+      (places.hasFailed || colors.hasFailed || deletions.hasFailed
+        ? ('failed' as const)
+        : undefined),
     save,
     color: colors.change,
+    deleteNotes,
   }
 }

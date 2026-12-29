@@ -1,7 +1,7 @@
 /* eslint-disable unicorn/no-null */
 // Deliberately NOT a 'use server' module: see board-access-repository.ts.
 import { nameAfterCard } from './default-name'
-import { restoreGroupCards } from './restore-utils'
+import { endIfTooSmall, restoreGroupCards } from './restore-utils'
 import prisma from '@/clients/prisma'
 import { withBoardLock } from '@/server/board/with-board-lock'
 import { savePlaces } from '@/server/canvas/canvas-repository'
@@ -44,23 +44,6 @@ async function putInGroup(tx: Tx, groupId: string, cardIds: string[]) {
     include: { cards: { select: { id: true }, orderBy: { createdAt: 'asc' } } },
   })
   return { ...group, cardIds: cards.map(card => card.id) }
-}
-
-// It takes two to make a group. Ends one that a card was taken out of if that
-// leaves fewer, sending the card still in it back to the column it came from.
-async function endIfTooSmall(tx: Tx, boardId: string, groupId?: string) {
-  if (!groupId) return
-  const group = await tx.cardGroup.findFirst({
-    where: { id: groupId, retroSessionId: boardId },
-    include: { cards: { select: { id: true, column: true } } },
-  })
-  // Ended before, but whoever is trying again never heard so.
-  if (!group) return { groupId, restoredCards: [] }
-  if (group.cards.length > 1) return
-
-  const restoredCards = await restoreGroupCards(tx, group, group.cards)
-  await tx.cardGroup.delete({ where: { id: groupId } })
-  return { groupId, restoredCards }
 }
 
 /**

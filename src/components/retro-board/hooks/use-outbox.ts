@@ -62,5 +62,12 @@ export function useOutbox<T>(
     void sendAll()
   }, [update, sendAll])
 
-  return { items, add, retry }
+  /** Those that turn out to have arrived. */
+  const drop = useCallback(
+    (isDone: (value: T) => boolean) =>
+      update(all => all.filter(item => !isDone(item.value))),
+    [update],
+  )
+
+  return { items, add, retry, drop }
 }

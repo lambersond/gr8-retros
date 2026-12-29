@@ -6,7 +6,7 @@ import { ForbiddenError } from '@/lib/errors'
 import { boardAccessService } from '@/server/board-access'
 import { withoutWriter } from '@/server/card/anonymous'
 import { includesCanvas } from '@/utils/canvas/plan'
-import type { AddNotesParams, QuadrantName } from './types'
+import type { AddNotesParams, DeleteNotesParams, QuadrantName } from './types'
 import type { BoardForUser } from '@/server/board-access/types'
 import type { NoteColors, Places, QuadChart } from '@/utils/canvas/types'
 
@@ -51,6 +51,43 @@ export async function addNotes(params: AddNotesParams) {
     ].map(data => ({ data })),
   )
   return cards
+}
+
+/** Deletes notes, also those in a group. Only facilitators can delete others'. */
+export async function deleteNotes(params: DeleteNotesParams) {
+  const board = await boardAccessService.requireBoardAccess(
+    params.boardId,
+    params.userId,
+  )
+  await requireUnlocked(board)
+
+  const { places } = params
+  const deleted = await repository.deleteNotes({
+    ...params,
+    boardId: board.id,
+    includesOthers: boardAccessService.hasRole(board, BoardRole.FACILITATOR),
+  })
+  await publishMessageToChannel(
+    board.id,
+    [
+      ...deleted.deletedIds.map(cardId => ({
+        type: 'DELETE_CARD',
+        payload: { cardId },
+      })),
+      ...deleted.endedGroups.map(payload => ({
+        type: 'DELETE_CARD_GROUP',
+        payload,
+      })),
+      // After what frees a note: that puts it where its group was.
+      { type: 'MOVE_ITEMS', payload: { places } },
+      // Gone before, and maybe nobody heard, or not theirs to delete any more:
+      // every tab loads the board again.
+      ...(deleted.deletedIds.length < params.ids.length
+        ? [{ type: 'BOARD_CHANGED' }]
+        : []),
+    ].map(data => ({ data })),
+  )
+  return deleted
 }
 
 /** Puts notes and groups somewhere else on the canvas. */
