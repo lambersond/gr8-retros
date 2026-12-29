@@ -235,18 +235,24 @@ export async function addNotes({
 }
 
 /**
- * Deletes notes, and with them the groups that are then too small. Leaves out
- * what someone else wrote. `places` is where the last note of a group stays.
+ * Deletes notes, and with them the groups that are then too small. Unless it
+ * `includesOthers`, it leaves out what someone else wrote. `places` is where the
+ * last note of a group stays.
  */
 export const deleteNotes = ({
   boardId,
-  creatorId,
+  userId,
   ids,
   places,
-}: DeleteNotesParams) =>
+  includesOthers,
+}: DeleteNotesParams & { includesOthers: boolean }) =>
   withBoardLock(boardId, async tx => {
     const notes = await tx.card.findMany({
-      where: { id: { in: ids }, retroSessionId: boardId, creatorId },
+      where: {
+        id: { in: ids },
+        retroSessionId: boardId,
+        creatorId: includesOthers ? undefined : userId,
+      },
       select: { id: true, cardGroupId: true },
     })
     const deletedIds = notes.map(note => note.id)

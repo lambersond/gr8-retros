@@ -1,4 +1,5 @@
-import { useCallback } from 'react'
+import { useCallback, useRef } from 'react'
+import { useChannel } from 'ably/react'
 import { noop, pick } from 'lodash'
 import { useOutbox } from './use-outbox'
 import { useUnsaved } from './use-unsaved'
@@ -11,7 +12,8 @@ import type { Card } from '@/types'
 import type { NewNote } from '@/utils/canvas/types'
 
 // The next ones wait for it, so a poor connection can't take forever to fail.
-// Sending a note again is safe: the server knows it by its id.
+// Sending a note again is safe: the server knows it by its id, until someone
+// deletes it.
 const TIMEOUT_MS = 20_000
 
 /**
@@ -22,6 +24,7 @@ export function useNoteOutbox<T extends NewNote>(
   onSaved: (cards: Card[]) => void = noop,
 ) {
   const boardId = useBoardId()
+  const heardRef = useRef(new Set<string>())
 
   const send = useCallback(
     async (batch: T[]) => {
@@ -34,7 +37,8 @@ export function useNoteOutbox<T extends NewNote>(
           ),
           AbortSignal.timeout(TIMEOUT_MS),
         )
-        onSaved(cards)
+        // Someone can have deleted those that everyone has by now.
+        onSaved(cards.filter(card => !heardRef.current.has(card.id)))
       } catch (error) {
         reportIssue('save_failed', { source: 'CanvasNotes' })
         throw error
@@ -42,7 +46,21 @@ export function useNoteOutbox<T extends NewNote>(
     },
     [boardId, onSaved],
   )
-  const { items, add, retry } = useOutbox(send, MAX_NOTES_PER_SAVE)
+  const { items, add, retry, drop } = useOutbox(send, MAX_NOTES_PER_SAVE)
+
+  // Everyone has it, so it was saved, even if the answer gets lost. Sent again, one
+  // that was deleted since then would be back.
+  useChannel(({ data }) => {
+    if (data?.type !== 'ADD_CARD') return
+    const card: Card = data.payload
+    const isMine =
+      heardRef.current.has(card.id) ||
+      items.some(({ value }) => value.id === card.id)
+    if (!isMine) return
+    heardRef.current.add(card.id)
+    drop(({ id }) => id === card.id)
+    onSaved([card])
+  })
 
   const hasFailed = items.some(item => item.hasFailed)
   useUnsaved({ hasUnsaved: items.length > 0, hasFailed, retry })

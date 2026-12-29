@@ -32,6 +32,8 @@ export function useNoteEditor(saved: CanvasBoard, isLocked: boolean) {
   return {
     board,
     note,
+    /** Someone has just deleted it. */
+    isGone: !!editing && !note,
     isHeld,
     /** So it stays open until some of it is taken out. */
     isTooLong: isTooLong(text),

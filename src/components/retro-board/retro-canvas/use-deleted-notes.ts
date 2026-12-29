@@ -11,8 +11,7 @@ import { reportIssue } from '@/utils/telemetry'
 import type { Places } from '@/utils/canvas/types'
 
 /**
- * Deletes someone's own notes, on this screen right away. They are back if that
- * can't be saved.
+ * Deletes notes, on this screen right away. They are back if that can't be saved.
  */
 export function useDeletedNotes() {
   const boardId = useBoardId()

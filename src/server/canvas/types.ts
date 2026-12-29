@@ -9,7 +9,7 @@ export type AddNotesParams = {
 
 export type DeleteNotesParams = {
   boardId: string
-  creatorId: string
+  userId: string
   ids: string[]
   places: Places
 }

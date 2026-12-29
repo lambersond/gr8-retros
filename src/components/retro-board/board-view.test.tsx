@@ -19,6 +19,7 @@ jest.mock('@/providers/retro-board/cards', () => ({
   useBoardCards: () => mockBoard,
   useBoardCardsDispatch: () => mockDispatch,
 }))
+jest.mock('ably/react', () => ({ useChannel: jest.fn() }))
 jest.mock('@/providers/ably', () => ({
   ABLY_RECONNECTED_EVENT: 'reconnected',
   askBeforeLeaving: jest.fn(),

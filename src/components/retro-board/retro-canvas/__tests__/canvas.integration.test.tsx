@@ -20,8 +20,12 @@ import type { Point, QuadChart } from '@/utils/canvas/types'
 let mockIsAnonymous = false
 let mockQuadChart: QuadChart | undefined
 const mockPublish = jest.fn(async () => {})
+let mockHear: (message: object) => void
 jest.mock('ably/react', () => ({
-  useChannel: () => ({ publish: mockPublish }),
+  useChannel: (hear?: typeof mockHear) => {
+    if (hear) mockHear = hear
+    return { publish: mockPublish }
+  },
 }))
 jest.mock('@/hooks/use-board-id', () => ({ useBoardId: () => 'board-1' }))
 jest.mock('@/hooks/use-auth', () => ({
@@ -366,6 +370,31 @@ describe('the canvas', () => {
     const saved = result.current.board.cards.filter(({ id }) => id === sent.id)
     expect(saved).toHaveLength(1)
     expect(saved[0].unsaved).toBeUndefined()
+  })
+
+  it('sends no note again that everyone has, as someone can have deleted it', async () => {
+    mockIsAnonymous = true
+    const fetchMock = mockManyFetch([{ status: 500 }])
+    const { result } = setUp()
+    act(() => result.current.composer.openAt({ x: 10, y: 219 }))
+    await act(async () => result.current.composer.add(['Too many meetings']))
+    const [{ id }] = lastBody(fetchMock)
+
+    // It was saved: only the answer got lost.
+    const payload = card(id, 0, { creatorId: 'anonymous' })
+    act(() => mockHear({ data: { type: 'ADD_CARD', payload } }))
+    expect(result.current.cards[id].creatorId).toBe('me')
+    act(() => result.current.clear())
+    await act(async () => result.current.retry())
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(result.current.board.cards).toEqual([])
+
+    // It had been sent again before this browser heard of it.
+    act(() => mockHear({ data: { type: 'ADD_CARD', payload } }))
+    act(() => result.current.hear(payload))
+    expect(result.current.cards[id].creatorId).toBe('me')
+    mockIsAnonymous = false
   })
 
   it('goes on adding notes in the same quadrant, or else beside them all', async () => {

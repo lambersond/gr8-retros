@@ -53,16 +53,20 @@ export async function addNotes(params: AddNotesParams) {
   return cards
 }
 
-/** Deletes someone's own notes, also those in a group. */
+/** Deletes notes, also those in a group. Only facilitators can delete others'. */
 export async function deleteNotes(params: DeleteNotesParams) {
   const board = await boardAccessService.requireBoardAccess(
     params.boardId,
-    params.creatorId,
+    params.userId,
   )
   await requireUnlocked(board)
 
   const { places } = params
-  const deleted = await repository.deleteNotes({ ...params, boardId: board.id })
+  const deleted = await repository.deleteNotes({
+    ...params,
+    boardId: board.id,
+    includesOthers: boardAccessService.hasRole(board, BoardRole.FACILITATOR),
+  })
   await publishMessageToChannel(
     board.id,
     [
@@ -76,7 +80,8 @@ export async function deleteNotes(params: DeleteNotesParams) {
       })),
       // After what frees a note: that puts it where its group was.
       { type: 'MOVE_ITEMS', payload: { places } },
-      // Gone before, and maybe nobody heard: every tab loads the board again.
+      // Gone before, and maybe nobody heard, or not theirs to delete any more:
+      // every tab loads the board again.
       ...(deleted.deletedIds.length < params.ids.length
         ? [{ type: 'BOARD_CHANGED' }]
         : []),

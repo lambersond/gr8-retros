@@ -161,8 +161,10 @@ export default function Canvas() {
           <strong>Delete</strong> at the bottom of the canvas.
         </li>
         <li>
-          Only the person who wrote a note can edit or delete it. If you picked
-          other people&rsquo;s notes as well, those stay.
+          Only the person who wrote a note can edit it. Deleting it can also be
+          done by a{' '}
+          <BoardRoleBadge variant='simple' role={BoardRole.FACILITATOR} /> and
+          above. If you picked notes that you can&rsquo;t delete, those stay.
         </li>
       </ul>
 

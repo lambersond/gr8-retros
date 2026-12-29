@@ -34,7 +34,7 @@ export const DELETE = withUser(
 
     const deleted = await canvasService.deleteNotes({
       boardId,
-      creatorId: user.id,
+      userId: user.id,
       ...notes.data,
     })
     return NextResponse.json(deleted)

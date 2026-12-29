@@ -23,7 +23,8 @@ function requireIds(ids: string[]) {
   if (!Array.isArray(ids)) throw new ForbiddenError()
 }
 
-const hasRole = (board: BoardForUser, minimumRole: BoardRole) =>
+/** Of the person the board was looked up for. */
+export const hasRole = (board: BoardForUser, minimumRole: BoardRole) =>
   hasMinimumRole(minimumRole, board.settings?.members[0]?.role)
 
 export async function requireBoardAccess(

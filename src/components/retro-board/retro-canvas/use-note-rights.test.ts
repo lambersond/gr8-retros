@@ -1,5 +1,5 @@
 import { renderHook } from '@test-utils'
-import { useOwnNotes } from './use-own-notes'
+import { useNoteRights } from './use-note-rights'
 import { layoutCanvas } from '@/utils/canvas/layout'
 import type { CanvasBoard } from '@/utils/canvas/types'
 
@@ -10,12 +10,17 @@ jest.mock('@/hooks/use-modals', () => ({
 jest.mock('@/hooks/use-auth', () => ({
   useAuth: () => ({ user: { id: 'me' } }),
 }))
+let mockHasFacilitator = false
+jest.mock('@/providers/retro-board/board-settings', () => ({
+  useBoardPermissions: () => ({ user: { hasFacilitator: mockHasFacilitator } }),
+}))
 jest.mock('@/providers/retro-board/cards', () => ({
   useBoardCards: () => ({
     cards: {
       a: { creatorId: 'me' },
       b: { creatorId: 'me' },
       theirs: { creatorId: 'you' },
+      hidden: { creatorId: 'anonymous', isAnonymous: true },
     },
   }),
 }))
@@ -39,12 +44,16 @@ const deleteNotes = jest.fn()
 const render = () =>
   renderHook(
     board =>
-      useOwnNotes({ board, layout: layoutCanvas(board), tell, deleteNotes }),
+      useNoteRights({ board, layout: layoutCanvas(board), tell, deleteNotes }),
     { initialProps: board },
   )
 const setUp = () => render().result.current
 
-describe('useOwnNotes', () => {
+describe('useNoteRights', () => {
+  beforeEach(() => {
+    mockHasFacilitator = false
+  })
+
   it('asks before it deletes this person’s own notes, and leaves the others', () => {
     const onDeleted = jest.fn()
     const { result, rerender } = render()
@@ -72,8 +81,28 @@ describe('useOwnNotes', () => {
 
     expect(mockOpenModal).not.toHaveBeenCalled()
     expect(tell).toHaveBeenCalledWith({
-      text: 'Only the person who wrote a note can delete it.',
+      text: 'Only the person who wrote a note, or a facilitator, can delete it.',
     })
+  })
+
+  it.each([
+    [['a'], 'Delete this note?', ''],
+    [['theirs'], 'Delete this note?', 'It isn’t yours. '],
+    [['a', 'b', 'theirs'], 'Delete 3 notes?', 'One of them isn’t yours. '],
+    // It can be their own, from their phone.
+    [['theirs', 'hidden'], 'Delete 2 notes?', ''],
+  ])('lets a facilitator delete %j', (ids, title, whose) => {
+    mockHasFacilitator = true
+    const { askToDelete, findToEdit } = setUp()
+    askToDelete(ids, jest.fn())
+    const [, question] = mockOpenModal.mock.lastCall
+
+    expect(question.title).toBe(title)
+    expect(question.message).toBe(`${whose}This can’t be undone.`)
+    question.onConfirm()
+    expect(deleteNotes).toHaveBeenCalledWith(ids, expect.anything())
+    // What it says is still up to the person who wrote it.
+    expect(findToEdit('theirs')).toBeUndefined()
   })
 
   it.each([

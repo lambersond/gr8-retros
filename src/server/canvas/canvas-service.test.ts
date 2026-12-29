@@ -90,7 +90,7 @@ const add = (notes: NewNote[] = NOTES) =>
   })
 
 const remove = (ids: string[], places = {}) =>
-  deleteNotes({ boardId: 'board-1', creatorId: 'me', ids, places })
+  deleteNotes({ boardId: 'board-1', userId: 'me', ids, places })
 
 const nowhere = { canvasX: null, canvasY: null }
 const createdAt = new Date()
@@ -332,6 +332,25 @@ describe('server/canvas/canvas-service', () => {
       { data: { type: 'MOVE_ITEMS', payload: { places } } },
       { data: { type: 'BOARD_CHANGED' } },
     ])
+  })
+
+  it.each([
+    [BoardRole.VIEWER, 'me'],
+    [BoardRole.MEMBER, 'me'],
+    [BoardRole.FACILITATOR, undefined],
+    [BoardRole.OWNER, undefined],
+  ])('lets a %s delete what was written by %s', async (role, creatorId) => {
+    given({ role })
+    prismaMock.card.findMany.mockResolvedValue([])
+
+    await remove(['a'], {})
+
+    // Undefined is anyone, on this board alone.
+    expect(prismaMock.card.findMany.mock.calls[0][0]?.where).toEqual({
+      id: { in: ['a'] },
+      retroSessionId: 'board-1',
+      creatorId,
+    })
   })
 
   it('colors notes of this board alone, and tells everyone', async () => {

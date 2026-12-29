@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Background,
   Controls,
@@ -39,7 +39,7 @@ import { useLongPress } from './use-long-press'
 import { useNewChart } from './use-new-chart'
 import { useNoteEditor } from './use-note-editor'
 import { useNoteLook } from './use-note-look'
-import { useOwnNotes } from './use-own-notes'
+import { useNoteRights } from './use-note-rights'
 import { usePickedCards } from './use-picked-cards'
 import { useViewport } from './use-viewport'
 import { useMediaQuery } from '@/hooks/use-media-query'
@@ -231,11 +231,17 @@ export function RetroCanvas({
     areaRef.current?.querySelector<HTMLElement>(`[data-id="${id}"]`)?.focus()
   const focusLastPicked = () => focusCard(pickedIds.at(-1))
 
-  const { isOwn, findToEdit, askToDelete } = useOwnNotes({
+  const { isOwn, canDelete, findToEdit, askToDelete } = useNoteRights({
     board,
     layout,
     tell,
     deleteNotes: canvas.deleteNotes,
+  })
+  const { isGone, close: closeGone } = editor
+  useEffect(() => {
+    if (!isGone) return
+    tell({ text: 'The note you were changing was deleted.' })
+    closeGone()
   })
   const deletePicked = () =>
     askToDelete(pickedIds, () => {
@@ -490,7 +496,9 @@ export function RetroCanvas({
                         : undefined
                     }
                     onDelete={
-                      pickedIds.some(id => isOwn(id)) ? deletePicked : undefined
+                      pickedIds.some(id => canDelete(id))
+                        ? deletePicked
+                        : undefined
                     }
                     onClear={() => {
                       focusLastPicked()

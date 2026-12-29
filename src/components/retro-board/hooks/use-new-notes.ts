@@ -40,11 +40,11 @@ export function useNewNotes(): NewNotes {
         dispatch({
           type: BoardCardsMessageType.UPDATE_CARD,
           cardId: card.id,
-          patch: { creatorId: card.creatorId },
+          patch: { creatorId: user.id },
         })
       }
     },
-    [dispatch],
+    [dispatch, user.id],
   )
   const { items, hasFailed, add, retry } = useNoteOutbox<AddedNote>(showSaved)
 
