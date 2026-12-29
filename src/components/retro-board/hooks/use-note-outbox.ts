@@ -1,8 +1,8 @@
-import { useCallback, useEffect } from 'react'
+import { useCallback } from 'react'
 import { noop, pick } from 'lodash'
 import { useOutbox } from './use-outbox'
+import { useUnsaved } from './use-unsaved'
 import { useBoardId } from '@/hooks/use-board-id'
-import { ABLY_RECONNECTED_EVENT, askBeforeLeaving } from '@/providers/ably'
 import { canvasUrl } from '@/utils/canvas/canvas-url'
 import { MAX_NOTES_PER_SAVE } from '@/utils/canvas/constants'
 import { saveJson } from '@/utils/save-json'
@@ -44,23 +44,8 @@ export function useNoteOutbox<T extends NewNote>(
   )
   const { items, add, retry } = useOutbox(send, MAX_NOTES_PER_SAVE)
 
-  // Once more on its own when the connection is back, and on leaving the board.
   const hasFailed = items.some(item => item.hasFailed)
-  useEffect(() => {
-    if (!hasFailed) return
-    globalThis.addEventListener(ABLY_RECONNECTED_EVENT, retry)
-    return () => {
-      globalThis.removeEventListener(ABLY_RECONNECTED_EVENT, retry)
-      retry()
-    }
-  }, [hasFailed, retry])
-
-  // Leaving the page for good would lose them. The browser asks first.
-  const hasUnsaved = items.length > 0
-  useEffect(() => {
-    askBeforeLeaving(hasUnsaved)
-    return () => askBeforeLeaving(false)
-  }, [hasUnsaved])
+  useUnsaved({ hasUnsaved: items.length > 0, hasFailed, retry })
 
   return { items, hasFailed, add, retry }
 }

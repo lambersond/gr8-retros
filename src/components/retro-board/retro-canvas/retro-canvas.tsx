@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import {
   Background,
   Controls,
@@ -22,6 +22,7 @@ import { MIN_ZOOM } from './fit-canvas'
 import { LockedNotice } from './locked-notice'
 import { quadrantId, toNodes, withLocalState } from './nodes'
 import { NoteComposer } from './note-composer'
+import { NoteEditor } from './note-editor'
 import { PhonePanel } from './phone-panel'
 import { PickedCardsBar } from './picked-cards-bar'
 import { QuadrantActions } from './quadrant-actions'
@@ -30,9 +31,15 @@ import { useCanvas } from './use-canvas'
 import { useCanvasDrag } from './use-canvas-drag'
 import { useCanvasNews } from './use-canvas-news'
 import { useComposer } from './use-composer'
+import { useDoubleClicks } from './use-double-clicks'
 import { useHiddenFeedbackButton } from './use-hidden-feedback-button'
+import { useInView } from './use-in-view'
+import { useKeysWithoutFocus } from './use-keys-without-focus'
+import { useLongPress } from './use-long-press'
 import { useNewChart } from './use-new-chart'
+import { useNoteEditor } from './use-note-editor'
 import { useNoteLook } from './use-note-look'
+import { useOwnNotes } from './use-own-notes'
 import { usePickedCards } from './use-picked-cards'
 import { useViewport } from './use-viewport'
 import { useMediaQuery } from '@/hooks/use-media-query'
@@ -46,7 +53,7 @@ import {
 import { layoutCanvas } from '@/utils/canvas/layout'
 import { findQuadrant, quadrantRects } from '@/utils/canvas/quad-chart'
 import type { RetroCanvasProps } from './types'
-import type { NoteColor } from '@/utils/canvas/types'
+import type { CanvasCard as CanvasNote, NoteColor } from '@/utils/canvas/types'
 import '@xyflow/react/style.css'
 
 const NODE_TYPES = {
@@ -56,6 +63,8 @@ const NODE_TYPES = {
 }
 // Turns a shortcut off. Leaving the prop out would keep its default key.
 const NO_KEY: string[] = []
+// A Mac's delete key is what others call Backspace.
+const DELETE_KEYS = new Set(['Delete', 'Backspace'])
 const EXTENT: CoordinateExtent = [
   [-CANVAS_LIMIT, -CANVAS_LIMIT],
   [CANVAS_LIMIT, CANVAS_LIMIT],
@@ -65,11 +74,14 @@ const EXTENT: CoordinateExtent = [
 // The underscores are escaped because Tailwind reads them as spaces.
 const GLIDE = String.raw`motion-safe:[&_.react-flow\_\_node]:transition-transform motion-safe:[&_.react-flow\_\_node]:duration-200`
 const KEYS =
-  'Press Space to pick this note, and Enter to group the picked notes or take them out of their group.'
+  'Press Space to pick this note. Enter groups the picked notes or takes them out of their group, and Delete deletes them.'
 const toLabels = (description: string) => ({
   'node.a11yDescription.default': description,
   'node.a11yDescription.keyboardDisabled': '',
 })
+
+const isColorPicked = ({ color }: Pick<CanvasNote, 'color'>) =>
+  !!color && color !== AUTO_COLOR
 
 const isEmptySpot = (target: EventTarget) =>
   (target as HTMLElement).classList.contains('react-flow__pane')
@@ -83,13 +95,17 @@ const hasTyped = (area: HTMLElement | null) =>
 /** The board as one surface, to put notes anywhere on and group them. */
 export function RetroCanvas({
   newNotes,
+  noteEdits,
   actionsSlot,
   hasPhonePanel,
   onClosePhonePanel,
 }: Readonly<RetroCanvasProps>) {
   useHiddenFeedbackButton()
-  const { board, problem, save, color } = useCanvas(newNotes.unsaved)
   const { settings, isCanvasLocked: isLocked } = useBoardSettings()
+  const canvas = useCanvas(newNotes.unsaved, noteEdits.edited)
+  const { problem, save, color } = canvas
+  const editor = useNoteEditor(canvas.board, isLocked)
+  const { board, note: editedNote } = editor
   const showAuthor = settings.cardAuthoring.enabled
   const isAnonymous = settings.canvas.subsettings.anonymous.enabled
   // People tend to stick to a color or a place, which would say who wrote what.
@@ -98,7 +114,7 @@ export function RetroCanvas({
   const isTouch = useMediaQuery('(pointer: coarse)')
 
   const areaRef = useRef<HTMLDivElement>(null)
-  const addNoteRef = useRef<HTMLButtonElement>(null)
+  const addNoteRef = useRef<HTMLDivElement>(null)
   const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>()
   // For the notes this person adds from now on.
   const [pickedColor, setPickedColor] = useState<NoteColor>()
@@ -120,21 +136,20 @@ export function RetroCanvas({
     hidesWriters,
   })
   const { box } = composer
-  // The panel takes up room, maybe right where someone is typing.
-  useEffect(() => {
-    if (hasPhonePanel && box) showForTyping(box)
-  }, [hasPhonePanel])
   const layout = useMemo(
     () => (box ? layoutCanvas(board, [box]) : ownLayout),
     [board, box, ownLayout],
   )
   const quadrants = useMemo(() => quadrantRects(board, layout), [board, layout])
+  const editedRect = editedNote && layout[editedNote.id]
+  useInView(box ?? editedRect, hasPhonePanel, showForTyping)
 
   const { pickedIds, action, toggle, clear, act } = usePickedCards(
     board,
     layout,
     save,
   )
+  const { news, tell, close: closeNews } = useCanvasNews()
   const { moved, savingIds, targetId, heldId, ...drag } = useCanvasDrag(
     board,
     layout,
@@ -179,22 +194,28 @@ export function RetroCanvas({
 
   // On an empty canvas it stays open: what else is there to do?
   const isBlank = board.cards.length === 0 && !chart
+  // The one that isn't on this screen doesn't take it.
+  const focusAddNote = () => {
+    for (const button of addNoteRef.current?.children ?? []) {
+      ;(button as HTMLElement).focus()
+    }
+  }
   const closeComposer = (content?: string) => {
     if (content === undefined && !isBlank) {
       // Closed with a key, so the keyboard needs somewhere to go on from.
       const quadrant = box && findQuadrant(chart, box)
       flushSync(() => composer.close())
-      const addButton =
-        quadrant === undefined
-          ? addNoteRef.current
-          : areaRef.current?.querySelector<HTMLElement>(
-              `[data-id="${quadrantId(quadrant)}"] [title="Add note"]`,
-            )
-      addButton?.focus()
+      if (quadrant === undefined) focusAddNote()
+      else {
+        areaRef.current
+          ?.querySelector<HTMLElement>(
+            `[data-id="${quadrantId(quadrant)}"] [title="Add note"]`,
+          )
+          ?.focus()
+      }
     } else if (content || !isBlank) composer.close(content)
   }
 
-  const { news, tell, close: closeNews } = useCanvasNews()
   const showChart = () => showAll(ownLayout, ownQuadrants)
   useNewChart(chart, {
     isBusy: () => !!heldId || hasTyped(areaRef.current),
@@ -209,6 +230,37 @@ export function RetroCanvas({
   const focusCard = (id?: string) =>
     areaRef.current?.querySelector<HTMLElement>(`[data-id="${id}"]`)?.focus()
   const focusLastPicked = () => focusCard(pickedIds.at(-1))
+
+  const { isOwn, findToEdit, askToDelete } = useOwnNotes({
+    board,
+    layout,
+    tell,
+    deleteNotes: canvas.deleteNotes,
+  })
+  const deletePicked = () =>
+    askToDelete(pickedIds, () => {
+      clear()
+      // The dialog gives the focus back first, to a note that is gone.
+      requestAnimationFrame(focusAddNote)
+    })
+
+  const edit = (id: string, isHeld = false) => {
+    const note = isLocked || heldId ? undefined : findToEdit(id)
+    if (!note) return
+    clear()
+    if (editedRect && editor.isTooLong) {
+      // Opening another would lose some of it.
+      tell({ text: 'This note is too long to save. Shorten it first.' })
+      showForTyping(editedRect)
+      areaRef.current?.querySelector('textarea')?.focus({ preventScroll: true })
+    } else editor.open(note, isHeld)
+  }
+  const doubleClicks = useDoubleClicks(edit)
+  const longPress = useLongPress(
+    id => edit(id, true),
+    // A phone only shows its keyboard for what gets the focus right here.
+    () => flushSync(editor.letGo),
+  )
 
   const pick = (id: string) => {
     if (!isLocked) toggle(id)
@@ -239,14 +291,25 @@ export function RetroCanvas({
     requestAnimationFrame(() => focusCard(sorted.nextId))
   }
 
+  const closeEditor = (isByKey: boolean) => {
+    flushSync(editor.close)
+    if (isByKey) focusCard(editedNote?.id)
+  }
+
+  const handlePickedKeys = (key: string) => {
+    if (key === 'Escape') clear()
+    if (DELETE_KEYS.has(key) && pickedIds.length > 0) deletePicked()
+  }
+  useKeysWithoutFocus(handlePickedKeys)
+
   const handleKeyDown = (event: React.KeyboardEvent) => {
     const target = event.target as HTMLElement
     // What is being typed has its own use for these keys.
     if (target.matches('input, textarea')) return
-    if (event.key === 'Escape') {
-      if (target.closest('[role="toolbar"]')) focusLastPicked()
-      clear()
+    if (event.key === 'Escape' && target.closest('[role="toolbar"]')) {
+      focusLastPicked()
     }
+    handlePickedKeys(event.key)
     // Undefined unless a note itself has the focus.
     const { id } = target.dataset
     if (!id || !layout[id]) return
@@ -284,7 +347,7 @@ export function RetroCanvas({
       {actionsSlot &&
         !isLocked &&
         createPortal(
-          <AddNoteButtons buttonRef={addNoteRef} onAddNote={composer.open} />,
+          <AddNoteButtons ref={addNoteRef} onAddNote={composer.open} />,
           actionsSlot,
         )}
       {isLocked && <LockedNotice />}
@@ -298,6 +361,8 @@ export function RetroCanvas({
           onKeyDown={handleKeyDown}
           onKeyUp={handleKeyUp}
           onDoubleClick={handleDoubleClick}
+          {...longPress}
+          {...doubleClicks}
         >
           <QuadrantActions value={{ addNoteIn: composer.openInQuadrant }}>
             <ReactFlow
@@ -318,6 +383,9 @@ export function RetroCanvas({
                 void drag.drop(event, node)
               }}
               onNodeClick={(_, node) => node.type === 'card' && pick(node.id)}
+              onNodeDoubleClick={(_, node) =>
+                node.type === 'card' && edit(node.id)
+              }
               onPaneClick={clear}
               ariaLabelConfig={labels}
               elementsSelectable={false}
@@ -355,6 +423,23 @@ export function RetroCanvas({
                   />
                 </ViewportPortal>
               )}
+              {editedNote && editedRect && (
+                <ViewportPortal>
+                  <NoteEditor
+                    key={editedNote.id}
+                    box={editedRect}
+                    look={getLook(editedNote.column, editedNote.color)}
+                    content={editedNote.content}
+                    toolsSlot={toolsSlot}
+                    isColorPicked={isColorPicked(editedNote)}
+                    isHeld={editor.isHeld}
+                    onPickColor={name => color({ [editedNote.id]: name })}
+                    onSave={content => noteEdits.edit(editedNote.id, content)}
+                    onChange={editor.change}
+                    onClose={closeEditor}
+                  />
+                </ViewportPortal>
+              )}
               {/* On a narrow canvas it goes above the facilitator's remote. */}
               <Panel
                 position='bottom-center'
@@ -362,8 +447,11 @@ export function RetroCanvas({
               >
                 <CanvasMessages
                   problem={problem}
-                  hasFailedNotes={newNotes.hasFailed}
-                  onRetryNotes={newNotes.retry}
+                  hasFailedNotes={newNotes.hasFailed || noteEdits.hasFailed}
+                  onRetryNotes={() => {
+                    newNotes.retry()
+                    noteEdits.retry()
+                  }}
                 />
                 <CanvasNotice
                   // It can be on top of what is being typed.
@@ -371,7 +459,7 @@ export function RetroCanvas({
                   onShowChart={() => {
                     closeNews()
                     // Ends typing, which is somewhere else.
-                    addNoteRef.current?.focus()
+                    focusAddNote()
                     showChart()
                   }}
                   onClose={closeNews}
@@ -381,13 +469,10 @@ export function RetroCanvas({
                   <PickedCardsBar
                     key={pickedIds[0]}
                     board={board}
-                    pickedIds={pickedIds}
                     paper={
                       pickedPapers.length === 1 ? pickedPapers[0] : undefined
                     }
-                    isColorPicked={picked.some(
-                      card => card.color && card.color !== AUTO_COLOR,
-                    )}
+                    isColorPicked={picked.some(card => isColorPicked(card))}
                     action={action}
                     onAct={() => {
                       focusLastPicked()
@@ -399,6 +484,14 @@ export function RetroCanvas({
                       clear()
                       color(Object.fromEntries(pickedIds.map(id => [id, name])))
                     }}
+                    onEdit={
+                      pickedIds.length === 1 && isOwn(pickedIds[0])
+                        ? () => edit(pickedIds[0])
+                        : undefined
+                    }
+                    onDelete={
+                      pickedIds.some(id => isOwn(id)) ? deletePicked : undefined
+                    }
                     onClear={() => {
                       focusLastPicked()
                       clear()

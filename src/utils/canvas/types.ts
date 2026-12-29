@@ -10,6 +10,14 @@ export type NoteColor = (typeof NOTE_COLORS)[number]['name'] | typeof AUTO_COLOR
 /** What color to give to which notes. */
 export type NoteColors = Record<string, NoteColor>
 
+/** What someone made of what a note says, until that is saved. */
+export type NoteEdit = {
+  content: string
+  hasFailed?: boolean
+  /** What the note still said when that failed. */
+  instead?: string
+}
+
 export type CanvasLayout = Record<string, Rect>
 /** Something to find room for. */
 export type Box = Rect & { id: string }
@@ -23,8 +31,10 @@ export type CanvasCard = Pick<
   cardGroupId?: string
   /** Where it was put. Not used while it is in a group. */
   at: Point
-  /** Only on this person's screen so far. */
+  /** It is only on this person's screen so far. */
   unsaved?: 'saving' | 'failed'
+  /** What it says now is only on this person's screen. */
+  hasFailedEdit?: boolean
 }
 export type CanvasGroup = {
   id: string

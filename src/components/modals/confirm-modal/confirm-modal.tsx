@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { Modal } from '@/components/common'
 import { useModals } from '@/hooks/use-modals'
 import type { ConfirmModalProps } from './types'
@@ -11,8 +12,10 @@ export function ConfirmModal({
   confirmButtonText = 'Confirm',
   cancelButtonText = 'Cancel',
   color = 'primary',
+  isConfirmFocused = false,
 }: Readonly<ConfirmModalProps>) {
   const { closeModal } = useModals()
+  const messageId = useId()
 
   const onClose = () => {
     closeModal('ConfirmModal')
@@ -30,14 +33,26 @@ export function ConfirmModal({
 
   return (
     <Modal title={title} isOpen={open} onClose={handleCancel}>
-      <span className='my-8 font-bold italic text-text-primary text-xl'>
+      <span
+        id={messageId}
+        className='my-8 font-bold italic text-text-primary text-xl'
+      >
         {message}
       </span>
       <div className='flex justify-end mt-4 gap-2'>
         <button onClick={handleCancel} className={colorMap.cancel[color]}>
           {cancelButtonText}
         </button>
-        <button onClick={handleConfirm} className={colorMap.confirm[color]}>
+        <button
+          onClick={handleConfirm}
+          onKeyDown={event => {
+            // Still the key press that brought up the question.
+            if (event.repeat) event.preventDefault()
+          }}
+          autoFocus={isConfirmFocused}
+          aria-describedby={messageId}
+          className={colorMap.confirm[color]}
+        >
           {confirmButtonText}
         </button>
       </div>

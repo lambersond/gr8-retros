@@ -2,10 +2,7 @@ import { X } from 'lucide-react'
 import { MoveToButton } from './move-to-button'
 import { NoteColors } from './note-colors'
 import { Toolbar } from './toolbar'
-import { useCard } from '@/components/card'
 import { IconButton } from '@/components/common'
-import { useAuth } from '@/hooks/use-auth'
-import { useBoardCards } from '@/providers/retro-board/cards'
 import type { CanvasAction, PickedCardsBarProps } from './types'
 import type { CanvasBoard } from '@/utils/canvas/types'
 
@@ -29,23 +26,16 @@ function getActionLabel(action: CanvasAction, { groups }: CanvasBoard) {
 /** What can be done with the cards someone has clicked. */
 export function PickedCardsBar({
   board,
-  pickedIds,
   paper,
   isColorPicked,
   action,
   onAct,
   onMove,
   onPickColor,
+  onEdit,
+  onDelete,
   onClear,
 }: Readonly<PickedCardsBarProps>) {
-  const { user } = useAuth()
-  const { cards } = useBoardCards()
-  const card = cards[pickedIds[0]]
-  const { handleEdit, handleDelete } = useCard({
-    cardId: card.id,
-  })
-  const isOwnCard = pickedIds.length === 1 && card.creatorId === user.id
-
   return (
     <Toolbar label='Picked notes'>
       {action ? (
@@ -70,19 +60,19 @@ export function PickedCardsBar({
         className='mx-2 @max-5xl:order-last @max-5xl:basis-full @max-5xl:justify-center'
         onPick={onPickColor}
       />
-      {isOwnCard && (
+      {onEdit && (
         <button
           type='button'
-          onClick={handleEdit(card.content)}
+          onClick={onEdit}
           className={`${BUTTON} hover:bg-text-primary/10`}
         >
           Edit
         </button>
       )}
-      {isOwnCard && !card.cardGroupId && (
+      {onDelete && (
         <button
           type='button'
-          onClick={handleDelete}
+          onClick={onDelete}
           className={`${BUTTON} text-danger hover:bg-danger/10`}
         >
           Delete

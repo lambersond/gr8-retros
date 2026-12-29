@@ -1,7 +1,9 @@
+import { omit } from 'lodash'
 import type {
   CanvasBoard,
   CanvasCard,
   NoteColors,
+  NoteEdit,
   Places,
   QuadChart,
 } from './types'
@@ -20,11 +22,15 @@ export function toCanvasBoard(
   {
     moved = {},
     colored = {},
+    edited = {},
+    deletedIds = [],
     unsaved = [],
     chart,
   }: {
     moved?: Places
     colored?: NoteColors
+    edited?: Record<string, NoteEdit>
+    deletedIds?: string[]
     unsaved?: CanvasCard[]
     chart?: QuadChart
   } = {},
@@ -35,8 +41,9 @@ export function toCanvasBoard(
     canvasY: number | null
   }) => moved[item.id] ?? { x: item.canvasX ?? 0, y: item.canvasY ?? 0 }
 
+  const cards: Record<string, Card> = omit(boardCards.cards, deletedIds)
   const groups = Object.values(boardCards.groups)
-    .filter(group => group.cardIds.length > 0)
+    .filter(group => group.cardIds.some(id => cards[id]))
     .map(group => ({
       id: group.id,
       label: group.label,
@@ -45,9 +52,10 @@ export function toCanvasBoard(
     }))
   const groupIds = new Set(groups.map(group => group.id))
 
-  const saved = Object.values(boardCards.cards).map(card => ({
+  const saved = Object.values(cards).map(card => ({
     id: card.id,
-    content: card.content,
+    content: edited[card.id]?.content ?? card.content,
+    hasFailedEdit: edited[card.id]?.hasFailed,
     createdAt: card.createdAt,
     column: card.column,
     createdBy: card.createdBy,

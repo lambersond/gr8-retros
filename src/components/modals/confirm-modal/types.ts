@@ -11,4 +11,6 @@ export interface ConfirmModalProps extends ModalProps {
   confirmButtonText?: string
   cancelButtonText?: string
   color?: 'primary' | 'danger'
+  /** Enter confirms. For what someone asked for with a key. */
+  isConfirmFocused?: boolean
 }

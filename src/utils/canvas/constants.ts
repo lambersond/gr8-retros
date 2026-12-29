@@ -44,6 +44,7 @@ export const MAX_PASTED_NOTES = 50
 /** Together they have to fit in one Ably message, which holds 64 KB. */
 export const MAX_NOTES_PER_SAVE = 25
 export const MAX_CHANGES_PER_SAVE = 50
+export const MAX_NOTES_PER_DELETE = 200
 
 /** Back to the color a note has when nobody picks one. */
 export const AUTO_COLOR = 'auto'
